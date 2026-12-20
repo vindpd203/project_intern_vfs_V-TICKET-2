@@ -34,7 +34,7 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://vticket:vticket@localhost:5432/vticket_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -52,7 +52,7 @@ jobs:
       run:
         working-directory: V-TICKET/Frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -70,7 +70,7 @@ jobs:
       run:
         working-directory: V-TICKET
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: cp .env.example .env
       - run: docker compose up -d --build --wait
       - name: Smoke test
@@ -98,7 +98,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
