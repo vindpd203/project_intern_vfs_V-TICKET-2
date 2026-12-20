@@ -1,0 +1,864 @@
+> Ghi chú: Mindmap module theo chuỗi Top-down Nhóm → Module → Feature → Role → Workflow → Technical Solution → truy vết (UC/BR/TC). Nhập vào XMind: File → Import → Markdown (xóa topic ghi chú này nếu XMind tạo ra). Nhóm A–G và số module M01–M20 theo đặc tả v2 (04-requirements/product-specification-v2.md §II, §IV; spec-v2-mapping.md §1). Mindmap gốc v-ticket.md dùng đánh số cũ và không bị sửa. Danh sách Feature và số lượng UC/BR/TC được sinh bằng script từ 06-modules/*/ ngày 20/12/2026 (chưa liệt kê từng UC/BR/TC — xem tài liệu module). Role lấy từ cột Actor của features.md. Mọi feature: Not Started (Planned); mọi test case: Planned.
+
+# V-TICKET 2.0 — 20 module
+
+## Tổng quan
+- 466 dòng FEAT trong 20 file features.md, trong đó 1 feature Deprecated hoàn toàn: FEAT-PRC-010
+- Phase chính thức theo đặc tả v2 §X: Phase 1: 114 FEAT, Phase 2: 112 FEAT, Phase 3: 61 FEAT, Phase 4: 91 FEAT, Phase 5: 87 FEAT
+- Top 8 module điểm nhấn (đặc tả §XI, là đề xuất, chưa kiểm chứng là độc quyền): 1 RCV, 2 GSO, 3 TWN, 4 MAP, 5 FRG, 6 TTM, 7 SSA, 8 FAE
+- Chức năng dùng chung gắn module sở hữu: Notification Center — MOD-14; Customer Support — MOD-09; Dashboard & Reporting — MOD-11 (khung báo cáo); Approval Workflow — MOD-01; Audit & Activity Log — ghi qua shared kernel audit_logs, tra cứu MOD-20
+
+## A. Quản lý nền tảng và sự kiện
+### MOD-01 ACC Account & Identity Management — Phase 1
+- Feature
+  - FEAT-ACC-001 Đăng ký
+  - FEAT-ACC-002 Đăng nhập
+  - FEAT-ACC-003 Đăng xuất
+  - FEAT-ACC-004 Xác thực email
+  - FEAT-ACC-005 Quên mật khẩu
+  - FEAT-ACC-006 Đặt lại mật khẩu
+  - FEAT-ACC-007 Refresh Token
+  - FEAT-ACC-008 Xác thực hai lớp
+  - FEAT-ACC-009 Quản lý phiên đăng nhập
+  - FEAT-ACC-010 Quản lý thiết bị
+  - FEAT-ACC-011 Quản lý hồ sơ
+  - FEAT-ACC-012 Quản lý tổ chức
+  - FEAT-ACC-013 Quản lý thành viên
+  - FEAT-ACC-014 Phân quyền
+  - FEAT-ACC-015 Khóa và mở khóa tài khoản
+  - FEAT-ACC-016 Lịch sử hoạt động
+  - FEAT-ACC-017 Đăng nhập Google — OIDC, sandbox
+  - FEAT-ACC-018 Xác thực OTP — SMS mô phỏng / email
+  - FEAT-ACC-019 Sở thích sự kiện, vị trí ghế yêu thích, nhu cầu tiếp cận
+  - FEAT-ACC-020 Tùy chọn thông báo
+  - FEAT-ACC-021 Yêu cầu khóa hoặc xóa tài khoản
+  - FEAT-ACC-022 Lịch sử đăng nhập
+  - FEAT-ACC-023 Cảnh báo đăng nhập bất thường
+  - FEAT-ACC-024 Chuyển quyền quản lý tổ chức
+  - FEAT-ACC-025 Quản lý role & permission
+  - FEAT-ACC-026 Lịch sử thay đổi quyền
+  - FEAT-ACC-027 Quản lý tài khoản vi phạm
+  - FEAT-ACC-028 Engine phê duyệt chung — Approval Workflow
+  - FEAT-ACC-029 Hộp phê duyệt theo portal & lịch sử phê duyệt
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-001, WF-GEN-002, WF-GEN-003
+- Technical Solution
+  - JWT access ~15 phút + refresh token opaque xoay vòng, cookie httpOnly (ADR-011 Proposed)
+  - Scoped RBAC qua role_assignments, permission code resource.action.scope
+  - Engine phê duyệt chung: approval_policies, approval_requests, approval_steps; requester ≠ approver
+- Truy vết
+  - 23 UC, 58 BR, 105 TC dự kiến — 06-modules/01-account-identity/
+
+### MOD-02 EVT Event Management — Phase 1
+- Feature
+  - FEAT-EVT-001 Tạo sự kiện
+  - FEAT-EVT-002 Chỉnh sửa sự kiện
+  - FEAT-EVT-003 Sao chép sự kiện
+  - FEAT-EVT-004 Quản lý địa điểm
+  - FEAT-EVT-005 Quản lý suất diễn — kèm tạo nhiều suất
+  - FEAT-EVT-006 Quản lý hạng vé — kèm giá theo suất
+  - FEAT-EVT-007 Quản lý số lượng vé
+  - FEAT-EVT-008 Thiết lập chính sách bán vé — kèm giới hạn vé mỗi người
+  - FEAT-EVT-009 Thiết lập chính sách hoàn tiền
+  - FEAT-EVT-010 Quản lý các đợt mở bán — kèm tạm dừng cấp sự kiện
+  - FEAT-EVT-011 Duyệt sự kiện
+  - FEAT-EVT-012 Công khai sự kiện — kèm chi tiết, chia sẻ
+  - FEAT-EVT-013 Hoãn sự kiện
+  - FEAT-EVT-014 Hủy sự kiện
+  - FEAT-EVT-015 Kết thúc và lưu trữ sự kiện
+  - FEAT-EVT-016 Báo cáo sự kiện
+  - FEAT-EVT-017 Trang chủ và bộ sưu tập khám phá
+  - FEAT-EVT-018 Tìm kiếm, lọc và sắp xếp sự kiện
+  - FEAT-EVT-019 Yêu thích sự kiện và theo dõi ban tổ chức
+  - FEAT-EVT-020 Đăng ký nhận thông báo mở bán
+  - FEAT-EVT-021 Media và nội dung mô tả sự kiện
+  - FEAT-EVT-022 Quản lý danh mục sự kiện
+  - FEAT-EVT-023 Nghệ sĩ, diễn giả và nhà tài trợ
+  - FEAT-EVT-024 Điều khoản tham gia và giới hạn độ tuổi
+  - FEAT-EVT-025 Khu vực, cổng vào, tiện ích và hỗ trợ tiếp cận của địa điểm
+  - FEAT-EVT-026 Lịch sử dụng địa điểm, kiểm tra trùng lịch và bảo trì
+  - FEAT-EVT-027 Xử lý khách hàng bị ảnh hưởng khi đổi lịch/hủy suất
+  - FEAT-EVT-028 Loại vé: miễn phí, nhóm, thành viên, Early Bird
+  - FEAT-EVT-029 Vé mời
+  - FEAT-EVT-030 Quyền của vé: chuyển nhượng, hoàn vé, thời hạn sử dụng
+  - FEAT-EVT-031 Loại đợt mở bán, quota theo đợt và chuyển vé còn lại
+  - FEAT-EVT-032 Chương trình khuyến mãi và mã giảm giá
+  - FEAT-EVT-033 Loại ưu đãi và đối tượng áp dụng
+  - FEAT-EVT-034 Giới hạn lượt, ngân sách và điều kiện kết hợp mã
+  - FEAT-EVT-035 Thống kê hiệu quả khuyến mãi
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-003, WF-GEN-004, WF-GEN-005, WF-GEN-006, WF-GEN-012, WF-GEN-023, WF-GEN-030
+- Technical Solution
+  - State machine Event 14 trạng thái và Performance tách riêng (domain-model §3.1–3.2)
+  - Cấu hình khuyến mãi: promotions, vouchers (chỉ cấu hình; bộ đếm lượt dùng ở MOD-07)
+  - Phát catalog.event.*, catalog.performance.*, catalog.sales_phase.* qua Transactional Outbox
+- Truy vết
+  - 24 UC, 62 BR, 123 TC dự kiến — 06-modules/02-event-management/
+
+### MOD-03 MAP Seat Map Engine — Phase 1 — điểm nhấn đề xuất #4
+- Feature
+  - FEAT-MAP-001 Thiết kế sân khấu
+  - FEAT-MAP-002 Thiết kế khán đài
+  - FEAT-MAP-003 Tạo hàng ghế
+  - FEAT-MAP-004 Tự động sinh ghế
+  - FEAT-MAP-005 Đánh số ghế
+  - FEAT-MAP-006 Sinh ghế vòng cung
+  - FEAT-MAP-007 Khu vực VIP
+  - FEAT-MAP-008 Khu vực đứng
+  - FEAT-MAP-009 Lối đi
+  - FEAT-MAP-010 Vật cản
+  - FEAT-MAP-011 Khu vực hỗ trợ tiếp cận
+  - FEAT-MAP-012 Drag and Drop
+  - FEAT-MAP-013 Zoom và Pan
+  - FEAT-MAP-014 Rotate và Resize
+  - FEAT-MAP-015 Multi-select
+  - FEAT-MAP-016 Copy/Paste
+  - FEAT-MAP-017 Undo/Redo
+  - FEAT-MAP-018 Collision Detection
+  - FEAT-MAP-019 Version History
+  - FEAT-MAP-020 Import/Export JSON
+  - FEAT-MAP-021 Preview
+  - FEAT-MAP-022 Heatmap — Phase 2
+  - FEAT-MAP-023 Publish phiên bản sơ đồ
+  - FEAT-MAP-024 Cung cấp dữ liệu sơ đồ cho suất diễn
+  - FEAT-MAP-025 Thay đổi bố cục khi đang bán — Phase 2
+  - FEAT-MAP-026 Khởi tạo sơ đồ: trống, từ mẫu, nhân bản; kích thước bản vẽ
+  - FEAT-MAP-027 Khu vực theo hình dạng — chữ nhật, tròn, vòng cung
+  - FEAT-MAP-028 Cổng ra vào
+  - FEAT-MAP-029 Group/Ungroup và căn chỉnh đối tượng
+  - FEAT-MAP-030 Khóa đối tượng và quản lý layer
+  - FEAT-MAP-031 Vùng giá — price zone
+  - FEAT-MAP-032 Trạng thái mặc định của ghế — hỏng/bảo trì, dành riêng, không bán
+  - FEAT-MAP-033 Kiểm tra sức chứa và cấu hình giá
+  - FEAT-MAP-034 Khôi phục phiên bản an toàn
+  - FEAT-MAP-035 Lịch sử chỉnh sửa
+  - FEAT-MAP-036 Trạng thái ghế thời gian thực và chọn/bỏ chọn ghế — Phase 2
+  - FEAT-MAP-037 Giá từng ghế và lọc theo ngân sách/hạng — Phase 2
+  - FEAT-MAP-038 Tìm ghế theo mã, khoảng cách tới sân khấu, góc nhìn ước tính
+  - FEAT-MAP-039 Hiển thị ghế được đề xuất — Phase 3
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-05 STAFF
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-004, WF-GEN-005, WF-GEN-008, WF-GEN-021
+- Technical Solution
+  - Version DRAFT → PUBLISHED → ARCHIVED, DB trigger chặn sửa version PUBLISHED (INV-008)
+  - Renderer Canvas 2D + spatial index, viewport culling (ADR-006), PoC-03
+  - Đổi sơ đồ đang bán qua seat_map_change_requests + phê duyệt; che khuất tầm nhìn là thuộc tính map_seats.view_restriction
+- Truy vết
+  - 19 UC, 43 BR, 96 TC dự kiến — 06-modules/03-seat-map-engine/
+
+## B. Đặt vé và điều phối truy cập
+### MOD-04 BKG Real-time Booking Engine — Phase 2
+- Feature
+  - FEAT-BKG-001 Chọn ghế
+  - FEAT-BKG-002 Giữ ghế
+  - FEAT-BKG-003 Giải phóng ghế
+  - FEAT-BKG-004 Đếm ngược
+  - FEAT-BKG-005 Hết hạn giữ ghế
+  - FEAT-BKG-006 Đồng bộ thời gian thực
+  - FEAT-BKG-007 Tạo đơn hàng
+  - FEAT-BKG-008 Hủy đơn hàng
+  - FEAT-BKG-009 Kiểm tra trạng thái
+  - FEAT-BKG-010 Xử lý nhiều tab
+  - FEAT-BKG-011 Chống đặt trùng
+  - FEAT-BKG-012 Chống tạo đơn trùng
+  - FEAT-BKG-013 Xử lý mất kết nối
+  - FEAT-BKG-014 Xử lý thanh toán sát thời hạn
+  - FEAT-BKG-015 Phục hồi giao dịch
+  - FEAT-BKG-016 Khóa / mở khóa ghế suất diễn
+  - FEAT-BKG-017 Hold hệ thống — RECOVERY / ALLOCATION
+  - FEAT-BKG-018 Khởi tạo tồn kho ghế suất diễn
+  - FEAT-BKG-019 Vé không phân ghế — khu đứng
+  - FEAT-BKG-020 Đồng bộ và đối soát kho vé
+  - FEAT-BKG-021 Phân bổ ghế theo đợt mở bán
+  - FEAT-BKG-022 Giữ nguyên nhóm ghế theo yêu cầu
+  - FEAT-BKG-023 Thay đổi lựa chọn ghế — đổi ghế nguyên tử
+  - FEAT-BKG-024 Thông tin người tham dự
+  - FEAT-BKG-025 Áp dụng voucher vào đơn
+  - FEAT-BKG-026 Xác nhận thông tin và chuyển sang thanh toán
+  - FEAT-BKG-027 Lịch sử mua vé và tìm kiếm đơn hàng
+  - FEAT-BKG-028 Xử lý đơn hàng bất thường
+  - FEAT-BKG-029 Phát hành vé mời từ ghế RESERVED
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-07 OPERATOR
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-008, WF-GEN-011, WF-GEN-012, WF-GEN-013, WF-GEN-014, WF-GEN-016
+- Technical Solution
+  - performance_seats là nguồn sự thật (ADR-002), 8 trạng thái ghế
+  - Conditional UPDATE WHERE status = AVAILABLE + partial unique index (ADR-012 Proposed, chờ PoC-01)
+  - idempotency_records cho hold và đơn (PoC-02); WebSocket seat.status_changed, hold.expiring
+- Truy vết
+  - 22 UC, 48 BR, 107 TC dự kiến — 06-modules/04-booking-engine/
+
+### MOD-05 WRM Virtual Waiting Room — Phase 2
+- Feature
+  - FEAT-WRM-001 Tham gia hàng đợi
+  - FEAT-WRM-002 Cấp số thứ tự và mã hàng đợi
+  - FEAT-WRM-003 Hiển thị vị trí
+  - FEAT-WRM-004 Ước tính thời gian chờ
+  - FEAT-WRM-005 Cấp và thu hồi quyền truy cập
+  - FEAT-WRM-006 Giới hạn lưu lượng
+  - FEAT-WRM-007 Xử lý mất kết nối và tải lại trang
+  - FEAT-WRM-008 Phát hiện phiên trùng
+  - FEAT-WRM-009 Điều chỉnh tốc độ và tham số vận hành
+  - FEAT-WRM-010 Dashboard hàng đợi
+  - FEAT-WRM-011 Cấu hình và vòng đời phòng chờ
+  - FEAT-WRM-012 Xác minh admission token
+  - FEAT-WRM-013 Thông báo đến lượt
+  - FEAT-WRM-014 Xử lý bỏ lượt
+  - FEAT-WRM-015 Tự động giảm lưu lượng khi quá tải
+  - FEAT-WRM-016 Hàng đợi ưu tiên và hàng đợi ngẫu nhiên trước giờ mở bán
+  - FEAT-WRM-017 Hàng đợi theo đợt mở bán và hàng đợi thành viên
+  - FEAT-WRM-018 Thời gian chờ tối đa
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-007
+- Technical Solution
+  - Một phòng chờ mỗi performance, tiếp nhận theo token bucket
+  - Admission token ký số gắn user + performance
+  - WebSocket queue.position_updated, ETA dạng khoảng
+- Truy vết
+  - 16 UC, 34 BR, 77 TC dự kiến — 06-modules/05-virtual-waiting-room/
+
+### MOD-06 SSA Smart Seat Allocation — Phase 3 — điểm nhấn đề xuất #7
+- Feature
+  - FEAT-SSA-001 Nhập ngân sách
+  - FEAT-SSA-002 Nhập số lượng vé
+  - FEAT-SSA-003 Chọn sở thích — hạng vé, nhu cầu tiếp cận; hồ sơ sở thích cũ → FEAT-SSA-015
+  - FEAT-SSA-004 Tìm ghế liền nhau
+  - FEAT-SSA-005 Tính khoảng cách
+  - FEAT-SSA-006 Tính góc nhìn
+  - FEAT-SSA-007 Tính điểm ghế
+  - FEAT-SSA-008 Hạn chế ghế lẻ
+  - FEAT-SSA-009 Gợi ý nhóm ghế
+  - FEAT-SSA-010 So sánh phương án
+  - FEAT-SSA-011 Cấu hình chính sách phân bổ
+  - FEAT-SSA-012 Tạm dừng/mở lại gợi ý
+  - FEAT-SSA-013 Nhật ký & chỉ số phân bổ
+  - FEAT-SSA-014 Khai báo nhu cầu chi tiết
+  - FEAT-SSA-015 Chế độ lựa chọn ghế — 8 chế độ
+  - FEAT-SSA-016 Tìm ghế gần nhau khi không có khối liền
+  - FEAT-SSA-017 Tìm phương án thay thế
+  - FEAT-SSA-018 Kiểm tra lại tình trạng ghế trước khi giữ
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-009, WF-GEN-010
+- Technical Solution
+  - Thư viện allocation thuần TypeScript (ADR-009 Proposed)
+  - Sliding window + prefix sum cho k ghế liền nhau, chấm điểm đa tiêu chí
+  - Timeout + fallback greedy (RISK-005), PoC-04 đầu Phase 3
+- Truy vết
+  - 10 UC, 35 BR, 97 TC dự kiến — 06-modules/06-smart-seat-allocation/
+
+## C. Giá vé và tài chính
+### MOD-07 PRC Dynamic Pricing Engine — Phase 4
+- Feature
+  - FEAT-PRC-001 Quản lý bảng giá — giá gốc, theo suất diễn — lát cắt Phase 2
+  - FEAT-PRC-002 Định giá theo tốc độ bán — nhu cầu
+  - FEAT-PRC-003 Định giá theo thời gian tới sự kiện
+  - FEAT-PRC-004 Định giá theo tỷ lệ lấp đầy và số ghế còn lại
+  - FEAT-PRC-005 Giá trần và giá sàn
+  - FEAT-PRC-006 Khóa giá — lát cắt Phase 2
+  - FEAT-PRC-007 Lịch sử giá và lý do thay đổi
+  - FEAT-PRC-008 Áp dụng voucher và khuyến mãi — phần cấu hình: Deprecated → MOD-02 — lát cắt Phase 2
+  - FEAT-PRC-009 Giá nhóm
+  - FEAT-PRC-010 Flash Sale — Deprecated — ADR-014 → MOD-02 §2.7 Promotion Management
+  - FEAT-PRC-011 Giá Early Bird
+  - FEAT-PRC-012 Giá thành viên
+  - FEAT-PRC-013 Thực thi luật kết hợp ưu đãi
+  - FEAT-PRC-014 Tìm tổ hợp ưu đãi phù hợp
+  - FEAT-PRC-015 Giá theo khu vực, hàng ghế và từng ghế — lát cắt Phase 2
+  - FEAT-PRC-016 Giá theo đợt mở bán
+  - FEAT-PRC-017 Chính sách định giá động — giới hạn tăng giá, khoảng cách thay đổi
+  - FEAT-PRC-018 Điều chỉnh giá theo nhu cầu từng khu vực
+  - FEAT-PRC-019 Giảm giá khu vực bán chậm
+  - FEAT-PRC-020 Ảnh chụp giá và bảo vệ giá đơn đã xác nhận — lát cắt Phase 2
+  - FEAT-PRC-021 Chi tiết giá và phí trước thanh toán — lát cắt Phase 2
+  - FEAT-PRC-022 So sánh hiệu quả chính sách giá
+  - FEAT-PRC-023 Dự báo doanh thu
+  - FEAT-PRC-024 Mô phỏng thay đổi giá
+  - FEAT-PRC-025 Tỷ lệ chuyển đổi theo giá
+  - FEAT-PRC-026 Phê duyệt chính sách giá trước khi áp dụng
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-005, WF-GEN-012, WF-GEN-027
+- Technical Solution
+  - Strategy Pattern + rule engine cho pricing_policies
+  - Khóa giá trong hold, snapshot giá vào đơn
+  - Lát cắt Phase 2: bảng giá tĩnh, snapshot, khóa giá, áp dụng voucher cơ bản
+- Truy vết
+  - 19 UC, 45 BR, 87 TC dự kiến — 06-modules/07-dynamic-pricing/
+
+### MOD-08 PAY Wallet & Payment — Phase 2
+- Feature
+  - FEAT-PAY-001 Nạp tiền giả lập
+  - FEAT-PAY-002 Thanh toán
+  - FEAT-PAY-003 Giữ tiền — escrow
+  - FEAT-PAY-004 Giải phóng tiền — settlement
+  - FEAT-PAY-005 Hoàn tiền toàn phần
+  - FEAT-PAY-006 Hoàn tiền một phần
+  - FEAT-PAY-007 Hoàn tiền hàng loạt
+  - FEAT-PAY-008 Phí nền tảng
+  - FEAT-PAY-009 Phí chuyển nhượng
+  - FEAT-PAY-010 Double-entry Ledger
+  - FEAT-PAY-011 Đối soát
+  - FEAT-PAY-012 Lịch sử giao dịch
+  - FEAT-PAY-013 Phục hồi giao dịch
+  - FEAT-PAY-014 Quản lý ví và số dư — tạo, xem, khả dụng, đang giữ
+  - FEAT-PAY-015 Khóa / mở khóa ví
+  - FEAT-PAY-016 Thanh toán kết hợp voucher
+  - FEAT-PAY-017 Yêu cầu thanh toán: tạo, xác nhận, trạng thái, hết hạn
+  - FEAT-PAY-018 Thanh toán thành công nhưng chưa có vé
+  - FEAT-PAY-019 Biên nhận giao dịch
+  - FEAT-PAY-020 Điều kiện hoàn vé và phí hủy
+  - FEAT-PAY-021 Theo dõi tiến độ hoàn tiền
+  - FEAT-PAY-022 Tái dựng số dư từ lịch sử bút toán
+  - FEAT-PAY-023 Tổng hợp doanh thu theo sự kiện
+  - FEAT-PAY-024 Thanh quyết toán với ban tổ chức
+  - FEAT-PAY-025 Xuất báo cáo tài chính CSV/Excel
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-013, WF-GEN-014, WF-GEN-015, WF-GEN-016, WF-GEN-017, WF-GEN-023, WF-GEN-024, WF-GEN-025, WF-GEN-030
+- Technical Solution
+  - Simulated payment provider (ADR-013 Proposed)
+  - Partial unique index một payment SUCCEEDED mỗi đơn (INV-004)
+  - Sổ cái kép append-only (INV-003), đối soát và thanh quyết toán có phê duyệt
+- Truy vết
+  - 27 UC, 55 BR, 119 TC dự kiến — 06-modules/08-wallet-payment/
+
+## D. Vé điện tử và chuyển nhượng
+### MOD-09 TKT Ticket Issuance & Check-in — Phase 2
+- Feature
+  - FEAT-TKT-001 Phát hành vé
+  - FEAT-TKT-002 QR Code
+  - FEAT-TKT-003 Vé PDF
+  - FEAT-TKT-004 Quản lý chủ sở hữu
+  - FEAT-TKT-005 Kiểm tra vé
+  - FEAT-TKT-006 Check-in
+  - FEAT-TKT-007 Chống sử dụng vé nhiều lần
+  - FEAT-TKT-008 Thu hồi vé
+  - FEAT-TKT-009 Cấp lại vé
+  - FEAT-TKT-010 Tặng vé / chuyển quyền sở hữu — có chấp nhận
+  - FEAT-TKT-011 Thống kê check-in và tốc độ vào cửa
+  - FEAT-TKT-012 Cổng theo suất diễn & phân công Staff
+  - FEAT-TKT-013 Thông tin người tham dự
+  - FEAT-TKT-014 Gửi vé qua email
+  - FEAT-TKT-015 Vé của tôi theo nhóm
+  - FEAT-TKT-016 Chi tiết vé, vị trí ghế, hướng dẫn vào cửa
+  - FEAT-TKT-017 Yêu cầu hoàn vé từ "Vé của tôi"
+  - FEAT-TKT-018 Check-in bằng mã vé thủ công
+  - FEAT-TKT-019 Ngoại lệ check-in có phê duyệt
+  - FEAT-TKT-020 Phát hiện cổng quá tải và điều phối khách
+  - FEAT-TKT-021 Lịch sử xác thực vé và quét bất thường
+  - FEAT-TKT-022 Tạo và phân loại yêu cầu hỗ trợ
+  - FEAT-TKT-023 Phân công người xử lý hỗ trợ
+  - FEAT-TKT-024 Trao đổi và đính kèm bằng chứng
+  - FEAT-TKT-025 Khiếu nại thanh toán, vé, chuyển nhượng
+  - FEAT-TKT-026 Theo dõi tiến độ và chuyển cấp xử lý
+  - FEAT-TKT-027 Đóng yêu cầu và đánh giá chất lượng hỗ trợ
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-05 STAFF
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-013, WF-GEN-015, WF-GEN-016, WF-GEN-017, WF-GEN-018, WF-GEN-019, WF-GEN-020, WF-GEN-023, WF-GEN-030
+- Technical Solution
+  - Consumer outbox booking.order.paid → ticket.ticket.issued
+  - QR ký số, check-in đúng một lần (INV-006)
+  - Customer Support (support_cases) là chức năng dùng chung do TKT sở hữu
+- Truy vết
+  - 19 UC, 48 BR, 104 TC dự kiến — 06-modules/09-ticket-checkin/
+
+### MOD-10 RSL Ticket Resale Marketplace — Phase 4
+- Feature
+  - FEAT-RSL-001 Đăng bán vé
+  - FEAT-RSL-002 Tìm kiếm vé bán lại
+  - FEAT-RSL-003 Thiết lập giới hạn giá
+  - FEAT-RSL-004 Khóa vé khi niêm yết
+  - FEAT-RSL-005 Escrow mô phỏng
+  - FEAT-RSL-006 Thanh toán mua lại
+  - FEAT-RSL-007 Chuyển quyền sở hữu
+  - FEAT-RSL-008 Vô hiệu hóa vé cũ
+  - FEAT-RSL-009 Phát hành vé mới
+  - FEAT-RSL-010 Hủy listing / giao dịch
+  - FEAT-RSL-011 Xử lý tranh chấp
+  - FEAT-RSL-012 Phục hồi giao dịch
+  - FEAT-RSL-013 Kiểm tra điều kiện chuyển nhượng
+  - FEAT-RSL-014 Theo dõi trạng thái và lịch sử giao dịch
+  - FEAT-RSL-015 Chính sách chuyển nhượng
+  - FEAT-RSL-016 Phát hiện hành vi đầu cơ
+  - FEAT-RSL-017 Tạm ngừng giao dịch bất thường
+  - FEAT-RSL-018 Dashboard chuyển nhượng
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-017, WF-GEN-018
+- Technical Solution
+  - Saga Resale: escrow mô phỏng + đổi chủ sở hữu nguyên tử
+  - TransferPolicyService dùng chung với chuyển nhượng (D5)
+  - Trần giá bán lại theo chính sách
+- Truy vết
+  - 13 UC, 48 BR, 75 TC dự kiến — 06-modules/10-resale-marketplace/
+
+## E. AI, phân tích và xử lý sự cố
+### MOD-11 AIM AI & Machine Learning — Phase 5
+- Feature
+  - FEAT-AIM-001 Thu thập dữ liệu
+  - FEAT-AIM-002 Làm sạch dữ liệu
+  - FEAT-AIM-003 Feature Engineering
+  - FEAT-AIM-004 Huấn luyện mô hình
+  - FEAT-AIM-005 Dự báo nhu cầu — theo hạng, khu vực; vé bán dự kiến
+  - FEAT-AIM-006 Dự báo doanh thu — theo hạng, khu vực
+  - FEAT-AIM-007 Dự báo thời điểm bán hết
+  - FEAT-AIM-008 Phát hiện hành vi mua vé bất thường
+  - FEAT-AIM-009 Gợi ý sự kiện và sự kiện tương tự
+  - FEAT-AIM-010 Phân nhóm khách hàng — ngoài đặc tả v2
+  - FEAT-AIM-011 Dự báo bỏ hàng đợi — ngoài đặc tả v2
+  - FEAT-AIM-012 Đánh giá mô hình
+  - FEAT-AIM-013 Quản lý phiên bản mô hình
+  - FEAT-AIM-014 Dự báo lưu lượng truy cập khi mở bán
+  - FEAT-AIM-015 Gợi ý khu vực ngồi
+  - FEAT-AIM-016 Học sở thích chỗ ngồi & tín hiệu cá nhân hóa đề xuất ghế
+  - FEAT-AIM-017 Dự báo tác động khuyến mãi
+  - FEAT-AIM-018 Đánh giá hiệu quả giá vé
+  - FEAT-AIM-019 Dự báo tỷ lệ lấp đầy
+  - FEAT-AIM-020 Bộ phát hiện bất thường nghiệp vụ — giữ ghế liên tục, giao dịch, chuyển nhượng
+  - FEAT-AIM-021 Cảnh báo rủi ro cho bộ phận vận hành
+  - FEAT-AIM-022 Theo dõi sai số & drift mô hình đang phục vụ
+  - FEAT-AIM-023 Thuật toán theo quy tắc khi chưa đủ dữ liệu — rule-based fallback
+  - FEAT-AIM-024 Khung báo cáo định kỳ — ngày, tuần, tháng
+  - FEAT-AIM-025 Xuất báo cáo CSV, Excel, PDF
+  - FEAT-AIM-026 Dashboard phân tích — ban tổ chức, doanh thu, sự kiện & tổng kết sau sự kiện
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+  - Module khác gọi qua service interface
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-006, WF-GEN-026, WF-GEN-030
+- Technical Solution
+  - Huấn luyện offline trên dữ liệu ẩn danh, promote mô hình qua phê duyệt
+  - Khung báo cáo dùng chung: report_definitions, report_runs, report_exports
+  - Phát hiện bất thường: anomaly_alerts
+- Truy vết
+  - 19 UC, 52 BR, 91 TC dự kiến — 06-modules/11-ai-machine-learning/
+
+### MOD-12 RCV Adaptive Recovery Engine — Phase 4 — điểm nhấn đề xuất #1
+- Feature
+  - FEAT-RCV-001 Phát hiện sự cố
+  - FEAT-RCV-002 Phân tích phạm vi ảnh hưởng
+  - FEAT-RCV-003 Xác định khách hàng bị ảnh hưởng
+  - FEAT-RCV-004 Tìm ghế thay thế
+  - FEAT-RCV-005 Tái phân bổ ghế
+  - FEAT-RCV-006 Giữ nhóm khách hàng
+  - FEAT-RCV-007 Đề xuất nâng hạng
+  - FEAT-RCV-008 Tính chênh lệch giá
+  - FEAT-RCV-009 Tính chi phí bồi hoàn
+  - FEAT-RCV-010 Tạo nhiều phương án
+  - FEAT-RCV-011 So sánh phương án — kèm dry-run
+  - FEAT-RCV-012 Phê duyệt
+  - FEAT-RCV-013 Gửi thông báo
+  - FEAT-RCV-014 Tiếp nhận phản hồi
+  - FEAT-RCV-015 Tính toán lại
+  - FEAT-RCV-016 Phát hành lại vé
+  - FEAT-RCV-017 Hoàn tiền
+  - FEAT-RCV-018 Báo cáo sau sự cố
+  - FEAT-RCV-019 Phân loại sự cố và mức độ nghiêm trọng
+  - FEAT-RCV-020 Phân công, theo dõi tiến độ và dashboard sự cố
+  - FEAT-RCV-021 Tạm dừng / mở lại bán vé do sự cố
+  - FEAT-RCV-022 Sự cố ghế hỏng và chuyển bảo trì
+  - FEAT-RCV-023 Thay đổi vị trí sân khấu và giảm sức chứa
+  - FEAT-RCV-024 Đánh giá và xử lý thay đổi sơ đồ sau mở bán
+  - FEAT-RCV-025 Thay đổi địa điểm
+  - FEAT-RCV-026 Hoãn, hủy sự kiện và hủy suất diễn
+  - FEAT-RCV-027 Thanh toán thành công nhưng chưa có vé
+  - FEAT-RCV-028 Sai lệch dữ liệu đặt vé
+- Role chính (theo use case của module; bảng features.md không có cột Actor)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-09 ADMIN
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-014, WF-GEN-015, WF-GEN-021, WF-GEN-022, WF-GEN-023, WF-GEN-024, WF-GEN-029
+- Technical Solution
+  - Greedy theo nhóm, Hungarian / bipartite matching, min-cost max-flow (PoC-06, Phase 4)
+  - Hold RECOVERY → ghế RECOVERY_HOLD; saga Recovery do RCV điều phối
+  - Phê duyệt phương án qua engine MOD-01; dry-run nội bộ trước Phase 5, MOD-19 tùy chọn từ Phase 5 (D4)
+- Truy vết
+  - 23 UC, 44 BR, 99 TC dự kiến — 06-modules/12-adaptive-recovery/
+
+## F. Kiểm thử và vận hành
+### MOD-13 LAB Simulation & Performance Laboratory — Phase 5
+- Feature
+  - FEAT-LAB-001 Quản lý kịch bản kiểm thử
+  - FEAT-LAB-002 Quản lý dữ liệu giả lập
+  - FEAT-LAB-003 Load Testing
+  - FEAT-LAB-004 Stress Testing
+  - FEAT-LAB-005 Spike Testing
+  - FEAT-LAB-006 Soak Testing
+  - FEAT-LAB-007 Concurrency Testing
+  - FEAT-LAB-008 Failure Simulation
+  - FEAT-LAB-009 Algorithm Benchmark
+  - FEAT-LAB-010 Performance Monitoring
+  - FEAT-LAB-011 So sánh kết quả
+  - FEAT-LAB-012 Xuất báo cáo
+  - FEAT-LAB-013 Mô phỏng hành vi người dùng ảo — persona mix
+  - FEAT-LAB-014 Scalability Testing
+  - FEAT-LAB-015 Mô phỏng hủy sự kiện và hoàn tiền hàng loạt
+  - FEAT-LAB-016 Giám sát tính đúng: ghế bán trùng và giao dịch ghi trùng
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-10 SUPER_ADMIN
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-028
+- Technical Solution
+  - k6, Testcontainers, failure simulation
+  - Kết quả tách Mục tiêu – Đo được – Quy đổi, ghi cấu hình máy (RISK-007)
+  - Schema lab tách khỏi vận hành (INV-012)
+- Truy vết
+  - 12 UC, 26 BR, 70 TC dự kiến — 06-modules/13-performance-laboratory/
+
+### MOD-14 OPS Infrastructure & DevOps — Phase 1
+- Feature
+  - FEAT-OPS-001 Environment Management — + quản lý secrets
+  - FEAT-OPS-002 Docker
+  - FEAT-OPS-003 CI/CD
+  - FEAT-OPS-004 Database Migration Strategy — + indexing
+  - FEAT-OPS-005 Cache Strategy — Phase 2
+  - FEAT-OPS-006 Message Queue
+  - FEAT-OPS-007 Background Jobs
+  - FEAT-OPS-008 Logging
+  - FEAT-OPS-009 Metrics — Phase 2
+  - FEAT-OPS-010 Tracing — Phase 5
+  - FEAT-OPS-011 Health Check
+  - FEAT-OPS-012 Alerting — Phase 2
+  - FEAT-OPS-013 Backup — + quản lý phiên bản dữ liệu — Phase 2
+  - FEAT-OPS-014 Restore — Phase 5
+  - FEAT-OPS-015 Horizontal Scaling — Phase 5
+  - FEAT-OPS-016 Reverse Proxy, Load Balancer & API Gateway
+  - FEAT-OPS-017 Object Storage
+  - FEAT-OPS-018 Operations Dashboard — theo dõi API, DB, Redis, hàng đợi — Phase 2
+  - FEAT-OPS-019 Rate Limiting — Phase 2
+  - FEAT-OPS-020 Administrative Access Control
+  - FEAT-OPS-021 Shared Kernel Platform Tables — audit, event log, outbox, idempotency
+  - FEAT-OPS-022 Feature Flags — Phase 2
+  - FEAT-OPS-023 Maintenance Mode — Phase 2
+  - FEAT-OPS-024 System Limits — Phase 2
+  - FEAT-OPS-025 Disaster Recovery Plan & Recovery Time Tracking — Phase 5
+  - FEAT-OPS-026 Notification Channels & Delivery
+  - FEAT-OPS-027 Event-driven Notification Dispatch
+  - FEAT-OPS-028 Notification Template Management
+  - FEAT-OPS-029 Notification Inbox — đánh dấu đã đọc
+- Role chính (theo use case của module; bảng features.md không có cột Actor)
+  - ROLE-07 OPERATOR
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-028
+- Technical Solution
+  - Docker Compose, GitHub Actions; môi trường local, test, staging, perf-lab, demo
+  - Notification Center: notification_templates, notifications, notification_deliveries
+  - Health check, log tập trung từ Phase 1; tracing, alerting hoàn thiện Phase 5
+- Truy vết
+  - 19 UC, 41 BR, 80 TC dự kiến — 06-modules/14-infrastructure-devops/
+
+## G. 6 module đặc trưng của V-TICKET 2.0
+### MOD-15 GSO Global Seat Optimization — Phase 3 — điểm nhấn đề xuất #2
+- Feature
+  - FEAT-GSO-001 Gom yêu cầu phân bổ
+  - FEAT-GSO-002 Tạo danh sách phương án
+  - FEAT-GSO-003 Tối ưu nhiều nhóm khách hàng
+  - FEAT-GSO-004 Tối ưu tỷ lệ lấp đầy và số khách được phục vụ
+  - FEAT-GSO-005 Tối ưu doanh thu theo chính sách
+  - FEAT-GSO-006 Hạn chế tách nhóm — tối đa nhóm ngồi cạnh nhau
+  - FEAT-GSO-007 Hạn chế ghế lẻ
+  - FEAT-GSO-008 Đảm bảo ngân sách
+  - FEAT-GSO-009 Kiểm soát tính công bằng
+  - FEAT-GSO-010 So sánh chiến lược phân bổ
+  - FEAT-GSO-011 Timeout và Fallback
+  - FEAT-GSO-012 Commit kết quả — hold ALLOCATION
+  - FEAT-GSO-013 Khách xem/xác nhận kết quả phân bổ
+  - FEAT-GSO-014 Phân tích kho ghế trống và cấu trúc dãy
+  - FEAT-GSO-015 Phân tích nhu cầu theo nhóm
+  - FEAT-GSO-016 Cân bằng lấp đầy giữa các khu vực
+  - FEAT-GSO-017 Hồ sơ trọng số mục tiêu
+  - FEAT-GSO-018 Chạy thử trước khi áp dụng
+  - FEAT-GSO-019 Đánh giá kết quả tối ưu
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-010, WF-GEN-021, WF-GEN-022, WF-GEN-027
+- Technical Solution
+  - Greedy tuần tự (baseline) + local search, đối chiếu ILP Python + OR-Tools
+  - Commit qua hold ALLOCATION, all-or-nothing mỗi nhóm
+  - Bước MANUAL_APPROVAL là xác nhận vận hành trong batch, không phải phê duyệt quản trị (D10); PoC-05 đầu Phase 3
+- Truy vết
+  - 15 UC, 39 BR, 85 TC dự kiến — 06-modules/15-global-seat-optimization/
+
+### MOD-16 FAE Fair Access Engine — Phase 4 — điểm nhấn đề xuất #8
+- Feature
+  - FEAT-FAE-001 FIFO
+  - FEAT-FAE-002 Lottery
+  - FEAT-FAE-003 Weighted Lottery
+  - FEAT-FAE-004 Time Window — + pre-queue trước giờ mở bán
+  - FEAT-FAE-005 Priority Queue
+  - FEAT-FAE-006 Quota Allocation — theo nhóm khách
+  - FEAT-FAE-007 Hybrid Queue
+  - FEAT-FAE-008 Cấu hình chính sách — + công khai quy tắc
+  - FEAT-FAE-009 Mô phỏng chính sách
+  - FEAT-FAE-010 Đánh giá tính công bằng — + phân bố, tập trung, từ chối, cảnh báo nhầm
+  - FEAT-FAE-011 Kiểm toán kết quả
+  - FEAT-FAE-012 Giới hạn mua theo tài khoản, sự kiện và nhiều đơn
+  - FEAT-FAE-013 Giới hạn lượt giữ ghế và phiên mua đồng thời
+  - FEAT-FAE-014 Quyền mua thành viên và nhóm khách
+  - FEAT-FAE-015 Phát hiện hành vi lạm dụng
+  - FEAT-FAE-016 Chấm điểm rủi ro
+  - FEAT-FAE-017 Xác minh bổ sung và tạm hạn chế
+  - FEAT-FAE-018 Khiếu nại và xem xét lại
+  - FEAT-FAE-019 Chống chiếm nhiều vị trí và tái sử dụng quyền truy cập
+  - FEAT-FAE-020 So sánh hiệu quả chính sách công bằng
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-007, WF-GEN-026
+- Technical Solution
+  - FIFO, lottery có seed công bố, time window, quota
+  - Weighted Lottery và Hybrid bật từ Phase 5 (D4)
+  - Anti-abuse: risk_signals, risk_assessments, access_restrictions, access_appeals
+- Truy vết
+  - 24 UC, 40 BR, 86 TC dự kiến — 06-modules/16-fair-access-engine/
+
+### MOD-17 FRG Predictive Seat Fragmentation — Phase 3 — điểm nhấn đề xuất #5
+- Feature
+  - FEAT-FRG-001 Phát hiện cụm ghế trống, hàng bị chia, phân mảnh theo khu vực
+  - FEAT-FRG-002 Phát hiện ghế lẻ, tỷ lệ ghế đơn
+  - FEAT-FRG-003 Phân tích quy mô nhóm và dự báo nhu cầu theo nhóm
+  - FEAT-FRG-004 Dự báo khả năng bán ghế
+  - FEAT-FRG-005 Dự báo doanh thu bị mất
+  - FEAT-FRG-006 Đánh giá ảnh hưởng và dự báo phân mảnh sau mỗi lựa chọn
+  - FEAT-FRG-007 Bản đồ nhiệt phân mảnh
+  - FEAT-FRG-008 Đề xuất phương án tối ưu
+  - FEAT-FRG-009 Năng lực phục vụ nhóm 2–6 người
+  - FEAT-FRG-010 Cảnh báo khu vực có nguy cơ phân mảnh cao
+  - FEAT-FRG-011 Đề xuất vị trí thay thế
+  - FEAT-FRG-012 So sánh hiệu quả trước và sau tối ưu
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-009, WF-GEN-010, WF-GEN-022, WF-GEN-027
+- Technical Solution
+  - Interval analysis phát hiện ghế lẻ và cụm ghế trống
+  - Hàm đếm ghế lẻ dùng trong chấm điểm SSA/GSO (lát cắt Phase 3)
+  - fragmentation_alerts khi rủi ro phân mảnh vượt ngưỡng
+- Truy vết
+  - 12 UC, 29 BR, 73 TC dự kiến — 06-modules/17-predictive-seat-fragmentation/
+
+### MOD-18 REC Explainable Seat Recommendation — Phase 3
+- Feature
+  - FEAT-REC-001 Thiết lập sở thích
+  - FEAT-REC-002 Thiết lập trọng số
+  - FEAT-REC-003 Xếp hạng ghế
+  - FEAT-REC-004 Top-K Recommendation
+  - FEAT-REC-005 Phân tích điểm số
+  - FEAT-REC-006 Giải thích kết quả
+  - FEAT-REC-007 So sánh phương án
+  - FEAT-REC-008 Tính toán lại theo thời gian thực
+  - FEAT-REC-009 Giải thích khi không tìm được ghế phù hợp
+  - FEAT-REC-010 Điều chỉnh ưu tiên và tính lại kết quả
+  - FEAT-REC-011 Phân tích What-if
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-01 GUEST
+  - ROLE-02 CUSTOMER
+  - ROLE-03 ORGANIZER
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-10 SUPER_ADMIN
+  - Hệ thống / job nội bộ
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-009
+- Technical Solution
+  - Giải thích trung thực theo thành phần điểm
+  - Gợi ý không giữ ghế; giữ ghế luôn qua BKG
+  - What-if và so sánh phương án
+- Truy vết
+  - 14 UC, 33 BR, 72 TC dự kiến — 06-modules/18-explainable-recommendation/
+
+### MOD-19 TWN Event Digital Twin — Phase 5 — điểm nhấn đề xuất #3
+- Feature
+  - FEAT-TWN-001 Tạo kịch bản mô phỏng
+  - FEAT-TWN-002 Cấu hình hành vi người dùng
+  - FEAT-TWN-003 Mô phỏng bán vé
+  - FEAT-TWN-004 Mô phỏng hàng đợi
+  - FEAT-TWN-005 Mô phỏng doanh thu
+  - FEAT-TWN-006 Mô phỏng thay đổi giá
+  - FEAT-TWN-007 Mô phỏng sự cố
+  - FEAT-TWN-008 Mô phỏng thay đổi sơ đồ
+  - FEAT-TWN-009 Điều chỉnh tốc độ mô phỏng
+  - FEAT-TWN-010 Pause/Resume
+  - FEAT-TWN-011 Random Seed
+  - FEAT-TWN-012 So sánh kịch bản
+  - FEAT-TWN-013 What-if Analysis
+  - FEAT-TWN-014 Xuất báo cáo
+  - FEAT-TWN-015 Tập khách hàng giả lập
+  - FEAT-TWN-016 Mô phỏng thay đổi sức chứa — tăng/giảm
+  - FEAT-TWN-017 Mô phỏng chiến lược tối ưu ghế
+  - FEAT-TWN-018 Đánh giá chi phí – lợi ích và tác động khách hàng
+  - FEAT-TWN-019 Dự báo rủi ro — chạy lặp nhiều seed
+  - FEAT-TWN-020 Đề xuất cấu hình phù hợp
+  - FEAT-TWN-021 Lịch sử mô phỏng
+  - FEAT-TWN-022 Chuyển cấu hình được phê duyệt sang sự kiện thật
+- Role / actor chính (cột Actor của features.md)
+  - ROLE-03 ORGANIZER
+  - ROLE-04 VENUE_MANAGER
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-027
+- Technical Solution
+  - Discrete-event simulation, đồng hồ ảo + PRNG có seed (PoC-07, Phase 5)
+  - Schema sim + DB role không ghi chéo (ADR-010 Proposed)
+  - Đưa cấu hình kịch bản sang sự kiện thật qua sim.config_promotions + phê duyệt
+- Truy vết
+  - 10 UC, 36 BR, 93 TC dự kiến — 06-modules/19-event-digital-twin/
+
+### MOD-20 TTM Transaction Time Machine — Phase 5 — điểm nhấn đề xuất #6
+- Feature
+  - FEAT-TTM-001 Event Timeline
+  - FEAT-TTM-002 Transaction Search
+  - FEAT-TTM-003 State Snapshot
+  - FEAT-TTM-004 State Reconstruction
+  - FEAT-TTM-005 State Comparison
+  - FEAT-TTM-006 Event Replay
+  - FEAT-TTM-007 Root Cause Analysis
+  - FEAT-TTM-008 Distributed Tracing
+  - FEAT-TTM-009 Mô phỏng phương án thay thế
+  - FEAT-TTM-010 Compensating Transaction
+  - FEAT-TTM-011 Recovery History
+  - FEAT-TTM-012 Audit Trail
+  - FEAT-TTM-013 Danh mục lịch sử giao dịch — Event History Catalog
+  - FEAT-TTM-014 Ngữ cảnh tại thời điểm — Point-in-time Context
+  - FEAT-TTM-015 Đối chiếu dữ liệu xuyên module
+  - FEAT-TTM-016 Mô phỏng lại giao dịch cô lập
+  - FEAT-TTM-017 Phát hiện bước lỗi
+  - FEAT-TTM-018 Xác định phạm vi ảnh hưởng
+  - FEAT-TTM-019 Hồ sơ điều tra & báo cáo điều tra
+- Role chính (theo use case của module; bảng features.md không có cột Actor)
+  - ROLE-06 ACCOUNTANT
+  - ROLE-07 OPERATOR
+  - ROLE-08 ANALYST
+  - ROLE-09 ADMIN
+  - ROLE-10 SUPER_ADMIN
+- Workflow liên module (spec WF01–WF30)
+  - WF-GEN-015, WF-GEN-020, WF-GEN-025, WF-GEN-029
+- Technical Solution
+  - Đọc domain_events append-only: timeline, snapshot, replay
+  - Tra cứu/xuất audit_logs theo quyền (ghi qua AuditService của shared kernel)
+  - Bù trừ có phê duyệt: ttm.compensation.proposed (SOD-06)
+- Truy vết
+  - 14 UC, 30 BR, 94 TC dự kiến — 06-modules/20-transaction-time-machine/

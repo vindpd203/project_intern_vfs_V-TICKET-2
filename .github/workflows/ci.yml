@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: V-TICKET/Backend
+    # Test tích hợp chạy trên PostgreSQL thật (TEST_DATABASE_URL).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vticket
+          POSTGRES_PASSWORD: vticket
+          POSTGRES_DB: vticket_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vticket -d vticket_test"
+          --health-interval 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://vticket:vticket@localhost:5432/vticket_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: V-TICKET/Backend/package-lock.json
+      - run: npm ci
+      - name: Typecheck (src + test)
+        run: npx tsc --noEmit -p tsconfig.json
+      - run: npm run build
+      - run: npm test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: V-TICKET/Frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: V-TICKET/Frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  # Dựng cả stack db + be + fe bằng Docker và gọi API qua nginx của frontend.
+  compose-smoke:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: V-TICKET
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up -d --build --wait
+      - name: Smoke test
+        run: |
+          set -eux
+          base=http://localhost:8080
+          curl -fsS "$base/" | grep -q 'id="root"'
+          curl -fsS -o /dev/null -w '%{http_code}\n' -X POST "$base/api/v1/auth/register" \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com","password":"smoke-test-password-1","fullName":"Smoke","acceptTerms":true}' | grep -qx 202
+          token=$(curl -fsS -X POST "$base/api/v1/auth/login" -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com","password":"smoke-test-password-1"}' | jq -er .accessToken)
+          curl -fsS "$base/api/v1/me" -H "Authorization: Bearer $token" | jq -e '.email == "ci@example.com"'
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v
+
+  # Image gắn tag theo git SHA (BR-OPS-004); tag `main` chỉ để tham khảo.
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [compose-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build & push
+        run: |
+          set -eu
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"   # GHCR yêu cầu chữ thường
+          for app in backend:Backend frontend:Frontend; do
+            name=${app%%:*}; dir=V-TICKET/${app#*:}
+            docker build -t "$repo/$name:$GITHUB_SHA" -t "$repo/$name:main" "$dir"
+            docker push --all-tags "$repo/$name"
+          done

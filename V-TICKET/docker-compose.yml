@@ -1,0 +1,51 @@
+# Chạy: cp .env.example .env && docker compose up -d --build
+# Giá trị lấy từ file .env cạnh file này (Compose tự đọc để thay ${...}).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?đặt trong .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt trong .env}
+      POSTGRES_DB: ${POSTGRES_DB:?đặt trong .env}
+    # Chỉ mở ra localhost để chạy backend/test ngoài Docker.
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      retries: 20
+    logging: *logging
+
+  backend:
+    build: ./Backend
+    image: vticket-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Khóa ES256 (PEM P-256, viết \n trên một dòng). Bỏ trống: backend sinh khóa tạm, token mất khi restart.
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      APP_URL: http://localhost:${FRONTEND_PORT:-8080}
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+  frontend:
+    build: ./Frontend
+    image: vticket-frontend
+    restart: unless-stopped
+    ports: ["${FRONTEND_PORT:-8080}:8080"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:

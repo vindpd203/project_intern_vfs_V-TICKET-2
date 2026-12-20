@@ -1,0 +1,22 @@
+# Bí mật: mọi biến thể .env, chỉ commit file mẫu
+.env
+.env.*
+!.env.example
+
+# Sinh ra khi build/test
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Hệ điều hành / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Cấu hình Claude Code riêng từng máy
+.claude/settings.local.json
