@@ -14,7 +14,7 @@
 | G3 | Không vi phạm INV-001..INV-015 ([business-invariants.md](../03-business-analysis/business-invariants.md)); không role nào được bỏ qua invariant |
 | G4 | Không mở rộng phạm vi ngoài TASK; phát sinh → TASK mới trong [product-backlog.md](product-backlog.md) |
 | G5 | Số liệu hiệu năng luôn kèm cấu hình máy, dataset/seed, và ghi rõ "mục tiêu nghiên cứu" vs "kết quả đo" |
-| G6 | Cập nhật [Worklog.md](../../../Worklog.md) trong ngày và [PROGRESS.md](../../../PROGRESS.md) khi trạng thái thay đổi |
+| G6 | Ghi [Worklog.md](../../../Worklog.md) khi việc đáng ghi (task, quyết định, kết quả kiểm thử, rà soát; một dòng ngắn) và cập nhật [PROGRESS.md](../../../PROGRESS.md) khi trạng thái thay đổi; việc nhỏ không ghi ([AGENTS.md §6](../../../AGENTS.md#6-documentation-synchronization)) |
 
 ## 2. Definition of Ready (trước khi nhận task vào sprint)
 
