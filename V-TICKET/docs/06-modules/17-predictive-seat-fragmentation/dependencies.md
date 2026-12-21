@@ -41,7 +41,7 @@ flowchart LR
 
 | Module | Dùng gì | Cách | Nếu FRG lỗi |
 |---|---|---|---|
-| MOD-06 SSA | `fragmentationCriterion` cho mỗi ứng viên | Hàm thuần in-process (Phase 3) | Không có lỗi I/O; vượt ngân sách thời gian → SSA dùng giá trị trung tính (EC-FRG-013) |
+| MOD-06 SSA | `deltaOrphanSeats`, `orphanPiecesCreated` và dữ liệu cho khóa hòa | Hàm thuần khi quét, đối chiếu qua port tối đa K′≤20 khối (Phase 3) | Lỗi cổng hoặc quá hạn → `orphanDelta` cục bộ cho toàn pool và `fragmentationSource=LOCAL` (EC-FRG-013) |
 | MOD-15 GSO | Δ orphan / ΔU / năng lực nhóm làm mục tiêu phụ; orphan rate sau phân bổ; so sánh trước/sau lô (WF10) | Hàm thuần + API-FRG-022 | Như trên |
 | MOD-18 REC | Tiêu chí Fragmentation (qua SSA); `compareOptions`/`suggest` để giải thích "vì sao gợi ý phương án B" và hiển thị vị trí thay thế (WF09) | In-process | Không hiển thị gợi ý thay thế; giải thích bỏ phần phân mảnh |
 | MOD-12 RCV | Chỉ số phân mảnh của phương án tái phân bổ (thư viện), so sánh trước/sau (WF22) | Thư viện + API-FRG-022 | Phương án vẫn thực thi; thiếu số liệu so sánh |

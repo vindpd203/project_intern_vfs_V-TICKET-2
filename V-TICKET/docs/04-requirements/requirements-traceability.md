@@ -1,7 +1,7 @@
 # Requirements Traceability Matrix (RTM) — V-TICKET 2.0
 
 > Ma trận truy xuất yêu cầu **BRQ → FEAT/FR → US → AC → TC → API → SCR** cho toàn bộ 466 feature của 20 module (đánh số module theo [đặc tả v2](product-specification-v2.md), nhóm A–G), kèm truy xuất **mục đặc tả v2 → FEAT**, **WF01–WF30 → WF-GEN → module** và **NFR / SEC → module → tài liệu kiểm thử**.
-> Trạng thái triển khai của mọi mục: **⬜ Not Started (Planned)** — chưa có source code, chưa có test nào được thực thi.
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Sinh bằng script (20/12/2026) từ tham chiếu **thực tế** trong `06-modules/*/{features, use-cases, user-stories, acceptance-criteria, api-specification, ui-ux, test-cases}.md`, bảng "Ánh xạ đặc tả v2" của từng `features.md`, `07-workflows/README.md` + `wfNN-*.md`, [business-requirements.md](../03-business-analysis/business-requirements.md) và [non-functional-requirements.md](non-functional-requirements.md). Chỉ trích dẫn mã đã được định nghĩa (đã kiểm bằng script); ô không tìm thấy liên kết ghi "—" và được liệt kê ở §7. Mọi con số trong file là **đếm từ tài liệu**, không phải kết quả kiểm thử.
 
 ## 1. Phương pháp truy xuất
@@ -33,9 +33,9 @@ Tính trên feature **hiệu lực** (không Deprecated). "Có X" = số feature
 | A | MOD-03 MAP — Seat Map Engine | 39 | 0 | 39 | 39 | 39 | 39 | 38 | 39 | 87/96 | 6 |
 | B | MOD-04 BKG — Real-time Booking Engine | 29 | 0 | 29 | 29 | 29 | 29 | 29 | 27 | 107/107 | 11 |
 | B | MOD-05 WRM — Virtual Waiting Room | 18 | 0 | 18 | 18 | 18 | 18 | 17 | 18 | 75/77 | 6 |
-| B | MOD-06 SSA — Smart Seat Allocation | 18 | 0 | 18 | 18 | 18 | 18 | 18 | 18 | 85/97 | 2 |
-| C | MOD-07 PRC — Dynamic Pricing Engine | 25 | 1 | 25 | 25 | 25 | 25 | 25 | 25 | 80/87 | 10 |
-| C | MOD-08 PAY — Wallet & Payment | 25 | 0 | 25 | 25 | 25 | 25 | 25 | 25 | 101/119 | 13 |
+| B | MOD-06 SSA — Smart Seat Allocation | 18 | 0 | 18 | 18 | 18 | 18 | 18 | 18 | 85/100 | 2 |
+| C | MOD-07 PRC — Dynamic Pricing Engine | 25 | 1 | 25 | 25 | 25 | 25 | 25 | 25 | 81/88 | 10 |
+| C | MOD-08 PAY — Wallet & Payment | 25 | 0 | 25 | 25 | 25 | 25 | 25 | 25 | 102/120 | 13 |
 | D | MOD-09 TKT — Ticket Issuance & Check-in | 27 | 0 | 26 | 27 | 27 | 27 | 27 | 27 | 89/104 | 10 |
 | D | MOD-10 RSL — Ticket Resale Marketplace | 18 | 0 | 16 | 18 | 18 | 18 | 16 | 18 | 72/75 | 3 |
 | E | MOD-11 AIM — AI & Machine Learning | 26 | 0 | 26 | 26 | 26 | 26 | 26 | 26 | 90/91 | 5 |
@@ -48,7 +48,7 @@ Tính trên feature **hiệu lực** (không Deprecated). "Có X" = số feature
 | G | MOD-18 REC — Explainable Seat Recommendation | 11 | 0 | 11 | 11 | 11 | 11 | 11 | 11 | 54/72 | 1 |
 | G | MOD-19 TWN — Event Digital Twin | 22 | 0 | 22 | 22 | 22 | 22 | 22 | 22 | 93/93 | 1 |
 | G | MOD-20 TTM — Transaction Time Machine | 19 | 0 | 19 | 19 | 19 | 19 | 19 | 19 | 93/94 | 4 |
-| | **Tổng** | **465** | **1** | **455** | **464** | **465** | **465** | **447** | **450** | **1649/1833** | |
+| | **Tổng** | **465** | **1** | **455** | **464** | **465** | **465** | **447** | **450** | **1651/1838** | |
 
 ## 3. BRQ → module → FR
 
@@ -105,7 +105,7 @@ BRQ: BRQ-001, 027, 028, 030 · Phase module: 1 · WF-GEN: WF-GEN-001..007, 018..
 |---|---|---|---|---|---|---|---|---|
 | FEAT-ACC-001 Đăng ký | Phase 1 | FR-ACC-001 | UC-ACC-001 | US-ACC-001 | AC-ACC-001, 002 | TC-ACC-001, 004, 053 | API-ACC-001 | SCR-ACC-001 |
 | FEAT-ACC-002 Đăng nhập | Phase 1 | FR-ACC-002 | UC-ACC-002, 015 | US-ACC-002, 020 | AC-ACC-003, 004, 029 | TC-ACC-007..009, 064, 065 | API-ACC-004, 005 | SCR-ACC-002 |
-| FEAT-ACC-003 Đăng xuất | Phase 1 | FR-ACC-003 | UC-ACC-003 | US-ACC-003, 023 | AC-ACC-005, 030 | TC-ACC-013, 066 | API-ACC-007 | SCR-ACC-008 |
+| FEAT-ACC-003 Đăng xuất | Phase 1 | FR-ACC-003 | UC-ACC-003 | US-ACC-003, 023 | AC-ACC-005, 030 | TC-ACC-013, 066 | API-ACC-007, 049 | SCR-ACC-008 |
 | FEAT-ACC-004 Xác thực email | Phase 1 | FR-ACC-004 | UC-ACC-001 | US-ACC-004 | AC-ACC-006, 007 | TC-ACC-011, 015..018 | API-ACC-002, 003 | SCR-ACC-003 |
 | FEAT-ACC-005 Quên mật khẩu | Phase 1 | FR-ACC-005 | UC-ACC-004 | US-ACC-005 | AC-ACC-008 | TC-ACC-019 | API-ACC-008 | SCR-ACC-004 |
 | FEAT-ACC-006 Đặt lại mật khẩu | Phase 1 | FR-ACC-006 | UC-ACC-004 | US-ACC-006 | AC-ACC-009, 010 | TC-ACC-020..022 | API-ACC-009, 010 | SCR-ACC-005, 007 |
@@ -113,9 +113,9 @@ BRQ: BRQ-001, 027, 028, 030 · Phase module: 1 · WF-GEN: WF-GEN-001..007, 018..
 | FEAT-ACC-008 Xác thực hai lớp (TOTP) | Phase 1 | FR-ACC-008 | UC-ACC-002, 006 | US-ACC-008; US-OPS-017 | AC-ACC-013, 014 | TC-ACC-028..031 | API-ACC-005, 013..015 | SCR-ACC-002, 007 |
 | FEAT-ACC-009 Quản lý phiên đăng nhập | Phase 1 | FR-ACC-009 | UC-ACC-007 | US-ACC-009, 031 | AC-ACC-015, 031 | TC-ACC-032, 033, 067, 068 | API-ACC-016..018 | SCR-ACC-008 |
 | FEAT-ACC-010 Quản lý thiết bị | Phase 1 | FR-ACC-010 | UC-ACC-007 | US-ACC-010 | AC-ACC-016 | TC-ACC-034 | API-ACC-019..021 | SCR-ACC-008 |
-| FEAT-ACC-011 Quản lý hồ sơ | Phase 1 | FR-ACC-011 | UC-ACC-008, 017 | US-ACC-011, 024 | AC-ACC-017, 018, 032 | TC-ACC-035..037, 069 | API-ACC-011, 012 | SCR-ACC-006 |
+| FEAT-ACC-011 Quản lý hồ sơ | Phase 1 | FR-ACC-011 | UC-ACC-008, 017 | US-ACC-011, 024 | AC-ACC-017, 018, 032 | TC-ACC-035..037, 069 | API-ACC-011, 012, 050, 051 | SCR-ACC-006 |
 | FEAT-ACC-012 Quản lý tổ chức | Phase 1 | FR-ACC-012 | UC-ACC-009, 023 | US-ACC-012, 017, 042 | AC-ACC-019, 020, 033 | TC-ACC-038..040, 070, 071 | API-ACC-022..026 | SCR-ACC-010, 011, 016 |
-| FEAT-ACC-013 Quản lý thành viên | Phase 1 | FR-ACC-013 | UC-ACC-010 | US-ACC-013, 033 | AC-ACC-021, 022, 034 | TC-ACC-042, 044, 045, 072 | API-ACC-027..030 | SCR-ACC-012, 013 |
+| FEAT-ACC-013 Quản lý thành viên | Phase 1 | FR-ACC-013 | UC-ACC-010 | US-ACC-013, 033 | AC-ACC-021, 022, 034 | TC-ACC-042, 044, 045, 072 | API-ACC-027..030, 066 | SCR-ACC-012, 013 |
 | FEAT-ACC-014 Phân quyền | Phase 1 | FR-ACC-014 | UC-ACC-011, 012 | US-ACC-014, 018, 034 | AC-ACC-023..025, 035 | TC-ACC-046..049, 055, 073 | API-ACC-031..035, 042, 043 | SCR-ACC-012, 017 |
 | FEAT-ACC-015 Khóa và mở khóa tài khoản | Phase 1 | FR-ACC-015 | UC-ACC-013 | US-ACC-015, 038 | AC-ACC-026, 027, 036 | TC-ACC-050, 051, 074 | API-ACC-036..039 | SCR-ACC-014, 015 |
 | FEAT-ACC-016 Lịch sử hoạt động | Phase 1 | FR-ACC-016 | UC-ACC-014 | US-ACC-016, 019, 043 | AC-ACC-028, 037 | TC-ACC-052, 075 | API-ACC-040, 041 | SCR-ACC-009, 015 |
@@ -188,7 +188,7 @@ BRQ: BRQ-002, 003, 014, 016, 028, 030 · Phase module: 1 · WF-GEN: WF-GEN-003..
 | FEAT-MAP-001 Thiết kế sân khấu | Phase 1 | FR-MAP-001 | UC-MAP-001 | US-MAP-001 | AC-MAP-001 | TC-MAP-001, 002 | API-MAP-001, 006 | SCR-MAP-002 |
 | FEAT-MAP-002 Thiết kế khán đài | Phase 1 | FR-MAP-002 | UC-MAP-001 | US-MAP-002 | AC-MAP-002 | TC-MAP-023, 052 | API-MAP-001, 006 | SCR-MAP-002 |
 | FEAT-MAP-003 Tạo hàng ghế | Phase 1 | FR-MAP-003 | UC-MAP-002 | US-MAP-003, 044 | AC-MAP-003, 046 | TC-MAP-003, 085 | API-MAP-006, 007 | SCR-MAP-002, 003 |
-| FEAT-MAP-004 Tự động sinh ghế | Phase 1 | FR-MAP-004 | UC-MAP-002 | US-MAP-004, 026, 044 | AC-MAP-004, 028, 046 | TC-MAP-004..006, 055, 057, 061, 085 | API-MAP-006, 007 | SCR-MAP-002, 003 |
+| FEAT-MAP-004 Tự động sinh ghế | Phase 1 | FR-MAP-004 | UC-MAP-002 | US-MAP-004, 026, 044 | AC-MAP-004, 028, 046 | TC-MAP-004..006, 055, 057, 061, 085 | API-MAP-006, 007, 020 | SCR-MAP-002, 003, 011 |
 | FEAT-MAP-005 Đánh số ghế | Phase 1 | FR-MAP-005 | UC-MAP-002 | US-MAP-005 | AC-MAP-005 | TC-MAP-007, 010 | API-MAP-006, 008 | SCR-MAP-002, 003 |
 | FEAT-MAP-006 Sinh ghế vòng cung | Phase 1 | FR-MAP-006 | UC-MAP-002 | US-MAP-006 | AC-MAP-006 | TC-MAP-011 | API-MAP-007 | SCR-MAP-002, 003 |
 | FEAT-MAP-007 Khu vực VIP | Phase 1 | FR-MAP-007 | UC-MAP-001, 015 | US-MAP-007, 048 | AC-MAP-007, 050 | TC-MAP-012, 052, 091 | API-MAP-006 | SCR-MAP-002 |
@@ -334,7 +334,7 @@ BRQ: BRQ-019, 028, 030 · Phase module: 4 · WF-GEN: WF-GEN-003, 005, 006, 008, 
 | FEAT-PRC-003 Định giá theo thời gian tới sự kiện | Phase 4 | FR-PRC-003 | UC-PRC-002, 010, 012, 014 | US-PRC-003, 023 | AC-PRC-005, 006, 045 | TC-PRC-008, 009, 071 | API-PRC-011, 012, 026, 028 | SCR-PRC-002, 008, 010, 013 |
 | FEAT-PRC-004 Định giá theo tỷ lệ lấp đầy và số ghế còn lại | Phase 4 | FR-PRC-004 | UC-PRC-002, 010, 012, 014 | US-PRC-004, 022 | AC-PRC-007, 044 | TC-PRC-010, 070 | API-PRC-011, 012, 026, 028 | SCR-PRC-002, 010, 013 |
 | FEAT-PRC-005 Giá trần và giá sàn | Phase 4 | FR-PRC-005 | UC-PRC-001, 003, 012, 015 | US-PRC-005 | AC-PRC-008, 009, 032 | TC-PRC-003, 004, 011..013, 053 | API-PRC-004, 005, 037 | SCR-PRC-001, 006 |
-| FEAT-PRC-006 Khóa giá | Phase 4 (lát cắt Phase 2) | FR-PRC-006 | UC-PRC-004 | US-PRC-006 | AC-PRC-010..012, 030 | TC-PRC-015..018, 046, 052 | API-PRC-010, 023 | SCR-PRC-007 |
+| FEAT-PRC-006 Khóa giá | Phase 4 (lát cắt Phase 2) | FR-PRC-006 | UC-PRC-004 | US-PRC-006 | AC-PRC-010..012, 030 | TC-PRC-015..018, 046, 052, 088 | API-PRC-010, 023 | SCR-PRC-007 |
 | FEAT-PRC-007 Lịch sử giá và lý do thay đổi | Phase 4 | FR-PRC-007 | UC-PRC-001, 005, 012 | US-PRC-007, 017, 028 | AC-PRC-013, 014, 051 | TC-PRC-019, 020, 078 | API-PRC-008, 009, 031 | SCR-PRC-003, 008, 015, 016 |
 | FEAT-PRC-008 Áp dụng voucher và khuyến mãi | Phase 4 (lát cắt Phase 2: voucher cơ… | FR-PRC-008 | UC-PRC-006..009, 011 | US-EVT-038; US-PRC-008..010, 018 | AC-PRC-015..018, 029, 031 | TC-PRC-021..030, 042, 043 | API-PRC-010, 013..022, 024, 025 | SCR-PRC-007 |
 | FEAT-PRC-009 Giá nhóm | Phase 4 | FR-PRC-009 | UC-PRC-004, 006..008, 011, 013 | US-PRC-010 | AC-PRC-036 | TC-PRC-058 | API-PRC-006..008, 010, 013..019, 022, 023 | SCR-PRC-001, 007, 008 |
@@ -661,13 +661,13 @@ BRQ: BRQ-018, 028, 030 · Phase module: 3 · WF-GEN: WF-GEN-009, 010, 022, 027
 
 | Feature | Phase | FR | UC | US | AC | TC | API | SCR |
 |---|---|---|---|---|---|---|---|---|
-| FEAT-FRG-001 Phát hiện cụm ghế trống | Phase 3 | FR-FRG-001 | UC-FRG-001, 002, 008, 012 | US-FRG-001, 009, 011..013, 017 | AC-FRG-001..003, 022..024, 031 | TC-FRG-001, 002, 035, 037, 043, 050, 051, 061 | API-FRG-001..005, 012, 013, 015, 016 | SCR-FRG-001, 007 |
-| FEAT-FRG-002 Phát hiện ghế lẻ | Phase 3 | FR-FRG-002 | UC-FRG-002, 008, 012 | US-FRG-002, 009, 017 | AC-FRG-004..006, 022, 025 | TC-FRG-005, 006, 008, 009, 043, 052 | API-FRG-003..005, 012, 013 | SCR-FRG-001 |
+| FEAT-FRG-001 Phát hiện cụm ghế trống | Phase 3 | FR-FRG-001 | UC-FRG-001, 002, 008, 012 | US-FRG-001, 009, 011..013, 017 | AC-FRG-001..003, 022..024, 031 | TC-FRG-001, 002, 035, 037, 043, 050, 051, 061 | API-FRG-001..005, 012, 013, 015, 016 | SCR-FRG-001, 006, 007 |
+| FEAT-FRG-002 Phát hiện ghế lẻ | Phase 3 | FR-FRG-002 | UC-FRG-002, 008, 012 | US-FRG-002, 009, 017 | AC-FRG-004..006, 022, 025 | TC-FRG-005, 006, 008, 009, 043, 052 | API-FRG-003..005, 012, 013 | SCR-FRG-001, 006 |
 | FEAT-FRG-003 Phân tích quy mô nhóm khách hàng | Phase 3 (mô hình MOD-11: Phase 5) | FR-FRG-003 | UC-FRG-003, 012 | US-FRG-003, 016 | AC-FRG-007, 008, 026 | TC-FRG-013, 014, 053, 054 | API-FRG-006, 017 | SCR-FRG-003 |
 | FEAT-FRG-004 Dự báo khả năng bán ghế | Phase 3 | FR-FRG-004 | UC-FRG-004 | US-FRG-004, 013 | AC-FRG-009, 010 | TC-FRG-016..018 | API-FRG-007 | SCR-FRG-003 |
 | FEAT-FRG-005 Dự báo doanh thu bị mất | Phase 3 | FR-FRG-005 | UC-FRG-004 | US-FRG-005, 010 | AC-FRG-011, 012 | TC-FRG-019, 033 | API-FRG-007, 014 | SCR-FRG-003 |
 | FEAT-FRG-006 Đánh giá ảnh hưởng của từng lượt đặt | Phase 3 | FR-FRG-006 | UC-FRG-005, 009 | US-FRG-006, 014; US-SSA-027 | AC-FRG-013..015, 027, 028 | TC-FRG-021..025, 047, 055..057, 071 | API-FRG-008, 018 | SCR-FRG-005 |
-| FEAT-FRG-007 Heatmap rủi ro | Phase 3 | FR-FRG-007 | UC-FRG-006, 008 | US-FRG-007, 009, 017 | AC-FRG-016, 017, 029 | TC-FRG-026, 027, 058 | API-FRG-004, 009, 012, 013 | SCR-FRG-002 |
+| FEAT-FRG-007 Heatmap rủi ro | Phase 3 | FR-FRG-007 | UC-FRG-006, 008 | US-FRG-007, 009, 017 | AC-FRG-016, 017, 029 | TC-FRG-026, 027, 058 | API-FRG-004, 009, 012, 013 | SCR-FRG-002, 006 |
 | FEAT-FRG-008 Đề xuất phương án tối ưu | Phase 3 | FR-FRG-008 | UC-FRG-007, 008 | US-FRG-008 | AC-FRG-018, 019 | TC-FRG-028..030 | API-FRG-010, 011, 013 | SCR-FRG-004 |
 | FEAT-FRG-009 Năng lực phục vụ nhóm 2–6 người | Phase 3 | FR-FRG-009 | UC-FRG-002, 012 | US-FRG-012, 013, 016 | AC-FRG-025, 030, 031 | TC-FRG-052, 059..061 | API-FRG-004, 015 | SCR-FRG-001, 009 |
 | FEAT-FRG-010 Cảnh báo khu vực có nguy cơ phân mảnh cao | Phase 3 | FR-FRG-010 | UC-FRG-010 | US-FRG-013 | AC-FRG-032, 033 | TC-FRG-062..064, 073 | API-FRG-020, 021 | SCR-FRG-001, 002, 008 |
@@ -744,7 +744,7 @@ BRQ: BRQ-025, 028, 030 · Phase module: 5 · WF-GEN: WF-GEN-015, 020, 025, 029
 | FEAT-TTM-009 Mô phỏng phương án thay thế | Phase 5 | FR-TTM-009 | UC-TTM-006 | US-TTM-009 | AC-TTM-014 | TC-TTM-025, 026 | API-TTM-012 | SCR-TTM-004 |
 | FEAT-TTM-010 Compensating Transaction | Phase 5 | FR-TTM-010 | UC-TTM-007..009 | US-TTM-010, 011, 025 | AC-TTM-015..019, 024, 039 | 20 TC: TTM 20 | API-TTM-013..017, 022, 023 | SCR-TTM-006, 007 |
 | FEAT-TTM-011 Recovery History | Phase 5 | FR-TTM-011 | UC-TTM-010 | US-TTM-012 | AC-TTM-020 | TC-TTM-039, 040 | API-TTM-018 | SCR-TTM-008 |
-| FEAT-TTM-012 Audit Trail | Phase 5 | FR-TTM-012 | UC-TTM-010 | US-TTM-013, 014, 024 | AC-TTM-021..023, 040, 041 | TC-TTM-041..043, 087..089 | API-TTM-019..021, 037 | SCR-TTM-009 |
+| FEAT-TTM-012 Audit Trail | Phase 5 | FR-TTM-012 | UC-TTM-010 | US-TTM-013, 014, 024 | AC-TTM-021..023, 040, 041 | TC-TTM-041..043, 087..089 | API-TTM-019..021, 037 | SCR-TTM-009, SCR-ACC-032 |
 | FEAT-TTM-013 Danh mục lịch sử giao dịch | Phase 5 | FR-TTM-013 | UC-TTM-001 | US-TTM-015 | AC-TTM-025, 026 | TC-TTM-054..056 | API-TTM-001, 024 | SCR-TTM-002, 014 |
 | FEAT-TTM-014 Ngữ cảnh tại thời điểm | Phase 5 | FR-TTM-014 | UC-TTM-012 | US-TTM-016 | AC-TTM-028..030 | TC-TTM-060..065 | API-TTM-025 | SCR-TTM-011, 012 |
 | FEAT-TTM-015 Đối chiếu dữ liệu xuyên module | Phase 5 | FR-TTM-015 | UC-TTM-013 | US-TTM-017 | AC-TTM-031, 032 | TC-TTM-066..069 | API-TTM-026, 027 | SCR-TTM-013 |
@@ -1056,21 +1056,56 @@ Phần lớn feature thiếu API/SCR là năng lực **hạ tầng, job hoặc c
 | UC | 354 | 3 | 0 | — |
 | US | 628 | 3 | 0 | — |
 | AC | 1006 | 5 | 3 | AC-FRG-020, 021; AC-RSL-028 |
-| API | 774 | 28 | 5 | API-ACC-049..051, 066; API-MAP-020 |
-| SCR | 321 | 7 | 3 | SCR-ACC-032; SCR-FRG-006; SCR-MAP-011 |
-| TC | 1833 | 5 | 183 | 171 TC chỉ tham chiếu BR/EC/INV (truy xuất qua quy tắc); 12 TC chỉ tham chiếu PERM/API hoặc AC/US chưa gắn feature; 0 TC không có mã truy xuất |
+| API | 774 | 28 | 0 | Đã nối ACC-049..051, 066 và MAP-020 |
+| SCR | 321 | 7 | 0 | Đã nối ACC-032 qua TTM-012, FRG-006 qua policy, MAP-011 qua cấu hình |
+| TC | 1838 | 5 | 186 | 174 TC chỉ tham chiếu BR/EC/INV (truy xuất qua quy tắc); 12 TC chỉ tham chiếu PERM/API hoặc AC/US chưa gắn feature; 0 TC không có mã truy xuất |
 
-Phân bố TC hiệu lực chưa gắn feature theo module: ACC 21, EVT 25, MAP 9, WRM 2, SSA 12, PRC 6, PAY 18, TKT 15, RSL 3, AIM 1, RCV 11, OPS 3, FAE 15, FRG 23, REC 18, TTM 1.
+Phân bố TC hiệu lực chưa gắn feature theo module: ACC 21, EVT 25, MAP 9, WRM 2, SSA 15, PRC 6, PAY 18, TKT 15, RSL 3, AIM 1, RCV 11, OPS 3, FAE 15, FRG 23, REC 18, TTM 1.
 
 ### 7.4. Độ phủ quy tắc bằng test case (NFR-038)
 
 | Loại | Tổng | Có ≥ 1 TC tham chiếu trực tiếp | Chưa có |
 |---|---|---|---|
 | BR của 20 module | 846 | 846 | — |
-| BR-GEN (xuyên module) | 17 | 0 | BR-GEN-001..017 |
-| INV | 15 | 11 | INV-008, 009, 011, 014 |
+| BR-GEN (xuyên module) | 17 | 17 | — |
+| INV | 15 | 15 | — |
 
-INV và BR-GEN chưa có TC tham chiếu trực tiếp có thể đã được kiểm gián tiếp qua BR của module (ví dụ BR-MAP phiên bản bất biến ↔ INV-008), nhưng NFR-038 yêu cầu ≥ 1 TC **ghi mã trực tiếp** — cần bổ sung khi rà soát test-cases.md.
+NFR-038 — các mã INV và BR-GEN đã được gắn trực tiếp vào kịch bản dự kiến. Chưa xác nhận kết quả thực thi.
+
+| Quy tắc | Test dự kiến |
+|---|---|
+| BR-GEN-001 | TC-BKG-034 |
+| BR-GEN-002 | TC-BKG-082 |
+| BR-GEN-003 | TC-ACC-062 |
+| BR-GEN-004 | TC-ACC-101 |
+| BR-GEN-005 | TC-ACC-099 |
+| BR-GEN-006 | TC-EVT-034 |
+| BR-GEN-007 | TC-ACC-058 |
+| BR-GEN-008 | TC-BKG-016 |
+| BR-GEN-009 | TC-BKG-082 |
+| BR-GEN-010 | TC-BKG-001 |
+| BR-GEN-011 | TC-EVT-028 |
+| BR-GEN-012 | TC-EVT-026 |
+| BR-GEN-013 | TC-TWN-033 |
+| BR-GEN-014 | TC-RCV-008 |
+| BR-GEN-015 | TC-MAP-033 |
+| BR-GEN-016 | TC-ACC-061 |
+| BR-GEN-017 | TC-BKG-001 |
+| INV-001 | TC-EVT-100, TC-SSA-051, TC-SSA-090, TC-RCV-081, TC-LAB-007, TC-OPS-024, TC-REC-044 |
+| INV-002 | TC-BKG-085, TC-TKT-040, TC-TKT-049, TC-RCV-045 |
+| INV-003 | TC-TTM-032 |
+| INV-004 | TC-PAY-054, TC-LAB-008 |
+| INV-005 | TC-PAY-062, TC-LAB-040, TC-LAB-058 |
+| INV-006 | TC-TKT-055, TC-TKT-080 |
+| INV-007 | TC-TKT-041, TC-TKT-074 |
+| INV-008 | TC-MAP-031 |
+| INV-009 | TC-BKG-063 |
+| INV-010 | TC-SSA-059, TC-PRC-088 |
+| INV-011 | TC-RCV-043 |
+| INV-012 | TC-AIM-005, TC-RCV-027 |
+| INV-013 | TC-OPS-024 |
+| INV-014 | TC-BKG-055 |
+| INV-015 | TC-PAY-054 |
 
 ## 8. Truy xuất NFR và SEC
 
@@ -1136,7 +1171,7 @@ INV và BR-GEN chưa có TC tham chiếu trực tiếp có thể đã được k
 | SEC | Yêu cầu (tóm tắt) | Module (security-requirements) | NFR | NFR liên quan khác nhóm | Kiểm chứng | TC liên quan |
 |---|---|---|---|---|---|---|
 | SEC-001 | Mật khẩu hash bằng Argon2id, salt riêng, tham số cấu hình được, rehash khi nâng… | ACC | NFR-021 | — | [unit-testing](../14-testing/unit-testing.md), [code-quality](../13-engineering/code-quality.md), [ci-cd](../16-devops/ci-cd.md) | — |
-| SEC-002 | Mật khẩu tối thiểu 8 ký tự, cho phép ≥ 64 ký tự, từ chối mật khẩu phổ biến/đã lộ | ACC | NFR-021 | — | [unit-testing](../14-testing/unit-testing.md) | — |
+| SEC-002 | Mật khẩu 10–128 ký tự theo BR-ACC-002, từ chối mật khẩu phổ biến/đã lộ | ACC | NFR-021 | — | [unit-testing](../14-testing/unit-testing.md) | — |
 | SEC-003 | Access token JWT TTL ~15 phút, kiểm `alg` theo whitelist, `iss`, `aud`, `exp`… | ACC | NFR-021 | — | [unit-testing](../14-testing/unit-testing.md), [integration-testing](../14-testing/integration-testing.md) | — |
 | SEC-004 | Refresh token opaque, xoay vòng mỗi lần dùng, lưu hash, cookie… | ACC | NFR-021 | — | [integration-testing](../14-testing/integration-testing.md), [e2e-testing](../14-testing/e2e-testing.md) | — |
 | SEC-005 | 2FA TOTP bắt buộc cho SUPER_ADMIN, ADMIN, OPERATOR, ACCOUNTANT; step-up cho… | ACC | NFR-021 | — | [integration-testing](../14-testing/integration-testing.md), [e2e-testing](../14-testing/e2e-testing.md) | — |
@@ -1155,7 +1190,7 @@ INV và BR-GEN chưa có TC tham chiếu trực tiếp có thể đã được k
 | SEC-018 | Callback thanh toán: kiểm chữ ký, đối chiếu số tiền + đơn, xử lý idempotent | PAY | NFR-023 | NFR-016 | [integration-testing](../14-testing/integration-testing.md), [concurrency-testing](../14-testing/concurrency-testing.md) | — |
 | SEC-019 | Giá, giảm giá, phí luôn tính lại phía server (INV-010); bỏ qua mọi giá từ client | BKG, PRC | NFR-023 | — | [unit-testing](../14-testing/unit-testing.md), [integration-testing](../14-testing/integration-testing.md) | TC-SSA-059 |
 | SEC-020 | Bán lại/chuyển nhượng: trần giá `resale.max_price_ratio`, giới hạn số lần… | RSL, TKT | NFR-024 | — | [integration-testing](../14-testing/integration-testing.md) | — |
-| SEC-021 | Validate input theo whitelist, từ chối field lạ; SQL chỉ qua Prisma hoặc… | Mọi module | NFR-023 | — | [unit-testing](../14-testing/unit-testing.md), [code-quality](../13-engineering/code-quality.md), [ci-cd](../16-devops/ci-cd.md) | — |
+| SEC-021 | Validate input theo whitelist, từ chối field lạ; SQL chỉ qua truy vấn tham số hóa hoặc… | Mọi module | NFR-023 | — | [unit-testing](../14-testing/unit-testing.md), [code-quality](../13-engineering/code-quality.md), [ci-cd](../16-devops/ci-cd.md) | — |
 | SEC-022 | Response lỗi theo problem+json, không lộ stack trace, SQL, đường dẫn nội bộ | Mọi module | NFR-023 | — | [integration-testing](../14-testing/integration-testing.md) | — |
 | SEC-023 | Phân loại dữ liệu và masking PII theo role tại response DTO server… | ACC, TKT, BKG | NFR-026 | — | [integration-testing](../14-testing/integration-testing.md) | — |
 | SEC-024 | TLS cho mọi kết nối ngoài local; mã hóa TOTP secret; mã hóa backup | OPS, ACC | NFR-025 | — | [code-quality](../13-engineering/code-quality.md), [ci-cd](../16-devops/ci-cd.md) | — |
@@ -1173,16 +1208,99 @@ INV và BR-GEN chưa có TC tham chiếu trực tiếp có thể đã được k
 | SEC-036 | Đăng nhập Google (OIDC): Authorization Code + PKCE, `state`/`nonce` một lần… | ACC | NFR-021 | — | [integration-testing](../14-testing/integration-testing.md) | — |
 | SEC-037 | OTP và đăng nhập bất thường: OTP lưu băm, dùng một lần, giới hạn thử/gửi… | ACC | NFR-021 | — | [unit-testing](../14-testing/unit-testing.md), [integration-testing](../14-testing/integration-testing.md) | — |
 
-### 8.3. Khoảng trống NFR / SEC
+### 8.3. Liên kết trực tiếp trong test case
 
-| Khoảng trống | Số lượng |
+Bảng 8.1–8.2 ghi đối chiếu theo chủ đề trước khi bổ sung kịch bản. Bảng dưới là nguồn tra cứu trực tiếp ngày 21/12/2026. Có 1.838 mã riêng của module (gồm 5 Deprecated) và 42 mã GEN xuyên module, tổng 1.880 (khớp `node scripts/docs/check.mjs`). Số liệu §2 và §7 chỉ tính nhóm riêng. Đủ liên kết cho 50 NFR và 37 SEC. Mỗi liên kết chỉ thể hiện kịch bản dự kiến cho một hoặc nhiều điều kiện của yêu cầu, chưa chứng minh đạt toàn bộ ngưỡng.
+
+| Mã | Kịch bản trực tiếp |
 |---|---|
-| Mã NFR khác nhau được ghi trực tiếp trong tài liệu module (features, use-cases, user-stories, acceptance-criteria, business-rules, api-specification, ui-ux, test-cases, roles-permissions, edge-cases, workflows) | 0 / 50 |
-| Mã SEC khác nhau được ghi trực tiếp trong các tài liệu module trên | 0 / 37 |
-| NFR có ≥ 1 TC liên quan theo cách xác định ở trên | 23 / 50 |
-| SEC có ≥ 1 TC liên quan (qua INV) | 5 / 37 |
-
-Đề xuất: khi rà soát `test-cases.md`, thêm mã NFR/SEC vào cột Liên kết của TC hiệu năng, đồng thời, bảo mật để truy xuất trực tiếp thay vì suy luận theo loại test.
+| NFR-001 | TC-BKG-050, TC-GEN-006 |
+| NFR-002 | TC-GEN-001 |
+| NFR-003 | TC-BKG-051 |
+| NFR-004 | TC-GEN-002 |
+| NFR-005 | TC-GEN-003 |
+| NFR-006 | TC-GEN-004 |
+| NFR-007 | TC-GEN-005 |
+| NFR-008 | TC-GEN-006 |
+| NFR-009 | TC-GEN-007 |
+| NFR-010 | TC-GEN-008 |
+| NFR-011 | TC-GEN-009 |
+| NFR-012 | TC-GEN-008 |
+| NFR-013 | TC-GEN-010 |
+| NFR-014 | TC-GEN-011 |
+| NFR-015 | TC-GEN-009 |
+| NFR-016 | TC-GEN-012 |
+| NFR-017 | TC-BKG-018 |
+| NFR-018 | TC-GEN-012 |
+| NFR-019 | TC-GEN-013 |
+| NFR-020 | TC-BKG-085, TC-GEN-014 |
+| NFR-021 | TC-GEN-015 |
+| NFR-022 | TC-GEN-016, TC-EVT-034 |
+| NFR-023 | TC-GEN-017 |
+| NFR-024 | TC-ACC-061 |
+| NFR-025 | TC-GEN-018 |
+| NFR-026 | TC-ACC-058 |
+| NFR-027 | TC-GEN-019 |
+| NFR-028 | TC-ACC-062 |
+| NFR-029 | TC-GEN-020 |
+| NFR-030 | TC-GEN-021 |
+| NFR-031 | TC-GEN-021 |
+| NFR-032 | TC-GEN-022 |
+| NFR-033 | TC-GEN-022 |
+| NFR-034 | TC-GEN-022 |
+| NFR-035 | TC-GEN-023 |
+| NFR-036 | TC-GEN-023 |
+| NFR-037 | TC-GEN-024 |
+| NFR-038 | TC-GEN-024 |
+| NFR-039 | TC-GEN-025 |
+| NFR-040 | TC-GEN-026 |
+| NFR-041 | TC-GEN-026 |
+| NFR-042 | TC-TWN-029 |
+| NFR-043 | TC-TWN-033 |
+| NFR-044 | TC-GEN-027 |
+| NFR-045 | TC-GEN-006 |
+| NFR-046 | TC-GEN-028 |
+| NFR-047 | TC-GEN-028 |
+| NFR-048 | TC-GEN-029 |
+| NFR-049 | TC-GEN-014 |
+| NFR-050 | TC-GEN-030 |
+| SEC-001 | TC-ACC-001 |
+| SEC-002 | TC-GEN-031 |
+| SEC-003 | TC-GEN-015 |
+| SEC-004 | TC-ACC-024 |
+| SEC-005 | TC-GEN-032 |
+| SEC-006 | TC-ACC-061 |
+| SEC-007 | TC-ACC-004 |
+| SEC-008 | TC-GEN-016 |
+| SEC-009 | TC-EVT-034 |
+| SEC-010 | TC-ACC-099 |
+| SEC-011 | TC-GEN-032 |
+| SEC-012 | TC-GEN-032 |
+| SEC-013 | TC-GEN-013 |
+| SEC-014 | TC-GEN-007 |
+| SEC-015 | TC-GEN-033 |
+| SEC-016 | TC-GEN-033 |
+| SEC-017 | TC-GEN-034 |
+| SEC-018 | TC-GEN-012 |
+| SEC-019 | TC-BKG-082 |
+| SEC-020 | TC-GEN-035 |
+| SEC-021 | TC-GEN-036 |
+| SEC-022 | TC-GEN-036 |
+| SEC-023 | TC-ACC-058 |
+| SEC-024 | TC-GEN-018 |
+| SEC-025 | TC-GEN-018 |
+| SEC-026 | TC-GEN-019 |
+| SEC-027 | TC-ACC-062 |
+| SEC-028 | TC-GEN-021 |
+| SEC-029 | TC-GEN-017 |
+| SEC-030 | TC-GEN-039 |
+| SEC-031 | TC-GEN-037 |
+| SEC-032 | TC-TWN-033 |
+| SEC-033 | TC-GEN-040 |
+| SEC-034 | TC-GEN-042 |
+| SEC-035 | TC-GEN-038 |
+| SEC-036 | TC-GEN-041 |
+| SEC-037 | TC-GEN-041 |
 
 ## 9. Cách cập nhật RTM
 
@@ -1193,3 +1311,9 @@ INV và BR-GEN chưa có TC tham chiếu trực tiếp có thể đã được k
 ## 10. Liên kết
 
 [Functional Requirements](functional-requirements.md) · [Non-functional Requirements](non-functional-requirements.md) · [Use Case Catalog](use-case-catalog.md) · [User Story Catalog](user-story-catalog.md) · [Acceptance Criteria](acceptance-criteria.md) · [Đặc tả v2](product-specification-v2.md) · [Ánh xạ đặc tả v2](spec-v2-mapping.md) · [Workflows](../07-workflows/README.md) · [Security Requirements](../15-security/security-requirements.md) · [Test Strategy](../14-testing/test-strategy.md)
+
+### Bổ sung truy vết ngày 21/12/2026
+
+Khi tái sinh bảng, đọc cả trường mở rộng trong features.md. ACC-003 gọi API-ACC-049 qua TC-ACC-066, ACC-011 dùng API-ACC-050/051 cho ảnh đại diện và ACC-013 dùng API-ACC-066 cho trạng thái thành viên. Cấu hình quản trị dùng chung là cạnh hỗ trợ, không truyền quyền từ feature sang người sử dụng. SCR-ACC-032 gọi API-TTM-019 của FEAT-TTM-012, kiểm scope và che PII tại TTM. SCR-FRG-006 gọi API-FRG-012/013.
+
+Khi đi từ FR tới dữ liệu, nối mã FEAT ở §4 với Actor trong FR, PERM và BR trong features.md rồi tra bảng của owner trong [dictionary](../09-database/data-dictionary.md). Không tự động coi màn hình là chủ bảng. Kiểm sâu sáu đường đi ở [điều kiện nghiệm thu](../17-planning/definition-of-done.md).

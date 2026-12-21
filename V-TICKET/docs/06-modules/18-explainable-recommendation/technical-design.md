@@ -12,7 +12,7 @@ Trả Top-K phương án ghế có giải thích trung thực trong ngân sách 
 |---|---|---|
 | `recommendation` core (thư viện allocation, TypeScript thuần) | `normalizeWeights`, `topK`, `diversify`, `decompose`, `roundLargestRemainder`, `explain` (template), `explainCriteria` (đại lượng thực), `pickAlternativeNote`, `explainNoResult` (phễu ràng buộc), `rescore`, `whatIf` (4 kịch bản), `compare` (+ ưu/nhược điểm), `applySeatDelta` | [Đề xuất] ADR-009; vị trí thư viện là quyết định mở |
 | Phụ thuộc SSA | `generateCandidates(perfState, quantity, allowSplit)`, `scoreCriteria(option) → Float32Array(6)`, `greedy(...)`, `SCORING_VERSION` | Do MOD-06 sở hữu |
-| `RecommendationModule` (NestJS) | Controller API-REC-*, `ProfileService`, `PresetService` (gửi duyệt qua `ApprovalPort` của MOD-01, `ApprovalEventConsumer`), `SessionService`, `WhatIfService`, `SeatEventConsumer`, `RecommendationGateway` (WS), `LogWriter` | [Đề xuất] |
+| `RecommendationModule` (Express) | Controller API-REC-*, `ProfileService`, `PresetService` (gửi duyệt qua `ApprovalPort` của MOD-01, `ApprovalEventConsumer`), `SessionService`, `WhatIfService`, `SeatEventConsumer`, `RecommendationGateway` (WS), `LogWriter` | [Đề xuất] |
 | `CandidateCache` per performance | Vector tiêu chí mọi cửa sổ theo (quantity, allowSplit), chỉ mục seat → option | [Đề xuất], in-process |
 | Lưu trữ | `recommendation_profiles`, `recommendation_logs` (partition tháng), `recommendation_settings` (đề xuất) | [Đã chốt] PostgreSQL; schema [Đề xuất] |
 
@@ -76,7 +76,7 @@ Phiên chỉ truy cập bởi chủ (user id hoặc cookie Guest), trả 404 cho
 
 | Pattern | Áp dụng |
 |---|---|
-| Functional core / imperative shell | Core thuần, NestJS chỉ I/O |
+| Functional core / imperative shell | Core thuần, Express chỉ I/O |
 | Strategy | `ExplanationTemplateSet` (vi-VN), `DiversityPolicy` |
 | Observer | Consumer sự kiện ghế → phiên |
 | Template Method | Sinh giải thích: chọn điểm mạnh → đánh đổi → so sánh → disclaimer |
@@ -87,7 +87,7 @@ Phiên chỉ truy cập bởi chủ (user id hoặc cookie Guest), trả 404 cho
 
 | ID | Câu hỏi | Đề xuất |
 |---|---|---|
-| OD-REC-01 | Giá trị trung tính c_fragmentation khi FRG không sẵn sàng (0.5 hay loại tiêu chí và chuẩn hóa lại) | Do MOD-06 chốt; REC hiển thị cờ trong giải thích |
+| OD-REC-01 | Cổng FRG không sẵn sàng | Theo BR-SSA-032, giữ điểm cục bộ từ SSA, hiển thị ảnh hưởng thực theo Δ và ghi `fragmentationSource=LOCAL`. Không đổi trọng số |
 | OD-REC-02 | Bổ sung bảng `recommendation_settings` vào domain model | Bổ sung (thay vì nhét vào `event_policies` của EVT) |
 | OD-REC-03 | Cache phiên in-process hay Redis khi nhiều instance | Phụ thuộc ADR-008 / PoC-01 |
 | OD-REC-04 | Guest có được dùng REC trước đăng nhập không | Đề xuất có (preset mặc định, rate limit chặt); cần Product Owner xác nhận |

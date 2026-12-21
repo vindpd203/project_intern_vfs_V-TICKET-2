@@ -1,6 +1,6 @@
 # Design System — V-TICKET 2.0 (đề xuất)
 
-> **Trạng thái: Proposal** — chưa có thư viện component, chưa có Figma, chưa có code. Token và component dưới đây là đề xuất để các module dùng chung tên gọi; giá trị có thể đổi khi làm wireframe và kiểm thử khả năng tiếp cận thật.
+> **Trạng thái: Proposal** — chưa có thư viện component, chưa có Figma. Token và component dưới đây là đề xuất để các module dùng chung tên gọi; giá trị có thể đổi khi làm wireframe và kiểm thử khả năng tiếp cận thật.
 > Nguyên tắc nền: [design-principles.md](design-principles.md) (DP-01..DP-11). Stack frontend theo mindmap: React + TypeScript, Canvas 2D cho sơ đồ ghế ([ADR-006](../18-decisions/ADR-006-canvas-2d-seat-map.md)), TanStack Query, Zustand, Zod. Chưa chọn thư viện UI nền (headless) — xem §7.
 > Tỉ lệ tương phản trong file được tính bằng công thức WCAG 2.1 trên mã màu đề xuất; **chưa** kiểm chứng trên thiết bị thật.
 

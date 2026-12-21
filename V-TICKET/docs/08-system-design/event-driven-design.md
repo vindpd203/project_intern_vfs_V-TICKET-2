@@ -13,7 +13,7 @@
 | Payload | Đầy đủ để replay (MOD-20 Time Machine) | Tối thiểu, ổn định, đã lọc PII |
 | Tương thích | Có thể đổi theo version nội bộ | Phải tương thích ngược theo §6 |
 | Người tiêu thụ | Chính module, Time Machine, audit | Module khác, WebSocket, Notification Center (MOD-14) |
-| Ví dụ V-TICKET | `booking.seat.blocked` với lý do `INCIDENT` và danh sách `performanceSeatId` | `seat.status_changed` gửi tới room của performance chỉ gồm `seatId`, `status`, `seq` |
+| Ví dụ V-TICKET | `booking.seat.blocked` với lý do `INCIDENT` và danh sách `performanceSeatId` | `seat.status_changed` gửi tới room của performance chỉ gồm `epoch`, `fromSeq`/`toSeq`, `changes[{seq, seatId, status, version}]` ([websocket-events §3.4](../10-api/websocket-events.md#34-mod-04-bkg--booking-engine)) |
 
 Từ Phase 1 (nền tảng dùng chung) cả hai cùng đi qua một bảng `outbox_messages`; khác nhau ở **người tiêu thụ** và **cam kết hợp đồng**, chưa cần message broker.
 
@@ -80,7 +80,7 @@ dùng `SELECT … FOR UPDATE SKIP LOCKED` lấy lô theo `id` tăng dần, `NOTI
 
 - **Bảo đảm:** thứ tự trong **một aggregate** theo `aggregateVersion` (tăng trong cùng transaction với `version` của aggregate).
 - **Không bảo đảm:** thứ tự toàn cục giữa aggregate khác nhau. Ví dụ `payment.payment.succeeded` có thể tới BKG sau `booking.hold.expired` → BKG xử lý theo trạng thái hiện tại (xem saga checkout tại [consistency-strategy.md](consistency-strategy.md)).
-- Relay ở Phase 1–2 chạy **một** instance xử lý tuần tự theo `id` → thứ tự toàn cục mặc nhiên; khi nhiều instance, chia theo `partitionKey`.
+- Relay (một relay chủ động nhờ advisory lock, ADR-018 Proposed) chọn `WHERE published_at IS NULL ORDER BY id` — **không** dùng `id > cursor`, vì transaction lấy `id` nhỏ hơn có thể commit muộn hơn và bị bỏ sót. Vì vậy **không** có thứ tự toàn cục, kể cả khi chỉ một relay: thứ tự `id` khác thứ tự commit. Thứ tự chỉ bảo đảm theo aggregate qua `seq`/`aggregateVersion`; consumer phải idempotent và chịu được đảo thứ tự. Khi nhiều relay, chia theo `partitionKey`.
 - Consumer gặp `aggregateVersion` nhảy cóc → không xử lý, để retry (đề xuất tối đa 10 lần với backoff, sau đó chuyển `dead_letter` và cảnh báo Operator).
 
 ## 6. Versioning
@@ -132,4 +132,14 @@ Danh mục đầy đủ (publisher/consumer, payload): [domain-events.md](../10-
 | `payment.settlement.posted` | `payment.settlement.completed` | D2 |
 | `pricing.promotion.activated/ended/suspended` | `catalog.promotion.*` (MOD-02) | ADR-014 |
 
-Theo §6, tên cũ không được phát mới; replay của MOD-20 vẫn đọc được event cũ đã lưu. Đã thống nhất (vòng 2): thanh toán muộn dùng port đồng bộ `refundLatePayment(paymentId)` của PAY (WF-GEN-014); event `booking.order.late_payment_detected` bị loại bỏ.
+Theo §6, tên cũ không được phát mới; replay của MOD-20 vẫn đọc được event cũ đã lưu. Đã thống nhất (vòng 2): thanh toán muộn ghi lệnh RefundLatePayment qua outbox cho PAY sau commit (WF-GEN-014); event `booking.order.late_payment_detected` bị loại bỏ.
+
+## 9. Từ outbox tới giao diện (rà soát Phase 3 — Proposed)
+
+| Chủ đề | Thiết kế |
+|---|---|
+| Ai gán `seq` | Broadcaster của BKG khi tiêu thụ outbox (theo performance, trong một `epoch`) — **không** phải `domain_events.id`, vì client chỉ cần thứ tự trong một performance ([MOD-04 technical-design](../06-modules/04-booking-engine/technical-design.md)) |
+| Job nền tạo thay đổi ghế | Hết hạn hold, recovery, khóa ghế hàng loạt đều ghi `performance_seats` + outbox trong cùng transaction → đi chung đường tới WS; UI không cần kênh riêng cho job |
+| Job dài (refund batch, dry-run, simulation, export) | WS chỉ đẩy tiến độ có trần tần suất (1 message / 2–10 giây, [websocket-events §3](../10-api/websocket-events.md#3-danh-mục-event-theo-module)); UI luôn có `GET` trạng thái để refetch khi mở lại trang hoặc mất WS — WS không phải nơi duy nhất chứa kết quả |
+| Thứ tự tới client | Best-effort; client sửa bằng `seq`/`version` và snapshot ([websocket-events §2.1](../10-api/websocket-events.md#21-thuật-toán-đồng-bộ-phía-client)) |
+| Độ trễ đầu-cuối | Commit → relay (polling mặc định 200 ms, cấu hình được, hoặc `NOTIFY`) → gom 100 ms → client: mục tiêu đề xuất p95 < 1 giây, **chưa đo** (đo cùng PoC-01/k6) |

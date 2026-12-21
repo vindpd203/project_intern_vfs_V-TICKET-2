@@ -155,3 +155,9 @@ Số lượng đếm từ các file (20/12/2026, sau đồng bộ đặc tả v2
 - [16-devops/environments.md](../../16-devops/environments.md) · [ci-cd.md](../../16-devops/ci-cd.md)
 - [MOD-19 Event Digital Twin](../19-event-digital-twin/README.md) · [ADR-010](../../18-decisions/ADR-010-simulation-data-isolation.md) · [ADR-014](../../18-decisions/ADR-014-spec-v2-alignment.md)
 - [WF28 (WF-GEN-028) Kiểm thử tải và phục hồi sự cố](../../07-workflows/wf28-load-test-failure-recovery.md) · [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md)
+
+### Nghiệm thu lát cắt đầu tiên
+
+Bắt đầu với TC-LAB-001/002 trên môi trường cô lập. Lưu seed, checksum, cấu hình và phiên bản. Từ chối chạy kịch bản phá hủy trên đích chưa xác minh. Ghi riêng kết quả đo và mục tiêu, kể cả lượt dừng sớm.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

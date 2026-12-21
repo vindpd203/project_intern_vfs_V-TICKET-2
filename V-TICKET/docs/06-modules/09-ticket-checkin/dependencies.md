@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
     BKG["MOD-04 Booking"] -->|"booking.order.paid"| TKT["MOD-09 TKT"]
-    TKT -->|"port releaseSoldSeat, swapSeat (cùng TX)"| BKG
+    TKT -->|"port ngoài refund, swapSeat (cùng TX)"| BKG
     PAY["MOD-08 PAY"] -->|"payment.refund.approved"| TKT
     TKT -->|"holdTransferFee, captureTransferFee, releaseTransferFee"| PAY
     TKT -->|"ticket.ticket.revoked, revoke_skipped"| PAY
@@ -27,7 +27,7 @@ flowchart LR
 
 | Module | Dữ liệu / dịch vụ | Kiểu | Nếu lỗi | Fallback |
 |---|---|---|---|---|
-| MOD-04 BKG | `booking.order.paid`; port `releaseSoldSeat`, `swapSeat`, đọc `performance_seats.status` | Async + sync cùng TX | Không nhận event → vé chậm; port lỗi → TX rollback | Outbox retry; reconciler INV-002 |
+| MOD-04 BKG | `booking.order.paid`; port `releaseSoldSeat` ngoài refund, `swapSeat`, đọc `performance_seats.status` | Async + sync cùng TX | Không nhận event → vé chậm; port lỗi → TX rollback | Outbox retry; reconciler INV-002 |
 | MOD-08 PAY | `payment.refund.approved`; `holdTransferFee`/`captureTransferFee`/`releaseTransferFee` (API-PAY-021, D6: giữ khi yêu cầu, chốt khi chấp nhận, nhả khi không thành); form yêu cầu hoàn vé (API-PAY-008, SCR-PAY-004); ngữ cảnh payment/refund cho khiếu nại thanh toán | Async + sync | PAY lỗi → không chuyển nhượng được (fail closed); khiếu nại vẫn tạo được, ngữ cảnh trống | Chuyển nhượng tạm ngưng; check-in không ảnh hưởng |
 | MOD-02 EVT | `starts_at/ends_at`, trạng thái performance, `event_policies` (`transfer_enabled`, `static_qr_enabled`, cửa sổ check-in; đề xuất thêm `attendee_name_required`, `dynamic_qr_enabled`), `venue_gates` (danh mục cổng địa điểm — nguồn của `gates` theo suất), quyền chuyển nhượng theo hạng vé, tiện ích địa điểm cho hướng dẫn vào cửa | Sync read (cache 60 s) + async | Không đọc được → check-in dùng cache gần nhất; chuyển nhượng từ chối 503 | Cache; event `catalog.performance.*` làm mới cache |
 | MOD-03 MAP | `map_sections`, nhãn ghế | Sync read khi phát hành (snapshot) | Phát hành chậm | Retry consumer |

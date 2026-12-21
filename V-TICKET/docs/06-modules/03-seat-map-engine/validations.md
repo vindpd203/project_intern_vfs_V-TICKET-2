@@ -7,7 +7,7 @@
 | Tầng | Công cụ | Trách nhiệm |
 |---|---|---|
 | Frontend | Zod schema dùng chung (form, import pre-check), clamp trên canvas | Phản hồi tức thì; **không** được tin cậy |
-| Backend (DTO) | NestJS pipe + cùng Zod/JSON Schema | Kiểu, độ dài, khoảng giá trị, body limit |
+| Backend (DTO) | middleware Express + cùng Zod/JSON Schema | Kiểu, độ dài, khoảng giá trị, body limit |
 | Business (Domain) | Validate service, guard trạng thái | BR-MAP-001..043, va chạm, giới hạn, scope, khóa đối tượng |
 | Database | CHECK, UNIQUE, FK, trigger | Lưới an toàn cuối (INV-008, duy nhất nhãn, enum) |
 

@@ -111,4 +111,4 @@ Chuyển không hợp lệ: mọi chuyển từ trạng thái kết thúc (`409 
 
 ## 4. Trạng thái phụ: `affected_bookings.resolution_status`
 
-Không phải aggregate riêng — cột tiến trình: `PENDING → OFFERED → REISSUED | REFUNDED | NO_ACTION | KEPT`; `PENDING → FULFILLED` (thanh toán muộn, ghế gốc còn trống — BR-RCV-036); `PENDING → CORRECTED` (sai lệch dữ liệu đã khắc phục — BR-RCV-037); `→ RESOLUTION_FAILED → (retry) REISSUED | REFUNDED`. `OFFERED → OFFERED` khi offer thay thế sau `REQUEST_ALTERNATIVE`. `REFUND_ONLY` là cờ (`refund_only=true`), không phải trạng thái.
+Không phải aggregate riêng — cột tiến trình: `PENDING → OFFERED → REISSUED | REFUNDED | NO_ACTION | KEPT`; `PENDING → FULFILLED` (đơn PAID đã phát bù vé gốc — BR-RCV-036); `PENDING → CORRECTED` (sai lệch dữ liệu đã khắc phục — BR-RCV-037); `→ RESOLUTION_FAILED → (retry) REISSUED | REFUNDED`. `OFFERED → OFFERED` khi offer thay thế sau `REQUEST_ALTERNATIVE`. `REFUND_ONLY` là cờ (`refund_only=true`), không phải trạng thái.

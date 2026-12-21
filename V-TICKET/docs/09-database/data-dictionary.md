@@ -1,6 +1,6 @@
 # Data Dictionary — V-TICKET 2.0
 
-> Danh mục **mọi bảng** được đặc tả trong `06-modules/*/data-model.md` (20 module) + bảng Shared Kernel. Trạng thái: **Proposed** — chưa có migration, chưa có Prisma schema, chưa có database.
+> Danh mục bảng theo thiết kế module. Đối chiếu dữ liệu đang triển khai với [migration Identity](../../Backend/db/migrations/).
 > Bảng được **trích tự động** bằng script từ khối Mermaid `erDiagram` của từng module (đồng bộ đặc tả v2, 20/12/2026); cột "Cột khóa / trạng thái" chỉ hiển thị cột PK/FK/UK và cột trạng thái/loại theo thứ tự module khai báo (tối đa 8), `+N cột` = số cột còn lại. Định nghĩa đầy đủ (null, default, CHECK, index) nằm ở file module được liên kết — file này **không** định nghĩa lại (trừ bảng Shared Kernel ở §3).
 > Schema PostgreSQL đề xuất theo bounded context: [database-overview.md §3](database-overview.md#3-schema-theo-bounded-context). Ràng buộc: [constraints.md](constraints.md). Quan hệ: [relationships.md](relationships.md). Owner: [domain-model §2](../08-system-design/domain-model.md#2-thực-thể-chính-và-module-sở-hữu).
 
@@ -152,7 +152,7 @@ Ngoài ra có **5 bảng "bản sao cấu trúc"** trong schema cô lập (khôn
 | `price_tables` | Phiên bản bảng giá theo tier/suất | `id` uuid PK, `performance_id` uuid FK, `ticket_tier_id` uuid FK, `status` varchar (+9 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
 | `price_rules` | Quy tắc giá theo khu/hàng/ghế/đợt/hạng thành viên | `id` uuid PK, `price_table_id` uuid FK (+3 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
 | `price_history` | Lịch sử giá (append-only) | `id` uuid PK, `price_table_id` uuid FK, `performance_id` uuid FK, `ticket_tier_id` uuid FK, `price_adjustment_id` uuid FK (+8 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
-| `price_locks` | Khóa giá cho từng ghế trong hold | `id` uuid PK, `seat_hold_id` uuid FK, `seat_hold_item_id` uuid FK, `price_history_id` uuid FK, `status` varchar (+8 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
+| `price_locks` | Khóa theo (seat_hold_item_id, unit_index), một đơn vị vé | `id` uuid PK, `seat_hold_id` uuid FK, `seat_hold_item_id` uuid FK, `price_history_id` uuid FK, `status` varchar (+8 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
 | `pricing_policies` | Chính sách định giá động (cần phê duyệt PRICING_POLICY) | `id` uuid PK, `event_id` uuid FK, `performance_id` uuid FK, `status` varchar (+8 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
 | `price_adjustments` | Lịch sử đề xuất/áp dụng điều chỉnh giá động (append-only) | `id` uuid PK, `pricing_policy_id` uuid FK, `performance_id` uuid FK, `outcome` varchar (+8 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
 | `pricing_usage_counters` | Bộ đếm lượt/ngân sách đã dùng của promotion/voucher (D18) | `subject_type` varchar PK, `subject_id` uuid PK (+4 cột) | [data-model](../06-modules/07-dynamic-pricing/data-model.md) |
@@ -168,7 +168,7 @@ Ngoài ra có **5 bảng "bản sao cấu trúc"** trong schema cô lập (khôn
 | `ledger_postings` | Dòng Nợ/Có (append-only) | `id` uuid PK, `journal_entry_id` uuid FK, `ledger_account_id` uuid FK (+2 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
 | `payments` | Thanh toán đơn / nạp ví | `id` uuid PK, `status` string (+5 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
 | `payment_attempts` | Lượt gọi provider mô phỏng | `id` uuid PK, `payment_id` uuid FK, `status` string (+1 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
-| `refunds` | Yêu cầu hoàn tiền | `id` uuid PK, `payment_id` uuid FK, `batch_id` uuid FK, `status` string (+2 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
+| `refunds` | Yêu cầu hoàn tiền, surplus_attempt_id chỉ khi DUPLICATE_CHARGE | `id` uuid PK, `payment_id` uuid FK, `batch_id` uuid FK, `status` string (+2 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
 | `refund_items` | Vé thuộc refund một phần | `id` uuid PK, `refund_id` uuid FK (+2 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
 | `refund_batches` | Lô hoàn tiền hàng loạt (REFUND_BATCH qua engine phê duyệt) | `id` uuid PK, `status` string (+3 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
 | `reconciliation_runs` | Lượt đối soát | `id` uuid PK, `status` string (+1 cột) | [data-model](../06-modules/08-wallet-payment/data-model.md) |
@@ -186,7 +186,7 @@ Ngoài ra có **5 bảng "bản sao cấu trúc"** trong schema cô lập (khôn
 
 | Bảng | Mục đích | Cột khóa / trạng thái | Nguồn |
 |---|---|---|---|
-| `tickets` | Vé (QR ký số, trạng thái, chủ sở hữu hiện tại) | `id` uuid PK, `replaces_ticket_id` uuid FK, `status` string (+6 cột) | [data-model](../06-modules/09-ticket-checkin/data-model.md) |
+| `tickets` | Một phiên bản vé theo order_item_id, ghế hoặc khu đứng | `id` uuid PK, `performance_seat_id` XOR `zone_inventory_id`, `status`, `replaces_ticket_id` | [data-model](../06-modules/09-ticket-checkin/data-model.md) |
 | `ticket_ownerships` | Lịch sử chủ sở hữu (append-only) | `id` uuid PK, `ticket_id` uuid FK (+4 cột) | [data-model](../06-modules/09-ticket-checkin/data-model.md) |
 | `checkins` | Log quét VERIFY/CHECKIN (append-only) | `id` uuid PK, `ticket_id` uuid FK, `gate_id` uuid FK, `kid` string FK (+4 cột) | [data-model](../06-modules/09-ticket-checkin/data-model.md) |
 | `gates` | Cổng vận hành theo suất (sinh từ `venue_gates`) | `id` uuid PK, `status` string (+6 cột) | [data-model](../06-modules/09-ticket-checkin/data-model.md) |
@@ -357,12 +357,12 @@ Không còn: domain-model §2 đã được cập nhật (lần 3, 20/12/2026) �
 
 | # | Đối tượng | Nguồn A | Nguồn B | Trạng thái / đề xuất |
 |---|---|---|---|---|
-| DD-01 | `order_items` — cột giá | MOD-04: `unit_price`, `discount_amount`, `fee_amount`, `final_amount` | Vòng 1 domain-model §7: `list_price`, `discount_amount`, `paid_amount`; MOD-07: `list_price_vnd`, `discount_vnd`, `paid_amount_vnd` | **Còn mở.** MOD-04 là owner nên giữ tên MOD-04; MOD-07 ánh xạ `listPriceVnd → unit_price`, `paid_amount ≡ final_amount` |
+| DD-01 | `order_items` | BKG ghi unit_price, discount_amount, fee_amount, final_amount | PRC cung cấp listPriceVnd, discountVnd trước phí | **Đã ánh xạ.** unit_price = listPriceVnd, discount_amount = discountVnd. final_amount = unit_price − discount_amount + fee_amount. Không dùng paid_amount làm cột hoặc cộng phí lần nữa |
 | DD-02 | `seat_holds.quota_bucket_id`, `quota_quantity`; `orders.fee_policy_version` | domain-model vòng 1 | MOD-04 | **Đã xử lý:** MOD-04 data-model đã có các cột |
 | DD-03 | `tickets` — cột cho bán lại | domain-model vòng 1: `lock_reason`, `lock_ref`, `origin_ticket_id`, `resale_transaction_id` | MOD-09 | **Đã xử lý:** MOD-09 có `lock_ref`, `resale_transaction_id`; `replaces_ticket_id` đóng vai trò `origin_ticket_id`. MOD-10 còn đọc `issue_reason`, `issue_source` — MOD-09 cần xác nhận tên cột |
 | DD-04 | `jobs` | domain-model cũ: `jobs` | MOD-14: `ops.jobs` + `ops.job_schedules` | **Đã xử lý:** domain-model §2 dùng `ops.jobs` |
 | DD-05 | `idempotency_records` | domain-model cũ: owner "BKG/PAY" | MOD-04 định nghĩa, nhiều module ghi | **Đã xử lý:** Shared Kernel `kernel.idempotency_records` (§3) |
-| DD-06 | `allocation_requests`, `allocation_results` | domain-model: owner SSA | MOD-15 INSERT dòng `GSO_BATCH`, MOD-18/12 ghi dòng `REC`/`RCV` (cột `source`) | **Còn mở.** Đề xuất (a): chỉ SSA ghi qua service log, module khác gọi service |
+| DD-06 | `allocation_requests`, `allocation_results` | SSA | GSO, REC, RCV gửi source và snapshot | **Một owner.** Adapter SSA ghi qua AllocationHistoryPort. Lõi tính toán không ghi DB. Mô phỏng lưu riêng |
 | DD-07 | Bảng append-only có audit fields | Quy ước chung: mọi bảng có `created_at, created_by, updated_at, updated_by` | `journal_entries`, `ledger_postings`, `checkins`, `price_history`, `price_adjustments`, `recommendation_logs`, `incident_activities`, `support_messages`, `risk_signals`, `payment_receipts`, `login_history`, `audit_logs` không có `updated_*` | Ngoại lệ hợp lệ cho bảng append-only — [database-overview §6](database-overview.md#6-quy-ước-đặt-tên-và-kiểu-dữ-liệu) |
 | DD-08 | Hậu tố cột tiền | MOD-04/MOD-08: `total_amount`, `amount` (không hậu tố) | MOD-02/07/09/12/17/18: `price_vnd`, `amount_vnd`, `budget_vnd` | Không đổi tên trong module; quy ước cho cột mới tại [database-overview §6](database-overview.md#6-quy-ước-đặt-tên-và-kiểu-dữ-liệu) |
 | DD-09 | DB role cho `sim`/`lab` | MOD-14: `vticket_sim`, `vticket_lab` | MOD-19: `sim_writer`; MOD-13: `lab_writer`; MOD-20: `ttm_replay`; MOD-01: `acc_secrets` | Danh sách duy nhất tại [database-overview §7](database-overview.md#7-db-role-và-quyền) |
@@ -371,6 +371,7 @@ Không còn: domain-model §2 đã được cập nhật (lần 3, 20/12/2026) �
 | DD-12 | Bảng phê duyệt riêng của module | Vòng 1: `plan_approvals` (RCV), quyết định trong `event_reviews` (EVT), phê duyệt lô hoàn tiền (PAY) | Engine chung `approval_requests` (ACC) | **Đã xử lý (D10):** module chỉ giữ `approval_request_id` ([domain-model §2.1](../08-system-design/domain-model.md#21-tham-chiếu-phê-duyệt-approval_request_id)); `plan_approvals` Deprecated |
 | DD-13 | Bộ đếm khuyến mãi | Vòng 1: cột đếm trên `promotions`/`vouchers` | MOD-07: `pricing_usage_counters` | **Đã xử lý (D18):** `promotions`, `vouchers` thuộc EVT, chỉ là cấu hình |
 | DD-14 | Loại đối tượng phê duyệt cho thay đổi quyền | Đã chốt trong registry D9 (BR-ACC-052): `ROLE_ASSIGNMENT` cho `role_assignment_requests`, `ROLE_PERMISSION_CHANGE` cho thay đổi quyền của role (BR-ACC-054); `PRIVILEGED_ROLE_CHANGE` Deprecated | Registry D9 | **Đã đóng** (vòng 2) |
+| DD-15 | Kiểu dữ liệu xuyên module (rà soát Phase 3, 21/12/2026, bằng grep khối `erDiagram` của 20 `data-model.md`) | Tiền: 60/60 cột tiền là `bigint` (`fee_policy_version int` là số phiên bản, không phải tiền); thời điểm: 158 cột `*_at/until/deadline` đều `timestamptz`, 0 cột `timestamp` không múi giờ | Soft delete: không module nào dùng `deleted_at`/`is_deleted`; dùng trạng thái + `archived_at` | **Nhất quán** với [database-overview §6](database-overview.md#6-quy-ước-đặt-tên-và-kiểu-dữ-liệu). Chưa kiểm được trên DDL thật (chưa có migration ngoài Identity) |
 
 ### 5.3. Tên trong domain-model §2 không có định nghĩa bảng ở module
 

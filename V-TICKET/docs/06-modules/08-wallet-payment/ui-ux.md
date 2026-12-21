@@ -67,7 +67,7 @@
 | Layout / Components | Cột trái: tóm tắt đơn (ghế, hạng, giá, **phí nền tảng tách dòng**, tổng); đồng hồ đếm ngược hold (dữ liệu MOD-04, WS `hold.expiring`); radio Ví (hiển thị số dư) / Thẻ giả lập; nút "Thanh toán {tổng}" |
 | Data | Đơn (MOD-04), quote phí (API-PAY-019), số dư ví |
 | Actions | Thanh toán (sinh `Idempotency-Key` một lần cho mỗi lần mở bước thanh toán, tái dùng khi retry) |
-| States đặc thù | Còn < 10 s: nút disabled "Hết thời gian thanh toán"; `PENDING`: overlay "Đang xác nhận với cổng giả lập…" không cho bấm lại; trong grace: thông báo "Đang chờ xác nhận, ghế vẫn được giữ"; `FAILED` còn lượt: "Thử lại (lần 2/3)"; thành công muộn: "Ghế đã hết thời gian giữ. Tiền sẽ được hoàn tự động về {phương thức}." |
+| States đặc thù | Còn < 15 s theo `expiresAt` của BKG (Proposed, ADR-017; UI chỉ chặn sớm, server kiểm ở checkout MOD-04): nút disabled "Hết thời gian thanh toán"; `PENDING`: overlay "Đang xác nhận với cổng giả lập…" không cho bấm lại; trong grace: thông báo "Đang chờ xác nhận, ghế vẫn được giữ"; `FAILED` còn lượt: "Thử lại (lần 2/3)"; thành công muộn: "Ghế đã hết thời gian giữ. Tiền sẽ được hoàn tự động về {phương thức}." |
 | Navigation | Thành công → trang vé của MOD-09 |
 | Mở rộng (đặc tả v2) | Tóm tắt đơn thêm dòng **giảm giá voucher** (mã che một phần); đơn 0 ₫ thay nút bằng "Xác nhận nhận vé" (MOD-04 API-BKG-029, không tạo payment — D7). Hai bước: vào màn hình tạo yêu cầu (`confirm=false`) → hiển thị "Đang giữ {số tiền} trong ví đến {giờ}" → nút "Xác nhận thanh toán" (API-PAY-041) và "Đổi phương thức" (API-PAY-042) → chuyển SCR-PAY-017 |
 
@@ -217,3 +217,5 @@
 | Components | Bảng bậc (giờ trước suất diễn, % phí) tối đa 5 bậc; hiển thị trần nền tảng; xem trước số thực nhận cho vé 500.000 ₫ ở từng bậc; lịch sử phiên bản; ngày hiệu lực (≥ now + 1 giờ) |
 | States | Vượt trần: ô lỗi đỏ "Tối đa {trần}%"; xung đột version: "Chính sách đã được sửa ở nơi khác, tải lại" |
 | APIs | API-PAY-046, 047 |
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.

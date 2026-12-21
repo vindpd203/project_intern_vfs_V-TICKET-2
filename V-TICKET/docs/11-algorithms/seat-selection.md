@@ -18,7 +18,7 @@ hệ thống phải trả về **Top-K block** $k$ ghế `AVAILABLE` liền nhau
 ### 2.1. Ký hiệu
 
 Dùng [ký hiệu chung](algorithm-overview.md#3-ký-hiệu-dùng-chung). Với nhóm $g$: $k = k_g$, $T_g$, $B_g$, $a_g$, vector trọng số $w$.
-Block ứng viên $b = (s_1,\dots,s_k)$ là $k$ ghế có $i$ liên tiếp trong **cùng một row segment**.
+Block ứng viên $b = (s_1,\dots,s_k)$ là $k$ ghế tạo thành một đường đi trên đồ thị kề $\mathcal{A}$ trong **cùng một row segment** (định nghĩa hình thức §2.5; số in trên ghế liên tiếp không đủ).
 Điểm tham chiếu sân khấu $F$ (focal point) và pháp tuyến sân khấu $\vec n$ lấy từ phần tử sân khấu của `seat_map_version`.
 
 ### 2.2. Hàm mục tiêu
@@ -27,12 +27,14 @@ $$\max_{b \in \mathcal{C}_g} \; u(g,b) = \sum_{c \in \mathcal{K}} w_c \, f_c(b),
 
 | Tiêu chí $c$ | Định nghĩa $f_c(b)$ | Tách được theo ghế? |
 |---|---|---|
-| Distance | $1 - \frac{1}{k}\sum_{s\in b} \lVert (x_s,y_s) - F\rVert / D_{\max}$, $D_{\max}$ = khoảng cách xa nhất trên sơ đồ | Có (trung bình) |
-| Viewing angle | $\frac{1}{k}\sum_{s\in b}\max(0, \cos\theta_s)$, $\theta_s$ là góc giữa $F - (x_s,y_s)$ và $-\vec n$; ghế có thuộc tính tầm nhìn hạn chế `map_seats.view_restriction` (MOD-03 — thuộc tính, không phải trạng thái ghế) nhân hệ số $v_s$ = `partial_view_factor` | Có |
-| Adjacency | $1$ nếu $k$ ghế liền nhau trong một row segment; với block nới lỏng (§5.3) $= 1 - \frac{\text{số chỗ đứt}}{k-1}$ | Không (cấu trúc) |
-| Price | $1 - \frac{P(b) - P_{\min}(k)}{B_g - P_{\min}(k)}$, $P(b) = \sum_{s\in b}\pi(s)$, $P_{\min}(k)$ = tổng $k$ giá rẻ nhất trong $T_g$; $=1$ nếu mẫu số $\le 0$ | Có (tổng) |
-| Fragmentation | $1 - \frac{\Delta^{+}_{orph}(b)}{2}$, $\Delta^{+}_{orph}(b) \in \{0,1,2\}$ = số phần dư hai bên block có độ dài trong $[1, k_{\min}-1]$ | Không (phụ thuộc biên run) |
-| Accessibility | Nếu $a_g = 0$: $1 - \frac{\lvert\{s\in b:\mathrm{acc}(s)=1\}\rvert}{k}$ (bảo vệ ghế tiếp cận khan hiếm); nếu $a_g > 0$: 1 (điều kiện đã là hard) | Có |
+| Distance | Trung bình khoảng cách chuẩn hóa ngược theo min/max toàn version | Có |
+| Viewing angle | Cos góc dương nhân hệ số tầm nhìn từng ghế | Có |
+| Adjacency | Liền 1, hai cửa sổ 0,5, ba cửa sổ 0,25 | Cấu trúc |
+| Price | B>0 dùng 1−P/B trên khối hợp lệ. B=0 chỉ nhận miễn phí. Thiếu B dùng min/max giá trong hạng chọn | Tổng |
+| Fragmentation | Dùng thay đổi ròng số ghế orphan, không dùng số đoạn mới | Biên run |
+| Accessibility | Độ gần lối đi nếu a=0. Nếu a>0 thưởng COMPANION, toàn ghế tiếp cận đạt 1 theo đề xuất v3 | Theo khối |
+
+[Nguồn duy nhất của công thức và mã giả SSA §3–7](../06-modules/06-smart-seat-allocation/algorithms.md). Giữ scoringVersion 2 hiện tại, các chỉnh sửa làm đổi kết quả thuộc dự thảo v3 chờ duyệt.
 
 **Trọng số mặc định đề xuất** (phải hiệu chỉnh qua mô phỏng MOD-19, không phải giá trị đã kiểm chứng):
 distance 0,30 · viewing angle 0,20 · adjacency 0,15 · price 0,15 · fragmentation 0,15 · accessibility 0,05.
@@ -48,7 +50,7 @@ Organizer chỉ đổi trọng số của chế độ `BALANCED` theo sự kiệ
 | Hard | $P(b) \le B_g$ (nếu khách khai báo ngân sách) |
 | Hard | $\lvert\{s \in b : \mathrm{acc}(s) = 1\}\rvert \ge a_g$ |
 | Hard | Liền nhau trong một row segment (trừ khi khách bật "chấp nhận tách hàng" — §5.3) |
-| Soft | Vị trí trung tâm, góc nhìn, sở thích khu (biểu diễn qua $w$) |
+| Soft | Vị trí trung tâm, góc nhìn, giá, mức liền kề, ghế lẻ, tiếp cận. Khu đã chỉ định là bộ lọc cứng |
 
 ### 2.4. Tám chế độ lựa chọn (đặc tả v2 mục 6.2 — FEAT-SSA-015)
 
@@ -70,6 +72,29 @@ file này chỉ ghi phần ảnh hưởng tới lý thuyết thuật toán.
 Quy tắc từ điển (`PRICE_ASC`, `DISTANCE_ASC`) dùng chung heap Top-K với khóa so sánh khác, nên độ phức tạp §7 không đổi.
 Trọng số là đề xuất ban đầu, cần hiệu chỉnh bằng mô phỏng — không phải kết quả tối ưu đã chứng minh.
 
+### 2.5. Định nghĩa hình thức (Phase 3)
+
+| Thành phần | Định nghĩa |
+|---|---|
+| $\mathcal{S}$ | Ghế của một `seat_map_version` PUBLISHED ghép với `performance_seats` của đúng suất. Mỗi ghế có `section`, `row`, `sort_index` (MOD-03), tọa độ $p_s$ (mét), `seat_type`, `view_restriction`, hạng $\tau(s)$, giá $\pi_s$, trạng thái $\sigma_s$ |
+| $\mathcal{A}$ (kề) | Cạnh vô hướng $(s,s')$ khi và chỉ khi: cùng section và hàng, `sort_index` liên tiếp, `seat_key(s)` ∉ `row.breaks`, $\lVert p_{s'}-p_s\rVert \le$ bước ghế $+\varepsilon$, đoạn nối không cắt `AISLE`/vật cản. **Nhãn liên tiếp không tạo cạnh** |
+| Row segment | Đường đi cực đại của $\mathcal{A}$ trong một hàng; vị trí $j$ trong segment là chỉ số mảng, không phải số in |
+| $K$ | Số phương án trả ra ($K \le 5$ cho khách, $K' \le 20$ nội bộ). Khác $k$ = số vé |
+| Ngân sách | $B$ tổng (hard $P(b)\le B$), $b_1$ mỗi vé (lọc ghế) |
+| Hạng/khu | $\tau(s)\in T$, $z_s\in Z$ là lọc cứng; giá theo hạng tại snapshot, giá chốt do MOD-04/MOD-07 |
+| Hard | Số vé, eligible, kề (hoặc dạng tách cho phép), ngân sách, tiếp cận, điều kiện chế độ. **Điểm không bao giờ bù được vi phạm hard**: lọc trước, chấm sau |
+| Soft | 6 thành phần của $S$ (SSA §3.1). Ghế lẻ là soft (`PENALIZE`), hoặc lọc có điều kiện (`AVOID` với dung sai, không bao giờ làm rỗng kết quả) |
+| Mục tiêu | Top-$K$ theo khóa chế độ, hòa theo SSA §5.5 |
+| Output | Danh sách khối (ID ghế, giá tham khảo, $S$ và thành phần, $\Delta$, `scoringVersion`) hoặc `NO_RESULT` + gợi ý nới; cờ `partial` |
+
+| Bài toán | Ai gọi | Ghi trạng thái ghế? | Phạm vi |
+|---|---|---|---|
+| Recommendation (gợi ý) | MOD-06/MOD-18 | **Không**, không bao giờ giữ ghế | Một nhóm, snapshot có thể cũ |
+| Selection (chọn) | Khách bấm chọn phương án hoặc tự chọn ghế | Không | Kiểm tra lại API-SSA-013, chỉ thu hẹp tranh chấp |
+| Reservation (hold) | MOD-04 | Có, UPDATE có điều kiện nguyên tử (INV-001, ADR-012) | Duy nhất nơi đảm bảo không đặt trùng |
+| Allocation (phân bổ) | MOD-15/MOD-12 khi xếp chỗ cho nhóm đã có quyền | Qua MOD-04 | Nhiều nhóm, có kiểm tra lại |
+| Global optimization | MOD-15 | Dry-run không ghi; áp dụng qua MOD-04 | Set packing nhiều nhóm, gọi SSA làm bộ sinh ứng viên |
+
 ## 3. Baseline Algorithms
 
 ### 3.1. Brute force (oracle)
@@ -90,32 +115,15 @@ $O(N \log N)$ để sắp xếp + $O(k)$ mỗi lần mở rộng. Nhược đi�
 Với mỗi row segment có ghế $s_0..s_{L-1}$, tính các mảng prefix (độ dài $L+1$):
 
 - $D[j]$ = tổng điểm distance; $A[j]$ = tổng viewing angle; $Pz[j]$ = tổng giá; $X[j]$ = số ghế accessibility;
-- $U[j]$ = số ghế **không** khả dụng hoặc sai hạng vé (với tập $T_g$ cụ thể: dùng một mặt nạ hạng vé; có $\le$ vài hạng/suất, tính prefix theo từng hạng).
+- U[j] đếm ghế không thỏa elig_s của SSA §2, gồm trạng thái, hạng, khu, giá mỗi vé, khoảng cách và tầm nhìn theo chế độ. Tính mặt nạ riêng theo request.
 
 Cửa sổ $[j, j+k)$ hợp lệ ⇔ $U[j+k] - U[j] = 0$ và ràng buộc ngân sách/accessibility thỏa (tra prefix). Fragmentation tính $O(1)$ từ độ dài phần dư
 trái/phải trong available run chứa cửa sổ (biết nhờ mảng `runStart`, `runEnd` dựng cùng lúc).
 
 ```text
-function selectSeats(snapshot, req, w, topK, timeoutMs):
-    heap = MinHeap(capacity = topK)                    // giữ Top-K theo (score, tieKey)
-    for seg in snapshot.rowSegments(filter = req.tiers):
-        pre = seg.prefix                              // dựng sẵn, cập nhật khi trạng thái đổi (§6)
-        for j in 0 .. seg.length - req.k:
-            if pre.U[j + req.k] - pre.U[j] > 0: j = nextAvailable(seg, j) - 1; continue   // nhảy qua ghế bận
-            price = pre.P[j + req.k] - pre.P[j]
-            if price > req.budget or pre.X[j + req.k] - pre.X[j] < req.accessibleNeeded: continue
-            parts = {
-              distance: (pre.D[j + req.k] - pre.D[j]) / req.k,
-              angle:    (pre.A[j + req.k] - pre.A[j]) / req.k,
-              adjacency: 1,
-              price:    normalizePrice(price, req),
-              frag:     1 - newOrphans(seg, j, req.k, kMin) / 2,
-              access:   accessScore(pre, j, req)
-            }
-            score = dot(w, parts)
-            heap.pushIfBetter(score, tieKey(seg, j), parts)
-        if elapsed() > timeoutMs: return heap.sortedDesc() with flag PARTIAL
-    return heap.sortedDesc()                          // mỗi kết quả kèm parts cho MOD-18
+function selectSeats(snapshot, req, policy, opts):
+    verifyPerformanceAndMapVersion(snapshot,req)
+    return SSA.suggest(snapshot, req, policy, opts)  # mã giả chuẩn tại SSA §5.2–5.5
 ```
 
 `tieKey` = (`section_code`, `row_label`, chỉ số $j$) đảm bảo tất định khi điểm bằng nhau.
@@ -168,17 +176,17 @@ Với $N = 50.000$, $K = 10$, truy vấn là vài chục nghìn phép cộng —
 - Prefix sum cần tiền xử lý theo tập hạng vé; nhiều hạng vé chồng chéo làm tăng số mảng (bộ nhớ $O(N \cdot \lvert\text{hạng}\rvert)$).
 - Top-K lớn tăng tỷ lệ thành công khi tranh chấp (người khác vừa giữ ghế) nhưng tăng payload; đề xuất $K = 5$ cho khách, $K = 20$ nội bộ.
 - Khi hàng nghìn người cùng nhận **cùng** Top-1 (kịch bản 10.000 người cùng đặt một ghế — mục tiêu nghiên cứu), xung đột tăng vọt.
-  Giảm bằng cách: (a) xáo trộn có seed giữa các block có điểm chênh $< \varepsilon$ theo `user_id` (vẫn tất định theo seed); (b) chuyển sang
+  Giảm bằng cách xáo trộn có seed trong nhóm đầu SCORE cùng khóa FRG theo SSA §5.5 hoặc chuyển sang
   phân bổ lô của MOD-15 khi tải cao. Đánh đổi: tính tất định theo người dùng vs. giảm xung đột.
 - Phạt fragmentation cục bộ (biên block) rẻ nhưng cận thị; phạt dự báo (MOD-17) tốt hơn nhưng không tách được → cần local search.
 
 ## 9. Edge Cases
 
 - $k$ lớn hơn mọi available run: trả rỗng + relaxation ladder, **không** tự tách nhóm.
-- Ghế accessibility: nhóm có $a_g > 0$ cần ghế companion liền kề; nhóm không cần thì bị phạt khi chiếm ghế accessibility, nhưng vẫn được chọn nếu là lựa chọn duy nhất và chính sách sự kiện cho phép mở bán ghế accessibility.
+- Ghế accessibility: nhóm có $a_g > 0$ cần ghế companion liền kề. **Khoảng trống phát hiện qua kịch bản giấy SC-08b §13 (tính tay có kiểm tra máy, chưa phải test tự động):** công thức SSA §3.1 hiện không phạt nhóm $a_g = 0$ chiếm `WHEELCHAIR`/`COMPANION`, trong khi MOD-15 có `gso.release_accessible_to_general = false`. Cần PO chọn: lọc cứng như GSO (đề xuất), phạt mềm, hoặc cho phép. Chưa đổi công thức trước quyết định đó.
 - Ngân sách < $P_{\min}(k)$: lỗi nghiệp vụ rõ ràng thay vì danh sách rỗng mơ hồ.
 - Giá thay đổi (MOD-07) giữa lúc gợi ý và lúc giữ: giá chốt theo `price_locks` khi tạo hold; gợi ý chỉ hiển thị giá tham khảo.
-- Ghế `BLOCKED` lý do `QUOTA` (MOD-16) chỉ khả dụng với người thuộc quota tương ứng — lọc trước khi dựng prefix.
+- BLOCKED kể cả QUOTA không đủ điều kiện gợi ý bán mới. Chỉ xét lại khi bên sở hữu kho xác nhận AVAILABLE và khách đủ điều kiện.
 - Chỉ ghế `AVAILABLE` là ứng viên; 7 trạng thái còn lại (`HELD`, `PAYMENT_PENDING`, `SOLD`, `BLOCKED`, `MAINTENANCE`, `RESERVED`, `RECOVERY_HOLD` — [domain-model §3.4](../08-system-design/domain-model.md#34-performance-seat-performance_seats--mod-04)) đều tính là bận khi dựng mảng $U$.
 - Snapshot cũ: trước khi giữ, SSA kiểm tra lại phương án (FEAT-SSA-018); phương án mất ghế chuyển `STALE` và đề xuất phương án thay thế (FEAT-SSA-017).
 - Hàng cong: "trung tâm" theo góc so với trục sân khấu, không theo chỉ số $i$.
@@ -195,3 +203,105 @@ Với $N = 50.000$, $K = 10$, truy vấn là vài chục nghìn phép cộng —
 | Seeds | Seed set S10 |
 | Tham chiếu module | [MOD-06 benchmark-plan.md](../06-modules/06-smart-seat-allocation/benchmark-plan.md), [complexity-analysis.md](../06-modules/06-smart-seat-allocation/complexity-analysis.md); ví dụ A/B/C của đặc tả mục 6.4: [MOD-06 algorithms.md §10](../06-modules/06-smart-seat-allocation/algorithms.md#10-ví-dụ-minh-họa-đặc-tả-v2-mục-64) |
 | Kết quả | Chưa đo |
+
+## 11. Dữ liệu và lựa chọn triển khai
+
+Venue chứa sơ đồ version PUBLISHED bất biến. Section là khu ghế SEATED hoặc khu đứng STANDING (ngoài bài toán SSA). Zone giá là thuộc tính định giá. Row gồm ghế có category, seat_type, tọa độ tâm cùng hệ với sân khấu và thang quy đổi mét. Ánh xạ category sang tier bán theo suất. Ghép map_seat với đúng performance_seat của suất và version yêu cầu. Chỉ nối ghế cùng hàng và khu, có cạnh hình học MAP xác nhận, không qua gap, lối đi hay vật cản. Nhãn liên tiếp không chứng minh hai ghế cạnh nhau. Tầm nhìn hạn chế là thuộc tính độc lập trạng thái. Góc 2D không phản ánh cao độ.
+
+| Thuật toán | Thời gian | Bộ nhớ phụ | Chất lượng | Giới hạn | Khi dùng |
+|---|---|---|---|---|---|
+| Tuần tự first-fit | O(Nk) | O(k) | Khối đầu hợp lệ | Bỏ qua điểm | Baseline một nhóm |
+| Vét cạn | O(C(N,k)·k) với K cố định | O(kK) | Oracle trên miền đầy đủ | Nổ tổ hợp | Test nhỏ |
+| Greedy theo ưu tiên | O(GMk) sau sinh M ứng viên/nhóm | O(N+G) | Khả thi sau validator | Có thể chặn nhóm sau | Batch G nhóm |
+| Sliding window + hai heap | O(N+W log K′) | O(N+K′) | Quét hết W cửa sổ liền trước cắt | Tách và PARTIAL đánh giá riêng | SSA |
+| BFS đồ thị kề | O(V+E) | O(V) | Đúng thành phần liên thông | Không bảo đảm k ghế thẳng hàng | Kiểm tra hình học V ghế, E cạnh |
+| DP theo số nhóm từng cỡ | O(R·P²) cận thô | O(P) hai lớp | Tối ưu mục tiêu DP | P=∏(nᵢ+1) lớn, R đoạn, chưa tách | Batch đồng hạng nhỏ |
+| CP-SAT | Hàm mũ xấu nhất theo số biến | Mô hình và cây tìm kiếm, phụ thuộc solver | Cận trên cùng mục tiêu | Giới hạn tập ứng viên | Offline MOD-15 |
+
+MVP sản phẩm (Phase 1–2) giữ chọn thủ công làm đường chính. Ngày 21/12/2026 PO đã duyệt lát cắt dọc Phase 1 gồm lõi SSA (một thư viện thuần + API-SSA-001; xem [mvp-scope §3.2](../17-planning/mvp-scope.md#32-phase-1--nền-tảng-quản-lý-mod-01-02-03-14-cơ-bản)); chọn thủ công vẫn là đường chính. Khi triển khai SSA đầy đủ ở Phase 3, so quét cửa sổ trực tiếp với prefix và heap, chỉ thêm chỉ mục sau khi PoC chứng minh lợi ích. Độ phức tạp trên không phải số đo.
+
+### 11.1. Cấu trúc dữ liệu (đánh giá Phase 3)
+
+N = 50.000 là mục tiêu nghiên cứu; bộ nhớ là ước lượng lý thuyết, chưa đo.
+
+| Cấu trúc | Tra 1 ghế | Cập nhật 1 ghế | Bộ nhớ | Kề | Sinh k liền | Chi phí cài | Kết luận |
+|---|---|---|---|---|---|---|---|
+| Mảng ghế theo segment (sắp `sort_index`) + mảng trạng thái theo chỉ số dày | O(1) | O(1) | O(N), vài trăm KB | Ngầm định trong segment | Quét O(L) | Thấp | **Chọn cho SSA Phase 3** |
+| Danh sách run/khoảng trống mỗi segment | O(log r) | O(r) | O(số run) | Ngầm định | Trực tiếp theo run | Trung bình | Dẫn xuất trong cùng lượt quét (`runLeft/runRight`), không lưu riêng |
+| Hash map ID → ghế | O(1) TB | O(1) | Lớn nhất mỗi phần tử | Không | Không | Thấp | Chỉ làm chỉ mục ID → vị trí cho recheck/hold |
+| Ma trận hàng × cột | O(1) | O(1) | O(R·C_max), phí với hàng lệch | Sai khi có gap/hàng cong | O(N) | Thấp | Loại: cột liền kề ≠ ghế kề |
+| Danh sách kề (đồ thị) | O(1) | O(1) | O(V+E) | Chính xác | Liệt kê đường đi O(V·k) | Trung bình | MOD-03 dùng khi validate để dẫn xuất segment; runtime không cần |
+| Bitset theo segment | O(1) | O(1) | N/8 byte | Ngầm định | Phép dịch bit | Cao hơn cần thiết | Chưa cần, chỉ xét nếu PoC-04 chỉ ra quét là nút cổ chai |
+| Chỉ mục không gian (grid, R-tree) | O(1)/O(log N) theo điểm | Dựng lại | O(N) | Không | Không | Trung bình | Dùng cho hit-test ([spatial-indexing.md](spatial-indexing.md)) và tra cột `TWO_ROWS`, không cho khối liền |
+
+### 11.2. Lộ trình thuật toán và điều kiện nâng cấp
+
+| Mức | Thuật toán | Độ phức tạp | Tối ưu | Giải thích được | Điều kiện nâng cấp |
+|---|---|---|---|---|---|
+| Oracle | B0 vét cạn tổ hợp + đồ thị kề + đếm lại ghế lẻ toàn bộ | $O(\binom{N}{k}k)$ | Chính xác | Có | Chỉ test, N ≤ 30 ghế/case |
+| **Phase 3 đầu (đề xuất)** | Quét cửa sổ trực tiếp trên segment, tính lại O(k), DualHeap K′, Δ O(1) | $O(N_T k + W\log K')$ | Chính xác trong lớp khối liền | Có, theo 6 thành phần | p95 thư viện > 50 ms trên XL (PoC-04 Q2) |
+| Improved | I1: prefix sum + nhảy ghế không eligible | $O(N_T + W\log K')$ | Như trên | Có | Hồ sơ cho thấy số cửa sổ, không phải phép cộng, là nút cổ chai |
+| High-volume | I2 window index + early termination, `worker_threads` (OD-2), cache snapshot theo phiên bản | Tệ nhất O(N) | Như trên | Có | Q4 đạt ≥ 2× p95, hoặc p99 event loop bị ảnh hưởng (Q7) |
+| Layout bất thường | Cùng thuật toán trên segment dẫn xuất từ đồ thị kề MOD-03 | Như trên | Như trên | Có | Kề khác hàng (bàn, booth) → đường đi trên đồ thị O(V·k) |
+| Future | Local search (§5) cho tiêu chí không tách được, CP-SAT offline cho MOD-15 | §7 | Heuristic / có cận | Giảm | MOD-19 chứng minh ΔU giảm orphan rate có ý nghĩa |
+
+Greedy tuần tự, DP và CP không cần cho bài toán **một nhóm khối liền**: quét hết W ≤ N cửa sổ đã cho nghiệm chính xác. DP/CP chỉ có giá trị cho nhiều nhóm (MOD-15). Với k ≤ 6, prefix sum chỉ lợi hằng số ≤ k ([complexity-analysis.md](../06-modules/06-smart-seat-allocation/complexity-analysis.md)), nên bắt đầu bằng quét trực tiếp là đủ và dễ kiểm chứng hơn. Quyết định cuối thuộc ADR-009 sau PoC-04.
+
+## 12. Năm ví dụ kiểm thử có thể tính tay
+
+Đầu vào chung cho [AC-SSA](../06-modules/06-smart-seat-allocation/acceptance-criteria.md) là cùng suất và hạng, một hàng A, ghế thường A1…An theo thứ tự, hai đầu giáp lối đi. Dấu chấm là AVAILABLE, X là SOLD. Giá 100.000 VND/ghế, B=200.000×k, a=0, không tách, K=1, ε=0, PENALIZE, k_min=2. Dùng BALANCED với trọng số thử nghiệm (dist,angle,adj,price,frag,acc)=(0,0,0.2,0.2,0.4,0.2). S=0.30+0.4·s_frag+0.2·s_acc do mọi khối liền có giá bằng nửa B. Điểm minh họa, chưa đo hiệu năng.
+
+| Ca | Sơ đồ và yêu cầu | Ứng viên hợp lệ | Phép tính | Kết quả và lý do |
+|---|---|---|---|---|
+| Một ghế | `...`, k=1 | A1, A2, A3 | Hai biên 0.30+0.40+0.20=0.90. Giữa Δ=2 nên 0.30+0+0.16=0.46 | A1 thắng A3 theo thứ tự ghế |
+| Hai liền | `....`, k=2 | A1–2, A2–3, A3–4 | Hai biên 0.90, giữa để hai ghế đơn nên 0.46 | A1–2, còn hai chỗ liền |
+| Nhóm năm | `......`, k=5 | A1–5, A2–6 | Cả hai Δ=1 nên 0.30+0.20+0.20=0.70 | A1–5, buộc dư một ghế |
+| Thiếu chỗ liền | `..X..`, k=3 | ∅ | Run lớn nhất 2<3, cả ba cửa sổ chứa X | NO_RESULT, báo tối đa 2 liền, không tự tách |
+| Đổi trạng thái | `....`, k=2, A2 chuyển HELD sau gợi ý | Ban đầu như ca hai liền, sau chỉ A3–4 | A1–2 đạt 0.90 nhưng recheck chỉ 1/2 AVAILABLE. A3–4 Δ=0 đạt 0.90 | SOME_UNAVAILABLE, chỉ báo ID A2, STALE, đề nghị A3–4. Nếu đổi sau recheck thì MOD-04 từ chối nguyên tử, không giữ một phần |
+
+Xem [kế hoạch đo và mẫu số](../06-modules/06-smart-seat-allocation/benchmark-plan.md).
+
+Rà soát Phase 3 (21/12/2026) tính lại tay năm ca trên theo SSA §3.1 và §7: khớp cả năm.
+
+## 13. Kịch bản giấy đối chiếu vét cạn (Phase 3)
+
+**Đây là mô phỏng trên giấy, không phải benchmark.** Ngày 21/12/2026 các ca dưới đây được đối chiếu một lần bằng script tạm ngoài repository (không lưu, không tái lập được); xem như tính tay có kiểm tra máy, chưa phải test tự động. Script so hai cách trên cùng đầu vào: (1) B0 vét cạn mọi tập k ghế, kiểm tra kề bằng đồ thị $\mathcal{A}$ và tính Δ bằng **đếm lại toàn bộ** ghế lẻ; (2) quét cửa sổ theo segment với Δ = h(l)+h(r)−h(l+k+r). Kết quả ghi lại lúc đó: 27/27 lượt khớp về tập ứng viên, thứ tự, S (sai số 1e−12), Δ và cờ `orphanUnavoidable`. Hạn chế: hai cách dùng chung hàm chấm điểm, nên công thức S chỉ được kiểm tra độc lập qua năm ca tính tay ở §12.
+
+Fixture chung: sân khấu F=(0,0), pháp tuyến n=(0,1), ghế cách nhau 1 m, hàng giữa tại x=0, hàng A ở y=5 m. Giá 100.000 VND/ghế, hạng STD, B=null, a=0, `BALANCED` mặc định (0.30, 0.20, 0.15, 0.15, 0.15, 0.05), `PENALIZE`, k_min=2, K=3, hai đầu segment là lối đi. Ký hiệu `.` AVAILABLE, `X` SOLD, `H` HELD. Δ = deltaOrphanSeats. Hòa theo SSA §5.5 (S, `tieBreakKey` FRG, giá, thứ tự ghế).
+
+| Ca | Đầu vào và layout | Ràng buộc | Ứng viên (cửa sổ / tập con B0) | Kết quả chạy | Giải thích |
+|---|---|---|---|---|---|
+| SC-01 Một ghế | `.X....`, k=1 | — | 5 hợp lệ (6/6) | A3 0.9790 Δ0; A4 0.9040 Δ+1; A5 0.8030 Δ+1; A1 (lấp ghế lẻ) 0.6789 Δ−1 | s_frag kẹp Δ<0 về 0 nên lấp ghế lẻ không được thưởng; vị trí quyết định |
+| SC-02 Hai liền | `........`, k=2 | — | 7 (7/28) | A4–A5 0.9690; A3–A4, A5–A6 0.9481 | Trung tâm thắng, để lại [3,3] |
+| SC-03 Nhóm 5 | 10 ghế trống, k=5 | `PENALIZE` rồi `AVOID` | 6 (6/252); AVOID còn 4 | A3–A7 0.9383 Δ0 = A4–A8, A3–A7 thắng theo thứ tự ghế | AVOID loại A2–A6, A5–A9 (Δ+1); top không đổi |
+| SC-04 Thiếu chỗ liền | `..X..X..`, k=3 | — | 0 (6/56) | `NO_RESULT`, `maxContiguousAvailable`=2 | Không tự tách nhóm |
+| SC-05 Lối đi | 8 ghế nhãn A1…A8, `row.breaks` sau A4, k=3 | Kề theo $\mathcal{A}$ | 4 (4/56) | A2–A4 0.8443 = A5–A7; A1–A3, A6–A8 0.7326 | A3–A5, A4–A6 có nhãn liên tiếp nhưng **không** là ứng viên |
+| SC-05b Gap vật lý | Như trên, không `breaks`, A4→A5 cách 2 m | Kề theo $\mathcal{A}$ | 4 (4/56) | A2–A4 0.8314 | Khoảng cách > bước ghế cắt cạnh dù nhãn liên tiếp |
+| SC-06 Nhiều vùng giá | A (y=3) VIP 300.000, B (y=4) STD 100.000, mỗi hàng 6 ghế, k=2, B=500.000 | Ngân sách hard | 5 (10/66) | B3–B4 0.7413; B1–B2, B5–B6 0.6583 | Khối VIP 600.000 > B bị loại trước khi chấm |
+| SC-06b | Như trên, B=null | — | 10 | A3–A4 0.8273 (600.000); B3–B4 0.8013 | Không có B thì giá chỉ là soft 0.15 |
+| SC-07 Tầm nhìn hạn chế | 6 ghế, A3–A4 v=0.5, k=2 | `BALANCED` | 5 (5/15) | A3–A4 0.8795 | Tầm nhìn chỉ giảm s_angle |
+| SC-07b | Như trên, `BEST_VIEW` | Loại v<1 (hard) | 2 | A1–A2 0.8322 = A5–A6, A1–A2 thắng theo thứ tự | Lọc cứng trước khi chấm |
+| SC-08 Tiếp cận | A1 `WHEELCHAIR`, A2 `COMPANION`, k=2, a=1 | `ACCESSIBILITY` | 1 (5/15) | A1–A2 0.8880, s_acc=1 | Chỉ khối chứa ghế xe lăn hợp lệ |
+| SC-08b | Như trên, a=0 | `BALANCED` | 5 | A3–A4 0.9790; A2–A3 0.9335 (chiếm COMPANION) | **Khoảng trống**: không phạt nhóm a=0 chiếm ghế tiếp cận (§9) |
+| SC-09 Hòa | 6 ghế trống, k=2 | — | 5 (5/15) | A3–A4 0.9790; A2–A3 0.8585 = A4–A5; A1–A2 0.7834 | `tieBreakKey` bằng nhau, giá bằng nhau → thứ tự ghế. Tất định |
+| SC-10 Đổi trạng thái | t0 `......`; t1 A4 HELD sau khi gợi ý, k=2 | Recheck FEAT-SSA-018 | t0: 5, t1: 3 | t0 A3–A4 0.9790. Recheck t1 → `SOME_UNAVAILABLE`[A4], `STALE`. `REPLACEMENT` = A2–A3 0.8585 | Nếu A4 đổi sau recheck, UPDATE có điều kiện của MOD-04 từ chối cả khối |
+| SC-11 Gần hết | `X.XX..XX.X`, k=2 | — | 1 (9/45) | A5–A6 0.9590 | Run duy nhất ≥ 2 |
+| SC-11b | Như trên, k=1, `PENALIZE` và `AVOID` | — | 4 (10/10) | A5 = A6 0.8840 Δ+1; A2 = A9 0.7638 Δ−1 | AVOID: max an toàn 0.7638 < 0.8840−0.05 nên dùng heap chung, vẫn tạo ghế lẻ |
+| SC-12 Không có nghiệm | 6 ghế trống, k=2, B=150.000 | Ngân sách | 0 (5/15) | `NO_RESULT`, `minBudgetVnd`=200.000 | Không nới tự động |
+| SC-12b | Như trên, a=1, không có ghế tiếp cận | Tiếp cận | 0 | `NO_RESULT`, `accessibleSeatsRemaining`=0 | BR-SSA-005 |
+| SC-13 Dung sai AVOID | A (y=1) `...X`, Z (y=30) `..`, k=2 | `PENALIZE` / `AVOID` 0.05 / `AVOID` 1.0 | 3 (4/15) | 0.05: A2–A3 0.8939 Δ+1 như PENALIZE. 1.0: chỉ Z1–Z2 0.7000 Δ0 | AVOID là lọc **có điều kiện**, không bao giờ làm rỗng kết quả |
+
+Độ phức tạp mỗi ca: quét W ≤ N cửa sổ, mỗi cửa sổ O(k); B0 duyệt $\binom{N}{k}$ tập (tối đa 252 ở SC-03).
+
+### 13.1. Ví dụ ghế lẻ trên hàng 10 ghế trống (k_min = 2)
+
+| Nhóm | Vị trí | Run còn lại | Số run | Ghế lẻ (Δ) | Còn nhận nhóm cỡ | S (`BALANCED`) và thứ hạng |
+|---|---|---|---|---|---|---|
+| 2 | A1–A2 | [8] | 1 | 0 | 1–6 | 0.7112, hạng 8/9 |
+| 2 | A2–A3 | [1, 7] | 2 | 1 (+1) | 1–6 | 0.7415, hạng 6/9 |
+| 2 | A5–A6 | [4, 4] | 2 | 0 | 1–4 | 0.9590, **hạng 1** |
+| 3 | A1–A3 | [7] | 1 | 0 | 1–6 | 0.7672, hạng 7/8 |
+| 3 | A2–A4 | [1, 6] | 2 | 1 (+1) | 1–6 | 0.7851, hạng 5/8 |
+| 3 | A4–A6 | [3, 4] | 2 | 0 | 1–4 | 0.9551, **hạng 1** |
+
+Theo chính sách đã ghi (BR-SSA-011), ghế lẻ là **soft** ở `PENALIZE` và **lọc có điều kiện** ở `AVOID` (chỉ khi khối an toàn có S ≥ S_best − 0.05). h(t) chỉ phạt run < k_min, nên khối trung tâm không bị phạt dù làm mất chỗ cho nhóm 5–6. Năng lực phục vụ nhóm chỉ vào thứ hạng qua `tieBreakKey` khi điểm hòa. Hiệu chỉnh trọng số này thuộc mô phỏng MOD-19 (PoC-04 Q6), chưa có số đo.

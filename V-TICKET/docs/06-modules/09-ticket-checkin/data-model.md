@@ -32,9 +32,10 @@ Dùng chung (không thuộc TKT): `outbox_messages` (shared kernel), bảng inbo
 | `ticket_ref` | char(26) | NOT NULL, UNIQUE | Mã ngẫu nhiên 128-bit base32 dùng trong QR (không đoán được, không lộ UUID) |
 | `order_id`, `order_item_id` | uuid | NOT NULL | Từ MOD-04 |
 | `event_id`, `performance_id`, `organization_id` | uuid | NOT NULL | Scope, truy vấn |
-| `performance_seat_id` | uuid | NOT NULL (Phase 2 chỉ ghế có số) | |
+| `performance_seat_id` | uuid | NULL nếu khu đứng | Tham chiếu logic ghế đúng suất |
+| `zone_inventory_id` | uuid | NULL nếu ghế đánh số | Tham chiếu logic performance_zone_inventories, cùng performance_id và map_section_id = section_id. Nhiều vé dùng chung khu |
 | `section_id` | uuid | NOT NULL | Snapshot để kiểm tra cổng không cần join |
-| `seat_label` | varchar(32) | NOT NULL | Ví dụ `B-12-07` (snapshot cho PDF/Staff) |
+| `seat_label` | varchar(32) | NULL đúng khi vé đứng | Nhãn ghế lúc bán, vé đứng dùng thông tin section, không sinh số ghế |
 | `ticket_tier_id` | uuid | NOT NULL | |
 | `owner_user_id` | uuid | NOT NULL (INV-007) | |
 | `status` | varchar(12) | CHECK IN (`ISSUED`,`LOCKED`,`CHECKED_IN`,`VOIDED`,`REVOKED`) | |
@@ -54,6 +55,7 @@ Dùng chung (không thuộc TKT): `outbox_messages` (shared kernel), bảng inbo
 | `version` + audit fields | | | |
 
 Ràng buộc/Index:
+- CHECK `num_nonnulls(performance_seat_id, zone_inventory_id) = 1` và `(performance_seat_id IS NULL) = (seat_label IS NULL)`. Định danh item bắt buộc cho cả hai.
 - Partial unique `(performance_seat_id) WHERE status IN ('ISSUED','LOCKED','CHECKED_IN')` — INV-002.
 - Partial unique `(order_item_id) WHERE status IN ('ISSUED','LOCKED','CHECKED_IN')` — BR-TKT-001.
 - CHECK `(status='VOIDED') = (void_reason IS NOT NULL)`; CHECK `(status='REVOKED') = (revoke_reason IS NOT NULL)`.
@@ -299,6 +301,7 @@ erDiagram
         string ticket_ref
         uuid order_item_id
         uuid performance_seat_id
+        uuid zone_inventory_id
         uuid owner_user_id
         string status
         int qr_version
@@ -407,7 +410,7 @@ erDiagram
 | TX phát hành | {inbox dedupe → N × INSERT ticket + ownership → outbox} |
 | TX check-in | {UPDATE ticket có điều kiện → INSERT checkin → outbox} |
 | TX chuyển nhượng | {lock ticket → UPDATE VOIDED + đóng ownership → INSERT ticket mới + ownership → outbox}; phí MOD-08 thu **trước** TX (saga) |
-| TX thu hồi / cấp lại đổi ghế | {lock ticket → đổi trạng thái → port MOD-04 cập nhật `performance_seats` → outbox} — một transaction (BR-TKT-027) |
+| TX thu hồi ngoài hoàn tiền / cấp lại đổi ghế | {lock ticket → đổi trạng thái → port MOD-04 cập nhật `performance_seats` → outbox} — một transaction (BR-TKT-027) |
 | Thống kê | Không có bảng riêng: aggregate `checkins` qua index `(performance_id, gate_id, received_at)` mỗi 5 s, cache kết quả 5 s; nếu đo thấy chậm → thêm bảng counter (Phase 2 mở rộng) — xem [technical-design.md](technical-design.md) §7 |
 | TX gửi yêu cầu chuyển nhượng | Phí MOD-08 thu **trước** (saga) → {lock ticket `FOR UPDATE` → `LOCKED(TRANSFER)` + INSERT `ticket_transfers PENDING` → outbox `ticket.transfer.requested`} |
 | TX chấp nhận chuyển nhượng | {lock transfer + ticket → transfer `ACCEPTED` → vé cũ `VOIDED` + đóng ownership → INSERT vé mới + ownership `TRANSFER` → outbox `ticket.transfer.accepted`, `ticket.ticket.voided/issued/transferred`} |

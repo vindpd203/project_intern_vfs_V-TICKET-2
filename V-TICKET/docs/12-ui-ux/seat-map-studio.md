@@ -113,5 +113,5 @@ Cùng một màn hình MOD-03 mở ở ba portal với route khác nhau: Organiz
 
 | ID | Nội dung |
 |---|---|
-| UI-OD-14 | Ngưỡng zoom hiển thị số ghế/chữ cái hạng để vẫn đạt hiệu năng với 50.000 ghế (phụ thuộc PoC-03) |
+| UI-OD-14 | Ngưỡng zoom hiển thị số ghế/chữ cái hạng để vẫn đạt hiệu năng với 50.000 ghế (phụ thuộc PoC-03). Studio dùng chung `SeatMapEngine` với viewer ([frontend-architecture §7](frontend-architecture.md#7-seat-map)) nhưng chỉ mục có cập nhật (grid cập nhật ô hoặc quadtree — [spatial-indexing §4.4](../11-algorithms/spatial-indexing.md#44-kết-hợp-đề-xuất)) vì ghế bị sửa liên tục |
 | UI-OD-15 | Editor có hỗ trợ tablet (touch) không — hiện yêu cầu ≥ 1280 px |

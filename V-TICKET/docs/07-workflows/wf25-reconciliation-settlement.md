@@ -33,7 +33,8 @@
 
 3. Mỗi chênh lệch thành `reconciliation_items` `OPEN`; mỗi mục `WARNING`/`CRITICAL` → `payment.reconciliation.discrepancy_found`. Hết kiểm tra → `payment.reconciliation.completed`. Đối chiếu xuyên module chỉ-đọc của MOD-20 (FEAT-TTM-015, API-TTM-026, SCR-TTM-013) bổ sung bằng chứng, không tạo `reconciliation_items` (BR-TTM-023).
 4. Xử lý theo loại:
-   - **Payment orphan** (thành công nhưng đơn đã hết hạn/hủy hoặc chưa có vé): `payment.payment.orphaned` (FEAT-PAY-018, WF-PAY-011, API-PAY-061/062) → tự hoàn lý do `LATE_PAYMENT` ([WF-GEN-014](wf14-late-payment-after-hold-expiry.md)) hoặc phục hồi vé.
+   - **Thu muộn** (thành công nhưng đơn đã `EXPIRED`/`CANCELLED`): tự hoàn lý do `LATE_PAYMENT` theo [WF-GEN-014](wf14-late-payment-after-hold-expiry.md), **không** phát `payment.payment.orphaned`.
+   - **Payment orphan** (đơn `PAID` nhưng thiếu vé hợp lệ): `payment.payment.orphaned` (FEAT-PAY-018, WF-PAY-011, API-PAY-061/062) → phục hồi vé hoặc bồi hoàn theo [WF-GEN-015](wf15-paid-without-ticket.md).
    - **Đã thanh toán nhưng chưa có vé**: chuyển [WF-GEN-015](wf15-paid-without-ticket.md) (phát lại `booking.order.paid` để TKT phát hành, hoặc hoàn tiền).
    - **Giao dịch thiếu**: `MISSING_IN_SYSTEM` → tự `RECOVER_PAYMENT` (API-PAY-033); `MISSING_IN_PROVIDER` → `CRITICAL`, chỉ `ACCEPT`/`REVERSAL` có duyệt hai người (BR-PAY-049).
    - **Ghi nhận trùng / thiếu bút toán**: khoản thu thừa → refund `DUPLICATE_CHARGE` tự duyệt; entry trùng → Accountant A đề xuất `REVERSAL` (API-PAY-027), Accountant B ≠ A duyệt (API-PAY-028, BR-PAY-032) → thực thi.
@@ -103,8 +104,8 @@ flowchart TD
     A["Run đối soát"] --> B{"Có chênh lệch?"}
     B -- "Không" --> C["Run COMPLETED sạch"]
     B -- "Có" --> D{"Loại chênh lệch"}
-    D -- "Payment orphan" --> E["Tự hoàn LATE_PAYMENT, WF-GEN-014"]
-    D -- "Đã trả, chưa có vé" --> F["WF-GEN-015"]
+    D -- "Thu muộn (LATE_PAYMENT)" --> E["Tự hoàn LATE_PAYMENT, WF-GEN-014"]
+    D -- "Payment orphan (đơn PAID thiếu vé)" --> F["WF-GEN-015"]
     D -- "Thiếu giao dịch" --> G["RECOVER_PAYMENT sau xác minh"]
     D -- "Trùng hoặc thiếu bút toán" --> H["Đề xuất REVERSAL"]
     D -- "Trôi số dư" --> I["REBUILD_BALANCE_CACHE"]

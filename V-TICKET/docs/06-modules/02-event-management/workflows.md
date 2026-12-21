@@ -266,13 +266,13 @@ Luồng liên module: [WF23 (WF-GEN-023)](../../07-workflows/wf23-event-postpone
 ```mermaid
 flowchart TD
     A["Suất đổi trạng thái"] --> B["Khóa dòng events"]
-    B --> C{"Có suất ON_SALE?"}
-    C -- Có --> C1["Event ON_SALE (nếu không tạm dừng cấp sự kiện)"]
-    C -- Không --> D{"Có suất IN_PROGRESS?"}
-    D -- Có --> D1["Event IN_PROGRESS"]
-    D -- Không --> E{"Mọi suất COMPLETED hoặc CANCELLED và đã từng diễn?"}
+    B --> D{"Đã có suất bắt đầu?"}
+    D -- Không --> C{"Có suất ON_SALE?"}
+    C -- Có --> C1["Event ON_SALE kể cả mở lại theo D20, trừ dừng cấp sự kiện"]
+    D -- Có --> E{"Mọi suất COMPLETED hoặc CANCELLED?"}
     E -- Có --> E1["Event COMPLETED"]
-    E -- Không --> F{"Còn suất SCHEDULED có đợt tương lai?"}
+    E -- Không --> D1["Event IN_PROGRESS"]
+    C -- Không --> F{"Còn suất SALES_PAUSED hoặc chưa từng mở?"}
     F -- Có --> F1["Giữ trạng thái hiện tại"]
     F -- Không --> F2["Event SALES_CLOSED"]
     E1 --> G["Sau 30 ngày: ARCHIVED"]

@@ -1,6 +1,6 @@
 # MOD-14 OPS — Technical Design
 
-> Phân biệt rõ: **Đã chốt** (có ADR Accepted hoặc baseline mindmap không tranh cãi) và **Đề xuất** (chờ PoC/ADR). Chưa có dòng code nào.
+> Phân biệt rõ: **Đã chốt** (có ADR Accepted hoặc baseline mindmap không tranh cãi) và **Đề xuất** (chờ PoC/ADR). [Compose](../../../docker-compose.yml) và [CI](../../../../.github/workflows/ci.yml) đã có một phần. Job nền (chạy trong process `api` — Proposed, ADR-018), migration và monitoring vẫn là thiết kế.
 
 ## 1. Problem
 
@@ -10,10 +10,10 @@ V-TICKET là modular monolith (ADR-001) chạy trên một máy cho benchmark (R
 
 | Mảng | Giải pháp | Trạng thái |
 |---|---|---|
-| Đóng gói | 1 image backend (entrypoint `api`/`worker`), 1 image frontend Nginx; Docker Compose có profile | Đã chốt (baseline mindmap: Docker Compose) |
+| Đóng gói | 1 image backend (entrypoint `api`; `worker` chỉ khi tách — Proposed, ADR-018), 1 image frontend Nginx; Docker Compose có profile | Đã chốt (baseline mindmap: Docker Compose) |
 | CI/CD | GitHub Actions; GHCR; GitHub Environments cho phê duyệt | Đã chốt (baseline: GitHub Actions); GHCR là đề xuất |
-| Migration | Prisma Migrate + SQL thủ công cho constraint invariant; expand/contract | Prisma đã có trong baseline; quy trình là đề xuất |
-| Job queue | PostgreSQL-backed (pg-boss) — enqueue cùng transaction nghiệp vụ | **Đề xuất**, chờ ADR-008 |
+| Migration | Migration có phiên bản + SQL thủ công cho constraint invariant; expand/contract | Runner SQL tự viết, file `NNNN_ten.sql` + `schema_migrations` (ADR-015, ADR-022 Accepted; có code từ Sprint 1); expand/contract là đề xuất |
+| Job queue | Không thư viện queue: scheduler trong process `api`, `pg_try_advisory_lock` + `FOR UPDATE SKIP LOCKED` | **Proposed** (ADR-018); pg-boss/BullMQ chỉ xem lại theo số đo (BullMQ chờ ADR-008) |
 | Message transport | Transactional Outbox + relay polling/`LISTEN` | Đề xuất (ADR-007 Proposed) |
 | Cache | In-process LRU cho dữ liệu bất biến + ETag; Redis tùy PoC-01 | Đề xuất (ADR-008) |
 | Observability | OpenTelemetry SDK → Collector → Prometheus/Loki/Tempo → Grafana + Alertmanager | Đề xuất |
@@ -33,8 +33,8 @@ Chi tiết cấu hình: [infrastructure.md](../../16-devops/infrastructure.md), 
 
 | Quyết định | Phương án A (đề xuất) | Phương án B | Lý do nghiêng về A |
 |---|---|---|---|
-| Job queue | pg-boss trên PostgreSQL | BullMQ trên Redis | Enqueue **cùng transaction** với tạo hold → không có hold mà thiếu job hết hạn; không thêm hạ tầng. Đổi lại: throughput thấp hơn Redis — cần đo trong PoC-01 với tải mở bán |
-| Event transport | Outbox + relay trong worker | Kafka/RabbitMQ | Một máy, một deployable; broker thêm vận hành và vẫn cần outbox để đảm bảo atomic |
+| Job queue | Không thư viện queue, scheduler trong `api` (Proposed, ADR-018; trước đây đề xuất pg-boss) | BullMQ trên Redis | Enqueue **cùng transaction** với tạo hold → không có hold mà thiếu job hết hạn; không thêm hạ tầng. Đổi lại: throughput thấp hơn Redis — cần đo trong PoC-01 với tải mở bán |
+| Event transport | Outbox + relay trong process `api` (Proposed, ADR-018) | Kafka/RabbitMQ | Một máy, một deployable; broker thêm vận hành và vẫn cần outbox để đảm bảo atomic |
 | WS fan-out | PostgreSQL `LISTEN/NOTIFY` | Redis pub/sub / Socket.IO Redis adapter | Không thêm Redis; giới hạn payload 8000 byte → chỉ gửi delta `{seatId, status, version}` theo lô. Nếu PoC-01 cho thấy NOTIFY nghẽn ở tải mục tiêu → B |
 | Orchestration | Docker Compose | Kubernetes | Phù hợp quy mô nhóm và benchmark một máy (R07); K8s nằm ngoài phạm vi |
 | Observability | Tự host Grafana stack (local dùng image all-in-one `grafana/otel-lgtm`) | SaaS APM | Không phụ thuộc tài khoản trả phí; dữ liệu nằm cục bộ |
@@ -48,7 +48,7 @@ flowchart TB
         PX["Reverse proxy (Caddy hoặc Nginx)"]
         WEB["web (Nginx, SPA tĩnh)"]
         API["api x N"]
-        WRK["worker x M: jobs, outbox relay, scheduler"]
+        WRK["worker x M (tùy chọn, chỉ khi tách — ADR-018): jobs, outbox relay, scheduler"]
         PGB["PgBouncer"]
         PG[("PostgreSQL: schema vận hành theo context, kernel, ops, sim, lab")]
         RD[("Redis - optional")]
@@ -86,7 +86,7 @@ flowchart TB
 
 | Chủ đề | Thiết kế |
 |---|---|
-| Lấy job | `SELECT ... FOR UPDATE SKIP LOCKED` → nhiều worker không tranh cùng job |
+| Lấy job | `SELECT ... FOR UPDATE SKIP LOCKED` → nhiều instance chạy job không tranh cùng việc |
 | Lease | `lease_expires_at`; reaper mỗi 15 giây |
 | Cron singleton | Singleton key của thư viện hoặc `pg_try_advisory_lock(hash(queue))` |
 | Transaction | Enqueue trong transaction nghiệp vụ; outbox ghi cùng transaction (ADR-007) |
@@ -113,7 +113,7 @@ flowchart TB
 | Competing Consumers | Worker `SKIP LOCKED` |
 | Health Endpoint Monitoring | Live/ready tách biệt |
 | Retry + Dead Letter Channel | Job runtime |
-| Port/Adapter | `JobQueue`, `CacheStore`, `EventBus` là interface trong shared kernel; adapter pg-boss/BullMQ, in-process/Redis, NOTIFY/Redis thay được mà không sửa module nghiệp vụ (DIP) — điều kiện để hoãn ADR-008 mà không chặn Phase 1–2 |
+| Port/Adapter | `JobQueue`, `CacheStore`, `EventBus` là interface trong shared kernel; adapter in-process (mặc định, Proposed ADR-018) hoặc pg-boss/BullMQ (đường nâng cấp), in-process/Redis, NOTIFY/Redis thay được mà không sửa module nghiệp vụ (DIP) — điều kiện để hoãn ADR-008 mà không chặn Phase 1–2 |
 | Open/Closed | Thêm queue mới = đăng ký vào registry, không sửa runtime |
 | Port/Adapter (kênh thông báo, storage) | `NotificationChannel` (EMAIL/SMS/PUSH), `ObjectStorage`; adapter mô phỏng ở local/test, adapter thật thay vào mà không sửa dispatcher |
 | Registry | Module nghiệp vụ đăng ký template + resolver người nhận + danh sách biến cho phép; dispatcher không biết nghiệp vụ (OCP) |
@@ -174,7 +174,7 @@ flowchart LR
 
 ## 14. DR và đo thời gian phục hồi (FEAT-OPS-025)
 
-- Mỗi lần diễn tập/khôi phục thật ghi `recovery_runs` (RUNNING → VERIFYING → SUCCEEDED/FAILED) qua CLI của đội kỹ thuật; RTO = `completed_at − started_at`, RPO ước lượng từ thời điểm WAL cuối.
+- Mỗi lần diễn tập/khôi phục thật ghi `recovery_runs` (RUNNING → VERIFYING → SUCCEEDED/FAILED) qua CLI của đội kỹ thuật; theo BR-OPS-033, RTO = `verified_at − detected_at` với drill hoặc `traffic_switched_at − detected_at` khi khôi phục thật. RPO = `detected_at` trừ thời điểm commit cuối thực sự khôi phục được. Thiếu mốc thì chưa thể xác nhận đạt.
 - Bước VERIFYING chạy job kiểm tra invariant (INV-001, INV-004) như FEAT-OPS-014. Ops Center chỉ đọc (API-OPS-029, SCR-OPS-006).
 - Mục tiêu RTO/RPO là **mục tiêu nghiên cứu**, chưa có số đo.
 

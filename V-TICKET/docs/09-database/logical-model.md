@@ -1,6 +1,6 @@
 # Logical Model — V-TICKET 2.0
 
-> Mô hình logic: bảng, khóa, kiểu chuẩn hóa và các mẫu thiết kế lặp lại. Độc lập với Prisma nhưng đã theo PostgreSQL.
+> Mô hình logic: bảng, khóa, kiểu chuẩn hóa và các mẫu thiết kế lặp lại. Độc lập với pg nhưng đã theo PostgreSQL.
 > Trạng thái: **Proposed**. Danh sách cột: [data-dictionary.md](data-dictionary.md); sơ đồ: [ERD.md](ERD.md); khái niệm: [conceptual-model.md](conceptual-model.md).
 
 ## 1. Bảng theo schema
@@ -78,7 +78,7 @@ Trích tự động từ `06-modules/*/data-model.md` sau đồng bộ đặc t�
 | `wallet_holds` | `purpose` (`PAYMENT`, `RESALE`, `TRANSFER_FEE`), `ref_type`, `ref_id` | Payment / resale transaction / ticket transfer | UNIQUE `(purpose, ref_id)` |
 | `journal_entries` | `source_type`, `source_id` | `PAYMENT`, `REFUND`, `SETTLEMENT`, `TRANSFER`, `RECONCILIATION_ITEM`, `COMPENSATION`, `WALLET_HOLD`, `SETTLEMENT_PAYOUT` | Unique `(entry_type, source_type, source_id)` — idempotency tầng sổ cái |
 | `seat_holds` | `source_ref` | `recovery_plan_id` / `allocation_batch_id` | CHECK bắt buộc khi `hold_type <> 'CUSTOMER'` |
-| `approval_requests` | `subject_type`, `subject_id`, `subject_module` | Đối tượng của module sở hữu (19 loại — [domain-model §3.14](../08-system-design/domain-model.md#314-approval-request-approval_requests--mod-01)) | Partial unique `(subject_type, subject_id) WHERE status='PENDING'`; module sở hữu kiểm tồn tại khi gửi |
+| `approval_requests` | `subject_type`, `subject_id`, `subject_module` | Đối tượng của module sở hữu (21 loại theo registry D9 ở BR-ACC-052 — [domain-model §3.14](../08-system-design/domain-model.md#314-approval-request-approval_requests--mod-01)) | Partial unique `(subject_type, subject_id) WHERE status='PENDING'`; module sở hữu kiểm tồn tại khi gửi |
 | `pricing_usage_counters` | `subject_type`, `subject_id` | `promotions`, `vouchers` (EVT) | Logic theo ID; EVT đọc qua read model PRC |
 | `ops.notifications` | `resource_type`, `resource_id`, `source_event_id` | Tài nguyên bất kỳ / `domain_events` | `dedupe_key` + `processed_events` chống trùng |
 | `idempotency_records` | `resource_type`, `resource_id` | Hold, order, payment, refund… | Chỉ để trả lại response cũ |
@@ -110,6 +110,6 @@ Trích tự động từ `06-modules/*/data-model.md` sau đồng bộ đặc t�
 
 ## 7. Từ logic sang vật lý
 
-1. Mỗi schema → một nhóm model Prisma `@@schema(...)` (nếu DB-OPEN-01 chọn schema-per-context).
-2. Ràng buộc Prisma không biểu diễn được → SQL thủ công ([database-overview §2.1](database-overview.md#21-giới-hạn-của-prisma-cần-xử-lý-bằng-sql-thủ-công-trong-migration)).
+1. Mỗi schema có các repository pg của context sở hữu, nếu chọn schema-per-context.
+2. Khai báo ràng buộc trong [SQL migration](database-overview.md#21-ràng-buộc-cần-kiểm-tra-khi-migration).
 3. Index theo [indexing-strategy.md](indexing-strategy.md); transaction theo [transaction-strategy.md](transaction-strategy.md); vòng đời theo [data-lifecycle.md](data-lifecycle.md).

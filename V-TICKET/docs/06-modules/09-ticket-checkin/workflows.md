@@ -148,11 +148,11 @@ flowchart TD
 |---|---|
 | 1 | Nhận `payment.refund.approved {orderItemIds}` hoặc lệnh thủ công (lý do + ghi chú) |
 | 2 | TX: `SELECT … FOR UPDATE` vé hợp lệ của item |
-| 3a | `ISSUED/LOCKED` → `REVOKED`, `revoke_reason`; gọi port MOD-04 `releaseSoldSeat(seatId, returnToSale)` theo `event_policies.refund_returns_inventory`; outbox `ticket.ticket.revoked` |
+| 3a | ISSUED/LOCKED → REVOKED, lưu lý do và outbox `ticket.ticket.revoked`. Với refund, BKG quyết định tồn kho theo [WF16](../../07-workflows/wf16-order-cancellation-refund.md). Ngoài refund xem BR-TKT-027 |
 | 3b | `CHECKED_IN` (race) → không đổi; outbox `ticket.ticket.revoke_skipped` → MOD-08 đưa vào đối soát |
 | 3c | Đã `REVOKED/VOIDED` → bỏ qua (idempotent) |
 | 4 | Thông báo chủ vé; WS `ticket.status_changed` |
-| Failure | Lỗi port MOD-04 → rollback toàn TX, consumer retry — không bao giờ có vé `REVOKED` mà ghế vẫn `SOLD` |
+| Failure | Lỗi ghi vé/outbox → rollback TX và retry. Khi chờ xác nhận hoàn, giữ tồn kho ngoài bán và đối soát theo item. Không chi nếu lượt quét đã thắng |
 
 ## WF-TKT-006 — Check-in offline và đồng bộ (Phase 2 mở rộng)
 

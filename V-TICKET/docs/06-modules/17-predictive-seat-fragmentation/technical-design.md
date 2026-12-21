@@ -10,8 +10,8 @@
 
 | Thành phần | Mô tả | Trạng thái |
 |---|---|---|
-| `fragmentation` core (thư viện allocation, TypeScript thuần) | `computeSegments`, `detectOrphans`, `groupSizeDistribution`, `sellabilityTable`, `expectedLostRevenue`, `evaluateImpact`, `riskLevels`; thêm theo đặc tả v2: `servableGroups`, `rowSplitStats`, `zoneStats`, `compareOptions` (kèm `tieBreakKey`), `suggestAlternatives`, `groupDemandForecast`, `compareSummaries`, `alertDecision` (hàm thuần quyết định mở/đóng cảnh báo từ chuỗi chỉ số khu vực). Không phụ thuộc NestJS/Prisma | [Đề xuất] ADR-009; vị trí thư viện (`packages/allocation` theo mindmap vs trong `V-TICKET/Backend`) là quyết định mở |
-| `FragmentationModule` (NestJS, trong modular monolith) | Controller API-FRG-*, `SnapshotService`, `RecommendationService`, `PolicyService`, `AlertService` (FEAT-FRG-010), `ComparisonService` (FEAT-FRG-012), event consumers, WS publisher; ghi audit qua `AuditService` (kernel `audit_logs`) | [Đã chốt] kiến trúc Modular Monolith (ADR-001); chi tiết module [Đề xuất] |
+| `fragmentation` core (thư viện allocation, TypeScript thuần) | `computeSegments`, `detectOrphans`, `groupSizeDistribution`, `sellabilityTable`, `expectedLostRevenue`, `evaluateImpact`, `riskLevels`; thêm theo đặc tả v2: `servableGroups`, `rowSplitStats`, `zoneStats`, `compareOptions` (kèm `tieBreakKey`), `suggestAlternatives`, `groupDemandForecast`, `compareSummaries`, `alertDecision` (hàm thuần quyết định mở/đóng cảnh báo từ chuỗi chỉ số khu vực). Không phụ thuộc Express/pg | [Đề xuất] ADR-009; vị trí thư viện (`packages/allocation` theo mindmap vs trong `V-TICKET/Backend`) là quyết định mở |
+| `FragmentationModule` (Express, trong modular monolith) | Controller API-FRG-*, `SnapshotService`, `RecommendationService`, `PolicyService`, `AlertService` (FEAT-FRG-010), `ComparisonService` (FEAT-FRG-012), event consumers, WS publisher; ghi audit qua `AuditService` (kernel `audit_logs`) | [Đã chốt] kiến trúc Modular Monolith (ADR-001); chi tiết module [Đề xuất] |
 | Ports đọc | `SeatInventoryReadPort` (BKG), `SeatMapReadPort` (MAP), `PriceReadPort` (PRC), `CatalogReadPort` (EVT), `DemandForecastPort` (AIM, Phase 5) | [Đề xuất] |
 | Ports cung cấp (in-process) | `FragmentationImpactPort` (`evaluate`, `compareOptions`) cho SSA/GSO/TWN; `FragmentationAlternativesPort` (`suggest`) cho SSA/REC; `FragmentationSnapshotPort` (`requestContextSnapshot`) cho GSO/RCV | [Đề xuất] |
 | Thông báo | FRG **không** gửi thông báo trực tiếp: phát `fragmentation.alert.raised`/`resolved`, `fragmentation.recommendation.proposed` qua outbox và cung cấp template `FRG_ZONE_ALERT`, `FRG_RECOMMENDATION_PROPOSED` cho Notification Center MOD-14 | [Đã chốt] theo spec-v2-mapping §4 |
@@ -71,12 +71,12 @@ RBAC scope theo [roles-permissions.md](roles-permissions.md); không PII (BR-FRG
 
 | Pattern / Nguyên tắc | Áp dụng |
 |---|---|
-| Functional core / imperative shell | Core thuần trong thư viện; NestJS chỉ I/O |
+| Functional core / imperative shell | Core thuần trong thư viện; Express chỉ I/O |
 | Ports & Adapters | Read ports cho BKG/MAP/PRC/EVT/AIM — test bằng fake |
 | Strategy | `SellabilityModel` (`StatisticalDpModel` Phase 3, `MlDemandModel` Phase 5 từ AIM); `GroupDemandSource` (`Statistical`, `Assumed`, `AimModel`) |
 | Specification / Rule engine nhỏ | Mỗi loại đề xuất là một `RecommendationRule` độc lập (OCP: thêm luật không sửa luật cũ) |
 | Outbox | Phát `fragmentation.*` an toàn (ADR-007 đề xuất) |
-| SRP / DIP | Service tách snapshot / recommendation / policy; phụ thuộc interface port, không phụ thuộc Prisma model của BKG |
+| SRP / DIP | Service tách snapshot / recommendation / policy; phụ thuộc interface port, không phụ thuộc mô hình dữ liệu của BKG |
 
 ## 11. Quyết định mở
 
@@ -86,8 +86,8 @@ RBAC scope theo [roles-permissions.md](roles-permissions.md); không PII (BR-FRG
 | OD-FRG-02 | ~~Bổ sung `fragmentation_recommendations`, `fragmentation_policies` vào domain model~~ | — | **Đã đóng**: domain-model §7 đã chấp nhận ở mức đề xuất |
 | OD-FRG-03 | Lưu segment dạng JSONB hay bảng con | Theo kích thước đo ở benchmark | JSONB trước, đo rồi quyết |
 | OD-FRG-04 | Prior phân bố nhóm mặc định | Giá trị giả định trong features.md vs số liệu từ mô phỏng TWN | Hiệu chỉnh bằng TWN trước khi dùng thật |
-| OD-FRG-05 | Giá trị trung tính khi SSA không có tiêu chí Fragmentation | 0.5 vs loại tiêu chí và chuẩn hóa lại trọng số | Do MOD-06 chốt |
+| OD-FRG-05 | Khi cổng đối chiếu FRG quá hạn | Dùng cùng hàm thuần và snapshot cho Δ và khóa hòa trong toàn pool | Theo [BR-SSA-032](../06-smart-seat-allocation/business-rules.md), ghi LOCAL. Giữ nguyên trọng số và tiêu chí |
 | OD-FRG-06 | Bổ sung `fragmentation_alerts` và cột `context_type`, `context_ref`, `followup_request` của `fragmentation_snapshots` vào domain model | (a) Bảng riêng (chọn); (b) lưu cảnh báo trong JSONB snapshot (không có vòng đời, không xác nhận được) | (a) — cần cập nhật [domain-model.md](../../08-system-design/domain-model.md) §7, ERD, data-dictionary |
-| OD-FRG-07 | Ngưỡng "chất lượng tương đương" để áp quy tắc hòa A/B (BR-FRG-023) | (a) Dùng ngưỡng ε đa dạng hóa của SSA; (b) FRG tự định nghĩa ngưỡng | (a) — FRG không chấm chất lượng; do MOD-06 chốt giá trị |
+| OD-FRG-07 | Ngưỡng "chất lượng tương đương" để áp quy tắc hòa A/B (BR-FRG-023) | (a) Dùng ngưỡng ε đa dạng hóa của SSA; (b) FRG tự định nghĩa ngưỡng | (a) theo [SSA §5.5](../06-smart-seat-allocation/algorithms.md), dự thảo v3. Khóa FRG áp trước đa dạng hóa trong pool |
 | OD-FRG-08 | Phạm vi tìm phương án thay thế với hàng rất dài (sân vận động) | Cùng section (mặc định) vs giới hạn số hàng lân cận | Quyết định sau TC-FRG-072 (đo số cửa sổ và latency) |
 | OD-FRG-09 | Cảnh báo theo tier khi section chứa nhiều tier | Chỉ section (đơn giản) vs cả section và tier | Hỗ trợ cả hai qua `zone_type`; mặc định chỉ đánh giá section, bật tier qua policy nếu cần (chưa có khóa policy — thêm khi có nhu cầu thực tế) |

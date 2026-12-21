@@ -1,7 +1,7 @@
 # Acceptance Criteria — Chỉ mục — V-TICKET 2.0
 
 > **AC được định nghĩa trong `acceptance-criteria.md` của từng module** (Given/When/Then, liên kết Feature/US/BR/UC/TC). File này chỉ là **chỉ mục** (số lượng, dải mã, ánh xạ Feature → AC) và các **quy tắc nghiệm thu xuyên suốt** áp dụng cho mọi AC — không định nghĩa lại AC nào.
-> Trạng thái: chưa có AC nào được nghiệm thu (chưa có source code). Quy trình UAT: [acceptance-testing.md](../14-testing/acceptance-testing.md).
+> Trạng thái: chưa có AC nào được nghiệm thu. Quy trình UAT: [acceptance-testing.md](../14-testing/acceptance-testing.md).
 > Sinh bằng script từ `06-modules/*/acceptance-criteria.md` và `features.md` (20/12/2026). Một AC thuộc một feature khi feature liệt kê AC đó, hoặc dòng AC tham chiếu feature (hoặc FR cùng số). AC bị thay thế theo [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md) vẫn giữ mã và được liệt kê riêng ở §1.
 
 ## 1. Thống kê theo module

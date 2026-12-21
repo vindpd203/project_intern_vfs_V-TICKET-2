@@ -145,3 +145,9 @@ Không có file nào bị bỏ qua.
 - Luồng liên module theo đặc tả v2: WF04 (WF-GEN-004) [wf04-venue-seat-map-design.md](../../07-workflows/wf04-venue-seat-map-design.md) · WF08 (WF-GEN-008) [wf08-manual-seat-selection.md](../../07-workflows/wf08-manual-seat-selection.md) · WF21 (WF-GEN-021) [wf21-seat-map-change-after-sale.md](../../07-workflows/wf21-seat-map-change-after-sale.md) · [Seat Map Studio UI](../../12-ui-ux/seat-map-studio.md)
 - Thuật toán dùng chung: [seat-generation.md](../../11-algorithms/seat-generation.md), [spatial-indexing.md](../../11-algorithms/spatial-indexing.md)
 - [Business invariants](../../03-business-analysis/business-invariants.md) · [Role overview](../../05-roles-permissions/role-overview.md)
+
+### Nghiệm thu lát cắt đầu tiên
+
+Dùng TC-MAP-001/002 để thử bản nháp trong và ngoài biên. Trước publish kiểm lại sức chứa bằng snapshot EVT hiện hành. Nếu phiên bản thay đổi phải nạp lại. Không cho sửa trực tiếp version đang bán hoặc ghi tồn kho BKG.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

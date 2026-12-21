@@ -70,3 +70,9 @@ Luồng sự kiện cho Q2: 10 / 100 / 1.000 thay đổi trạng thái/giây tro
 ## 6. Báo cáo
 
 Mỗi lượt: commit, dataset + seed, biến thể thuật toán, cấu hình máy, số lần lặp, p50/p95/p99, độ lệch chuẩn. Chỉ trích dẫn kết quả khi có bản ghi `lab.benchmark_results`.
+
+## Kiểm tra trước khi công bố kết quả
+
+Với cùng danh sách ứng viên, đối chiếu điểm từng tiêu chí và tổng điểm với thứ hạng. Thử trường hợp bằng điểm, thiếu sở thích và ghế vừa hết.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

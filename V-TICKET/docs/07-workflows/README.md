@@ -1,7 +1,7 @@
 # 07 — Workflows (luồng nghiệp vụ liên module)
 
 > Đặc tả v2 ([product-specification-v2.md §VI–VII](../04-requirements/product-specification-v2.md)) yêu cầu tối thiểu **30 luồng nghiệp vụ** `WF01` … `WF30` và **3 luồng tổng thể**. Thư mục này mô tả các luồng đó, mã `WF-GEN-001` … `WF-GEN-030`, tương ứng **một-một** với `WF01` … `WF30` ([spec-v2-mapping.md §6](../04-requirements/spec-v2-mapping.md)).
-> Mọi workflow: **⬜ Not Started (Planned)** — chưa có code. Số liệu quy mô (50.000 ghế/sự kiện, 200.000 truy cập khi mở bán, 50.000 người dùng đồng thời, 10.000 người cùng một ghế, tái phân bổ 500–5.000 ghế, hoàn tiền hàng loạt 10.000 giao dịch) là **mục tiêu nghiên cứu, chưa đạt được**.
+> Mọi workflow: đặc tả mục tiêu. MOD-01 đã có một phần. Số liệu quy mô (50.000 ghế/sự kiện, 200.000 truy cập khi mở bán, 50.000 người dùng đồng thời, 10.000 người cùng một ghế, tái phân bổ 500–5.000 ghế, hoàn tiền hàng loạt 10.000 giao dịch) là **mục tiêu nghiên cứu, chưa đạt được**.
 
 ## 1. Mục đích
 
@@ -156,3 +156,40 @@ Bản trước (cùng ngày 20/12/2026, chưa từng baseline) dùng 14 file the
 - [overall-flows.md](overall-flows.md) · [spec-v2-mapping.md](../04-requirements/spec-v2-mapping.md) · [product-specification-v2.md](../04-requirements/product-specification-v2.md)
 - [business-processes.md](../03-business-analysis/business-processes.md) · [user-journeys.md](../03-business-analysis/user-journeys.md)
 - [event-driven-design.md](../08-system-design/event-driven-design.md) · [consistency-strategy.md](../08-system-design/consistency-strategy.md) · [domain-model.md](../08-system-design/domain-model.md)
+
+## Mục tiêu, biên giao dịch và nghiệm thu liên module
+
+Mỗi hàng bổ sung cho actor, trigger, điều kiện, bước chính, nhánh lỗi, dữ liệu và cách khôi phục ở workflow liên kết. TX là giao dịch PostgreSQL cục bộ. Khi ghi sự kiện, outbox commit cùng thay đổi nguồn. Consumer có TX riêng và phải chịu được giao lại. Trường hợp kiểm thử dưới đây là tiêu chí thiết kế, chưa phải kết quả chạy.
+
+| Luồng | Mục tiêu | Biên giao dịch | Nghiệm thu |
+|---|---|---|---|
+| [WF-GEN-001](wf01-account-registration.md) | Xác thực đúng người | Tạo user và token cùng TX, xác thực bằng TX riêng | Xác thực lần đầu 200, replay 400, hết hạn khi chưa dùng 410. Yêu cầu gửi lại hợp lệ 202, token thứ sáu trong 24 giờ không sinh. |
+| [WF-GEN-002](wf02-organization-onboarding.md) | Giới hạn quyền quản trị tổ chức | Nộp hồ sơ và áp dụng quyết định ở hai TX ACC | Giao quyết định duyệt hai lần chỉ có một membership đúng tổ chức. Hồ sơ bị bác không cấp quyền. |
+| [WF-GEN-003](wf03-event-creation-review.md) | Chỉ công bố nội dung đã duyệt | EVT khóa version khi gửi và kiểm lại khi nhận quyết định | Sửa trọng yếu buộc duyệt lại, quyết định version cũ không publish. |
+| [WF-GEN-004](wf04-venue-seat-map-design.md) | Giữ nguyên sơ đồ đã phát hành | Lưu địa điểm, nháp và publish theo lệnh riêng | Tọa độ hoặc ghế không hợp lệ chặn publish. Sửa sau publish giữ nguyên version cũ. |
+| [WF-GEN-005](wf05-sales-configuration.md) | Mở đúng đợt | Khóa Event, cập nhật suất và Event cùng TX | Job mở đợt lặp không nhân tồn kho, TC-EVT-115 kiểm hai suất. |
+| [WF-GEN-006](wf06-event-discovery.md) | Tìm sự kiện công khai | Đọc danh mục, kiểm lại suất ở bước mua | Tài khoản khách không thấy DRAFT. Cache cũ không cho phép giữ suất đã hủy. |
+| [WF-GEN-007](wf07-waiting-room.md) | Điều tiết lượt vào | Cấp entry và admit theo từng TX WRM | Hai tab cùng người không chiếm hai entry hiệu lực, token hết hạn không dùng lại. |
+| [WF-GEN-008](wf08-manual-seat-selection.md) | Đặt đúng ghế đã chọn | Chọn trên UI chưa ghi tồn, BKG ghi khi giữ | Đổi trạng thái một ghế sau snapshot thì không giữ dở nhóm. |
+| [WF-GEN-009](wf09-seat-recommendation.md) | Chọn nhóm ghế phù hợp | Gợi ý đọc snapshot, giữ bằng lệnh BKG riêng | Mọi ghế đúng suất, hạng và số lượng. Gợi ý cũ không vượt qua kiểm tra khi giữ. |
+| [WF-GEN-010](wf10-global-seat-optimization.md) | Phân bổ không chồng lấn | Tính ngoài TX, kiểm lại và ghi qua BKG | Hai yêu cầu không có chung ghế được giữ, nhóm thất bại không giữ một phần. |
+| [WF-GEN-011](wf11-seat-hold-release.md) | Giải phóng đúng hạn | Khóa hold và cập nhật tồn cùng TX | Sweeper chạy lặp không nhả ghế đã thuộc hold mới. |
+| [WF-GEN-012](wf12-order-voucher.md) | Tính đúng tiền | Ghi đơn và item cùng TX, nhả voucher theo kết quả đơn | Thử checkout lặp, một đơn và một lượt giữ voucher, tổng bằng tổng final_amount. |
+| [WF-GEN-013](wf13-payment-ticket-issuance.md) | Phát đủ vé sau xác nhận | PAY ghi thu, BKG chuyển đổi, TKT phát qua các TX riêng | Callback lặp chỉ một khoản thu, một vé mỗi item. Lỗi gửi thông báo không làm phát lại vé. |
+| [WF-GEN-014](wf14-late-payment-after-hold-expiry.md) | Bù khoản thu muộn | BKG commit outbox trước khi PAY nhận lệnh | Giao lại sau mất ACK, một refund và không đổi chủ ghế. |
+| [WF-GEN-015](wf15-paid-without-ticket.md) | Phục hồi quyền vào cửa | Kiểm tra quyết định khi phát hoặc hoàn từng item | Chạy đồng thời phát bù và đối soát, mỗi item chỉ một kết quả, đơn miễn phí không có bút toán. |
+| [WF-GEN-016](wf16-order-cancellation-refund.md) | Trả đúng quyền và tiền | Hủy chưa trả trong TX BKG, sau trả theo cổng kiểm tra TKT và PAY | Kiểm cả hai thứ tự check-in và thu hồi, không chi khi thiếu bằng chứng, không trả ghế hai lần. |
+| [WF-GEN-017](wf17-ticket-transfer.md) | Bảo toàn chủ vé khi chuyển | Khóa vé, kết thúc chuyển bằng TX thay quyền | Chuyển thành công chỉ chủ mới có vé hợp lệ, từ chối không đổi chủ. |
+| [WF-GEN-018](wf18-ticket-gift.md) | Tặng đúng người | Đề nghị và chấp nhận là hai lệnh riêng | Hết hạn không đổi chủ. Chấp nhận lặp không tạo thêm quyền. |
+| [WF-GEN-019](wf19-checkin.md) | Chỉ cho vào một lần | TKT kiểm trạng thái và ghi lượt online cùng TX | Hai cổng cùng quét online, một ACCEPTED, một REJECTED_ALREADY_CHECKED_IN. |
+| [WF-GEN-020](wf20-used-ticket-handling.md) | Giải thích từ chối | Đọc lượt trước và ghi lần thử mới, không sửa log cũ | Quét lại không thay giờ và cổng lần đầu, đồng bộ offline trùng có cảnh báo. |
+| [WF-GEN-021](wf21-seat-map-change-after-sale.md) | Bảo vệ quyền khi đổi bản đồ | Duyệt version mới trước khi áp dụng thay đổi | Bị bác thì giữ nguyên bản đã bán. Không đổi ghế xác nhận thiếu căn cứ theo INV-011. |
+| [WF-GEN-022](wf22-bulk-reallocation.md) | Thay chỗ theo phương án | Giữ thay thế theo plan, xử lý từng offer | Dry-run hết hiệu lực phải tính lại, phản hồi lặp không phát thêm vé. |
+| [WF-GEN-023](wf23-event-postpone-cancel.md) | Dừng bán và xử lý quyền lợi | EVT ghi thay đổi và outbox trước khi xử lý từng đơn | Sau hủy không có hold mới, đối soát khoản đang thu, lặp thông báo hủy không nhân batch. |
+| [WF-GEN-024](wf24-bulk-refund.md) | Hoàn hàng loạt có thể tiếp tục | TX mỗi refund, ngoài TX mới gọi provider | Dừng giữa lô rồi chạy lại, chỉ chi mục chưa xong và đối soát tổng. |
+| [WF-GEN-025](wf25-reconciliation-settlement.md) | Quyết toán có chứng cứ | Đối soát theo mục, duyệt tách khỏi ghi sổ | Chạy lại kỳ đã xử lý không tạo journal trùng, lệch tiền có item điều tra. |
+| [WF-GEN-026](wf26-anomaly-detection.md) | Phân loại bất thường | Ghi cảnh báo tách khỏi quyết định hạn chế | Cùng tín hiệu giao lại không nhân chế tài, có lịch sử người xét. |
+| [WF-GEN-027](wf27-sales-strategy-simulation.md) | So sánh chiến lược | Ghi run trong sim, chỉ đọc snapshot vận hành | Cùng seed và đầu vào cho cùng kết quả nghiệp vụ, không đổi đơn thật. |
+| [WF-GEN-028](wf28-load-test-failure-recovery.md) | Đánh giá chịu tải | Tách run lab và lưu số đo theo lần chạy | Dừng khi chạm ngưỡng an toàn, ghi cấu hình và xác minh không ghi vào schema vận hành. |
+| [WF-GEN-029](wf29-transaction-trace-complaint.md) | Giải quyết khiếu nại có truy vết | Replay cô lập, chỉ TX bù đã duyệt mới thay đổi nghiệp vụ | Tra cùng correlationId không đổi dữ liệu gốc. Lệnh bù lặp không nhân posting. |
+| [WF-GEN-030](wf30-post-event-analysis.md) | Báo cáo kết quả đúng kỳ | Đọc dữ liệu theo mốc, ghi kết quả báo cáo riêng | Cùng kỳ và snapshot cho cùng tổng, khoản hoàn khớp sổ và xuất đúng scope. |

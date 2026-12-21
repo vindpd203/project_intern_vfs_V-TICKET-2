@@ -37,3 +37,10 @@ hỗ trợ cấu hình: độ trễ, tỷ lệ thất bại, gửi trùng, đả
 |---|---|---|
 | Không thu trùng | PoC-02: gửi lại cùng Idempotency-Key, callback trùng, callback đảo thứ tự | ≤ 1 payment `SUCCEEDED` mỗi đơn (INV-004); sổ cái cân bằng (INV-003) |
 | Thanh toán sát hạn | Callback tới sau `expires_at`, trước/sau grace | Đúng nhánh saga: xác nhận đơn hoặc hoàn tiền tự động |
+
+## Đề xuất điều chỉnh Phase 3 (21/12/2026, chờ duyệt)
+
+- Chữ ký HMAC phủ `timestamp + "." + rawBody`, không chỉ `rawBody`, và từ chối khi lệch thời gian quá cửa sổ cho phép. Phải giữ raw body bằng tùy chọn `verify` của `express.json` ([PAY technical-design §9.1](../06-modules/08-wallet-payment/technical-design.md)).
+- Khi `PAY_AMOUNT_MISMATCH`, trả 204 cho provider (để provider không gửi lại mãi) và mở mục đối soát, thay vì 422.
+- Vòng đời attempt và hold: [ADR-017](ADR-017-payment-attempt-hold-lifecycle.md).
+- Ma trận 15 tình huống thanh toán: [PAY state-machine §12](../06-modules/08-wallet-payment/state-machine.md).

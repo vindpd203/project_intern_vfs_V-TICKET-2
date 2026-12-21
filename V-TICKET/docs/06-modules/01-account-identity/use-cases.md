@@ -71,7 +71,7 @@ flowchart LR
 | Preconditions | Chưa đăng nhập; không bị rate limit |
 | Postconditions | User ACTIVE + CUSTOMER sau khi xác thực; `identity.user.registered` đã phát |
 | Main Flow | 1. Nhập email, mật khẩu, họ tên, đồng ý điều khoản → 2. Hệ thống validate, tạo user PENDING_VERIFICATION, gửi email → 3. Guest mở link → 4. Hệ thống xác thực token, chuyển ACTIVE → 5. Hiển thị "Tài khoản đã sẵn sàng mua vé" |
-| Alternative | A1. Email đã tồn tại → thông điệp giống hệt, email cảnh báo cho chủ email. A2. Không nhận email → gửi lại (≤ 5/ngày) |
+| Alternative | A1. Email đã tồn tại → thông điệp giống hệt, email cảnh báo cho chủ email. A2. Không nhận email → gửi lại (202, hạn mức tính cả lần phát đầu theo BR-ACC-005). Link đã dùng trả 400, cho đăng nhập |
 | Exception | E1. Mật khẩu yếu → báo lỗi tại form. E2. Token hết hạn → gửi lại. E3. Email adapter lỗi → outbox retry |
 | Business Rules | BR-ACC-001, BR-ACC-002, BR-ACC-003, BR-ACC-004, BR-ACC-005, BR-ACC-007, BR-ACC-029 |
 | Permissions | PERM-ACC-001, PERM-ACC-004 |

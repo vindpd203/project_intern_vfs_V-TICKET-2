@@ -1,8 +1,8 @@
 # Design Principles — V-TICKET 2.0
 
 > Nguyên tắc thiết kế trải nghiệm **riêng cho bài toán bán vé có chỗ ngồi dưới tải cao**: khách chịu áp lực thời gian (hold 5 phút), tranh chấp ghế theo thời gian thực, hàng đợi đông, gợi ý ghế bằng thuật toán và sự cố cần phục hồi.
-> Trạng thái: **Đề xuất (Proposed)** — chưa có wireframe hay code frontend. Mọi màn hình nhắc tới ở đây được định nghĩa tại module sở hữu, tổng hợp tại [screen-inventory.md](screen-inventory.md).
-> Token và component cụ thể: [design-system.md](design-system.md).
+> Trạng thái: **Đề xuất (Proposed)** — xem [wireframe tương tác](prototype.html) cho luồng ưu tiên. Mọi màn hình nhắc tới ở đây được định nghĩa tại module sở hữu, tổng hợp tại [screen-inventory.md](screen-inventory.md).
+> Token và component cụ thể: [design-system.md](design-system.md). Kiến trúc kỹ thuật frontend (state, API client, seat map, realtime): [frontend-architecture.md](frontend-architecture.md).
 
 ## 1. Bối cảnh thiết kế
 
@@ -37,7 +37,7 @@
 
 ### DP-01 — Rõ ràng dưới áp lực thời gian
 
-- Countdown hold (SCR-BKG-005) hiển thị **trên mọi trang** khi có hold, dạng `mm:ss`, tính theo `expiresAt` của server trừ độ lệch đồng hồ (`serverNow` offset), không theo đồng hồ máy khách.
+- Countdown hold (SCR-BKG-005) hiển thị **trên mọi trang** khi có hold, dạng `mm:ss`, tính theo `expiresAt` của server trừ độ lệch đồng hồ (`serverNow` offset), không theo đồng hồ máy khách; mỗi tick tính lại từ `expiresAt` (không trừ dần) để không trôi khi tab ngủ — cách đo offset: [frontend-architecture §8.3](frontend-architecture.md#83-đồng-hồ-server-và-countdown).
 - Ba ngưỡng: bình thường; **≤ 60 giây** đổi sang tông cảnh báo + banner "Còn 1 phút để hoàn tất"; **0** mở modal hết hạn nhưng **giữ lại lựa chọn ghế cũ** để khách thử giữ lại bằng một chạm.
 - Không đặt bước tốn thời gian (nhập form dài, đọc điều khoản) sau khi hold đã bắt đầu nếu có thể làm trước. Thông tin người mua được điền sẵn từ hồ sơ (SCR-ACC-006).
 - Khi thời gian còn lại không đủ cho bước tiếp theo (SCR-BKG-002 quy định < 15 giây), vô hiệu hóa nút và nói rõ lý do thay vì để khách bấm rồi thất bại.
@@ -46,7 +46,7 @@
 
 ### DP-02 — Phản hồi thời gian thực, trung thực về độ tươi dữ liệu
 
-- Trạng thái ghế cập nhật qua WebSocket `seat.status_changed` (snapshot + delta theo `seq`). Khi mất kết nối: hiện `ConnectionBanner` ("Đang kết nối lại — trạng thái ghế có thể đã thay đổi"), **khóa nút "Giữ ghế"** cho tới khi resync xong.
+- Trạng thái ghế cập nhật qua WebSocket `seat.status_changed` (snapshot + delta theo `seq`). Khi mất kết nối: hiện `ConnectionBanner` ("Đang kết nối lại — trạng thái ghế có thể đã thay đổi"), **khóa nút "Giữ ghế"** cho tới khi resync xong. Khóa này phục vụ UX; tính đúng vẫn do API giữ ghế (409 khi ghế đã mất). Thuật toán resync: [websocket-events §2.1](../10-api/websocket-events.md#21-thuật-toán-đồng-bộ-phía-client).
 - Mọi bảng số liệu vận hành ghi rõ `asOf` ("Cập nhật 14:05:12") và gắn nhãn "Dữ liệu cũ" khi quá ngưỡng (SCR-FRG-001 đã quy định).
 - Ghế vừa bị người khác giữ: hiệu ứng ngắn (≤ 300 ms, tôn trọng `prefers-reduced-motion`) + nhãn văn bản, không chỉ đổi màu.
 - Optimistic UI **chỉ** cho thao tác cục bộ (chọn/bỏ chọn ghế trong selection). Giữ ghế, tạo đơn, thanh toán luôn chờ phản hồi server.

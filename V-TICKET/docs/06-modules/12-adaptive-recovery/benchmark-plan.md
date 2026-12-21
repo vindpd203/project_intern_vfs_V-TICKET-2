@@ -74,3 +74,9 @@ Các kịch bản bổ sung dùng cùng quy trình §4; kết quả ghi vào §5
 
 - Test case hiệu năng: TC-RCV-050 trong [test-cases.md](test-cases.md); AC-RCV-029 trong [acceptance-criteria.md](acceptance-criteria.md). Kịch bản minh họa 500 ghế: TC-RCV-091, AC-RCV-050; tính lại tăng dần: TC-RCV-084, TC-RCV-099; A4: TC-RCV-071; phân mảnh: TC-RCV-094.
 - Độ phức tạp lý thuyết: [complexity-analysis.md](complexity-analysis.md).
+
+## Kiểm tra trước khi công bố kết quả
+
+Đối chiếu bài toán nhỏ với tìm kiếm vét cạn. Đếm nhóm bị tách, người chưa có chỗ và chênh lệch hạng. Loại mọi phương án dùng ghế không hợp lệ trước khi so chi phí.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

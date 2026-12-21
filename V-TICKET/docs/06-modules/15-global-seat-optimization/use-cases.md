@@ -105,7 +105,8 @@ sequenceDiagram
     W->>L: greedy(priority order)
     W->>L: localSearch(init=greedy, deadline)
     W->>L: validate(solution)
-    W->>DB: INSERT allocation_batch_runs, allocation_results; UPDATE items
+    W->>DB: INSERT allocation_batch_runs, UPDATE items (cùng transaction)
+    W->>SSAHistory: AllocationHistoryPort lưu kết quả GSO_BATCH
     W->>DB: UPDATE batch SET status='SOLVED' + outbox allocation.batch.completed
 ```
 

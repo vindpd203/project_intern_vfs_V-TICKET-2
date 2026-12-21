@@ -1,7 +1,7 @@
 # Use Case Catalog — V-TICKET 2.0
 
 > Chỉ mục **toàn bộ** `UC-<CODE>-NNN` của 20 module (đánh số module theo đặc tả v2). Đây là danh mục tham chiếu, **không** định nghĩa lại use case: actors, trigger, pre/postconditions, main/alternative/exception flow, BR, permission, AC nằm trong `use-cases.md` của module sở hữu (link ở cột cuối).
-> Trạng thái triển khai của mọi mục: **⬜ Not Started (Planned)** — chưa có source code, chưa có test nào được thực thi.
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Sinh bằng script từ `06-modules/*/use-cases.md` (20/12/2026). *Actor chính* lấy từ cột "Actor chính" hoặc phần "Primary"/"(chính)"/actor đầu tiên của trường Actors. *FEAT liên quan* là các feature mà use case được tham chiếu tới (trực tiếp trong UC, qua FR cùng số, qua AC hoặc US của feature) — xem [requirements-traceability.md](requirements-traceability.md). UC bị thay thế theo [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md) vẫn được liệt kê, gắn nhãn **Deprecated (ADR-014)**.
 
 ## 1. Thống kê theo module

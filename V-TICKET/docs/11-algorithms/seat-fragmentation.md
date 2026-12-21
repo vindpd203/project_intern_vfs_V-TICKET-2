@@ -107,7 +107,7 @@ Một hàng 8 ghế trống liền nhau (một run $L = 8$), khách mua $k = 4$,
 
 - Cả hai không tạo ghế lẻ theo định nghĩa §2 ($L \ge k_{\min}$), nên **chỉ số orphan rate không phân biệt được A và B**; khác biệt nằm ở năng lực phục vụ nhóm và run dài nhất. Với mô hình kỳ vọng §3.3, $E[U]$ của hai run độ dài 2 lớn hơn của một run độ dài 4 khi phân phối cỡ nhóm $D$ có nhiều nhóm $\ge 3$ ⇒ B tốt hơn.
 - MOD-17 dùng khóa so sánh từ điển (ghế lẻ tạo ra, số nhóm cỡ $k^*$ còn phục vụ được, run dài nhất, số cụm, $\Delta U$) và **chỉ áp trên các phương án SSA coi là tương đương chất lượng** (ngưỡng ε) — đặc tả: "nếu chất lượng tương đương, ưu tiên B". Chi tiết: [MOD-17 algorithms.md §2.8](../06-modules/17-predictive-seat-fragmentation/algorithms.md#28-so-sánh-phương-án-và-quy-tắc-hòa-feat-frg-006-feat-frg-011).
-- Định nghĩa "chất lượng tương đương" (ε của SSA) còn chờ SSA/FRG thống nhất (OD-FRG-07).
+- OD-FRG-07 dùng đề xuất v3 [SSA §5.5](../06-modules/06-smart-seat-allocation/algorithms.md), chờ duyệt. Dùng deltaOrphanSeats cho điểm SSA, dùng orphanPiecesCreated cho phá hòa.
 - Áp dụng chi tiết khác (cảnh báo phân mảnh `fragmentation_alerts`, so sánh trước/sau, ảnh chụp `PRE_CHANGE`/`POST_CHANGE` cho MOD-12/MOD-15): [MOD-17 algorithms.md](../06-modules/17-predictive-seat-fragmentation/algorithms.md), [complexity-analysis.md](../06-modules/17-predictive-seat-fragmentation/complexity-analysis.md), [benchmark-plan.md](../06-modules/17-predictive-seat-fragmentation/benchmark-plan.md).
 
 ## 8. Benchmark Plan

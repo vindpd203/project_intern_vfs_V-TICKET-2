@@ -2,7 +2,7 @@
 
 > **Nguồn tham chiếu gốc** cho tên thực thể, module sở hữu và trạng thái của các aggregate chính.
 > Tài liệu module (`06-modules/*/data-model.md`, `state-machine.md`) phải dùng đúng tên và trạng thái tại đây.
-> Trạng thái: **Đề xuất (Proposed)** — chưa có code hay database.
+> Trạng thái: **Đề xuất (Proposed)** — xem [migration hiện tại](../../Backend/db/migrations/).
 > Cập nhật 20/12/2026 (lần 2) theo đặc tả v2: đánh số module mới, 8 trạng thái ghế, 14 trạng thái sự kiện, chức năng dùng chung; (lần 3) đồng bộ với tài liệu 20 module sau đợt mở rộng đặc tả v2 — §2 đủ 187 bảng module + 5 bảng kernel, §3.1/§3.10/§3.14/§3.15, §5, §6, §7 — xem [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md) và [spec-v2-mapping.md](../04-requirements/spec-v2-mapping.md).
 
 ## 1. Bounded Context và module
@@ -15,7 +15,7 @@ Mindmap gốc định nghĩa kiến trúc **Modular Monolith** (D-001 → [ADR-0
 | Catalog | MOD-02 EVT | Sự kiện, suất diễn, hạng vé, chính sách, địa điểm, đợt mở bán, **cấu hình khuyến mãi** |
 | Venue & Layout | MOD-03 MAP | Sơ đồ ghế, phiên bản sơ đồ |
 | Inventory & Booking | MOD-04 BKG, MOD-05 WRM, MOD-16 FAE | Tồn kho ghế theo suất diễn, hold, đơn hàng, hàng đợi |
-| Allocation (thư viện thuần) | MOD-06 SSA, MOD-15 GSO, MOD-17 FRG, MOD-18 REC | Hàm thuần, không sở hữu trạng thái giao dịch |
+| Allocation (thư viện thuần) | MOD-06 SSA, MOD-15 GSO, MOD-17 FRG, MOD-18 REC | Lõi thuật toán là hàm thuần, không sở hữu trạng thái giao dịch. Adapter của module sở hữu bảng log, cấu hình, lô ở §2 (ghi qua `AllocationHistoryPort`, DD-06). Thư mục code: `allocation` |
 | Pricing | MOD-07 PRC | Bảng giá, định giá động, khóa giá, áp dụng voucher |
 | Payment | MOD-08 PAY | Ví, thanh toán, sổ cái kép, hoàn tiền |
 | Ticketing | MOD-09 TKT, MOD-10 RSL | Vé, check-in, cổng, chuyển nhượng, bán lại, **hỗ trợ khách hàng** |
@@ -178,7 +178,7 @@ Chuyển đổi hợp lệ:
 
 Mọi chuyển đổi khác là không hợp lệ (ví dụ `SOLD → HELD`, `MAINTENANCE → SOLD`). Ghế `SOLD` không bao giờ bị chuyển cho khách khác khi chưa có chấp nhận (INV-011).
 
-Ghi chú INV-002: chiều bắt buộc là "ghế `SOLD` ⇒ đúng một vé hợp lệ". Ghế `BLOCKED` lý do `INCIDENT` có thể vẫn gắn vé hợp lệ trong lúc chờ phương án phục hồi. Vì vé (TKT) và ghế (BKG) thuộc hai module, INV-002 được đảm bảo bằng outbox + job đối soát (eventual consistency trong vài giây), không trong một transaction.
+Ghi chú INV-002 — Ghế và item có tối đa một vé hợp lệ ở mọi lần commit. Khi phát hành xong, `SOLD` ⇒ đúng một vé hợp lệ khớp item. Chiều ngược lại không bắt buộc vì ghế `BLOCKED` do `INCIDENT` có thể còn vé. Sau commit của BKG, TKT nhận `booking.order.paid` qua outbox. Kiểm tra thiếu vé theo [WF15](../07-workflows/wf15-paid-without-ticket.md). DM-OPEN-01 chỉ liên quan thu hồi và cấp lại.
 Cột `version` (optimistic lock) tăng sau mỗi lần đổi trạng thái.
 
 ### 3.5. Seat Hold (`seat_holds`) — MOD-04
@@ -245,7 +245,7 @@ Cột `version` (optimistic lock) tăng sau mỗi lần đổi trạng thái.
 
 ### 3.14. Approval Request (`approval_requests`) — MOD-01
 
-`PENDING` → `APPROVED` | `REJECTED` | `CANCELLED` | `EXPIRED`. Chính sách hai cấp giữ `PENDING` và tăng `current_level` 1 → 2 sau bước cấp 1. Người duyệt mọi cấp ≠ người yêu cầu, hai cấp là hai người khác nhau (SoD cho mọi loại đối tượng, D9). Loại đối tượng (subject type) trong registry: `ORGANIZATION_VERIFICATION`, `EVENT_REVIEW`, `EVENT_CANCELLATION`, `PROMOTION_BUDGET`, `SEAT_MAP_CHANGE`, `PRICE_TABLE`, `PRICING_POLICY`, `REFUND`, `REFUND_BATCH`, `SETTLEMENT`, `RECOVERY_PLAN`, `CHECKIN_EXCEPTION`, `RESALE_DISPUTE_REFUND`, `RECOMMENDATION_PRESET`, `ML_MODEL_VERSION`, `LAB_RUN`, `TWIN_CONFIG_PROMOTION`, `TTM_COMPENSATION`, `INVITATION_ISSUANCE`, `ROLE_ASSIGNMENT` (D9). Đối tượng của module khác chuyển trạng thái khi nhận `identity.approval.approved/rejected`. Chi tiết: [MOD-01 state-machine §9](../06-modules/01-account-identity/state-machine.md).
+`PENDING` → `APPROVED` | `REJECTED` | `CANCELLED` | `EXPIRED`. Chính sách hai cấp giữ `PENDING` và tăng `current_level` 1 → 2 sau bước cấp 1. Người duyệt mọi cấp ≠ người yêu cầu, hai cấp là hai người khác nhau (SoD cho mọi loại đối tượng, D9). Loại đối tượng (subject type) trong registry: `ORGANIZATION_VERIFICATION`, `EVENT_REVIEW`, `EVENT_CANCELLATION`, `PROMOTION_BUDGET`, `SEAT_MAP_CHANGE`, `PRICE_TABLE`, `PRICING_POLICY`, `REFUND`, `REFUND_BATCH`, `SETTLEMENT`, `RECOVERY_PLAN`, `CHECKIN_EXCEPTION`, `RESALE_DISPUTE_REFUND`, `RECOMMENDATION_PRESET`, `ML_MODEL_VERSION`, `LAB_RUN`, `TWIN_CONFIG_PROMOTION`, `TTM_COMPENSATION`, `INVITATION_ISSUANCE`, `ROLE_ASSIGNMENT`, `ROLE_PERMISSION_CHANGE` (D9; 21 loại, danh sách gốc ở BR-ACC-052). Đối tượng của module khác chuyển trạng thái khi nhận `identity.approval.approved/rejected`. Chi tiết: [MOD-01 state-machine §9](../06-modules/01-account-identity/state-machine.md).
 
 ### 3.15. State machine nội bộ module (tham chiếu)
 
@@ -323,7 +323,7 @@ Bổ sung từ tài liệu module theo đặc tả v2 — chỉ các chính sác
 | `refund.customer_cutoff_hours` | 48 (khách tự yêu cầu hoàn trước giờ diễn) | Event | PAY ← EVT (`event_policies`) | BR-PAY-017 |
 | `settlement.delay_hours` | 72 sau khi suất `COMPLETED` | Platform | PAY ← EVT (quyết toán qua phê duyệt `SETTLEMENT`) | BR-PAY-013 |
 | `pricing.policy_two_step_increase_bp` | 2.000 (trần tăng giá vượt ngưỡng → thêm bước duyệt Admin) | Platform | PRC → ACC (approval policy `PRICING_POLICY`) | BR-PRC-034, BR-ACC-054 |
-| `recovery.paid_no_ticket.resolution_minutes` | 30 | Platform | RCV → PAY/BKG/TKT (quá hạn → hoàn tiền tự động) | BR-RCV-036 |
+| `recovery.paid_no_ticket.resolution_minutes` | 30 | Platform | RCV → Operator (cảnh báo; không chi, không lùi hạn PAY — hạn bồi hoàn duy nhất là `payment.orphan_resolution_minutes` theo BR-PAY-036) | BR-RCV-036, BR-PAY-036 |
 | `recovery.compensation_cap_per_ticket_vnd` | 100% giá đã trả của vé | Event (biên nền tảng) | RCV → PAY (bồi hoàn vượt ngưỡng cần 2 cấp duyệt) | BR-RCV-042 |
 | Approval policy theo loại đối tượng (`level_count`, `two_level_threshold_vnd`, `ttl_hours` = 72) | Theo bảng mặc định BR-ACC-054 | Platform (Super Admin) | ACC → mọi module gửi phê duyệt | BR-ACC-054, BR-ACC-055 |
 
@@ -341,13 +341,13 @@ Bổ sung từ tài liệu module theo đặc tả v2 — chỉ các chính sác
 | ID | Câu hỏi | Module liên quan |
 |---|---|---|
 | DM-OPEN-01 | Cơ chế bảo đảm INV-002 khi TKT thu hồi/phát hành lại vé (§7 "Mâu thuẫn còn mở") | TKT, BKG |
-| DM-OPEN-02 | Thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền (D8 giữ mở) | TKT, BKG, PAY |
+| DM-OPEN-02 | Thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền (D8 — đã chốt 21/12/2026, phương án A) | TKT, BKG, PAY |
 | OD-WRM-8 | Mang lượt chờ (vị trí hàng đợi) giữa các đợt mở bán hay không | WRM, EVT |
 | OD-WRM-9 | Trần số lần gọi lại sau khi bỏ lượt (`queue.max_recalls`, đề xuất 1) | WRM |
 | DM-OPEN-05 | MOD-12 tính lại phương án **trong giới hạn đã duyệt** có cần phê duyệt lại không (ảnh hưởng SOD-02) | RCV, ACC |
 | DM-OPEN-06 | Đăng nhập Google dùng IdP thật hay IdP mô phỏng (`external_identities`) | ACC |
 | DM-OPEN-07 | Nguồn GeoIP cho `login_history.country_code` và tín hiệu rủi ro | ACC, FAE |
-| DM-OPEN-08 | Reverse proxy: Caddy hay Nginx | OPS |
+| DM-OPEN-08 | Reverse proxy: Caddy hay Nginx (đã đóng 21/12/2026 theo ADR-022: nginx của frontend) | OPS |
 
 ## 7. Bổ sung từ tài liệu module (20/12/2026)
 
@@ -359,7 +359,7 @@ Các điểm từ vòng 1 **chưa đóng**:
 |---|---|
 | `order_items` dùng `unit_price`, `discount_amount`, `fee_amount`, `final_amount` (MOD-04) trong khi vòng 1 đề xuất `list_price`, `paid_amount` (PRC) | Giữ tên của MOD-04 (owner); PRC ánh xạ — [data-dictionary §5.2 DD-01](../09-database/data-dictionary.md#52-xung-đột-tên--định-nghĩa-giữa-các-nguồn) |
 | `payments` tham chiếu ngoài `order_id` cho bán lại | MOD-08 giữ `purpose` ∈ {`ORDER`, `TOPUP`}; tiền bán lại đi qua `wallet_holds` (`purpose = RESALE`). INV-004 cho giao dịch bán lại cần MOD-08/MOD-10 xác nhận |
-| `allocation_requests`/`allocation_results` nhiều module ghi dòng theo `source` | Đề xuất chỉ SSA ghi qua service log (DD-06) |
+| `allocation_requests`/`allocation_results` phân biệt bên gửi theo `source` | Chỉ adapter SSA ghi qua AllocationHistoryPort (DD-06) |
 
 ### 7.1. Quyết định đồng bộ vòng 2 được áp dụng tại file này
 
@@ -389,6 +389,16 @@ Các mã D1–D20 là quyết định của đợt đồng bộ tài liệu modu
 | ID | Nội dung | Phương án |
 |---|---|---|
 | DM-OPEN-01 | Đảm bảo INV-002 khi TKT thu hồi/phát hành lại vé | (a) Outbox + job đối soát, nhất quán sau vài giây — đề xuất của 07-workflows và §3.4; (b) TKT gọi port của BKG trong **cùng transaction** — đề xuất của MOD-09. Chốt tại [consistency-strategy.md](consistency-strategy.md) sau PoC-01/02 |
-| DM-OPEN-02 | Thời điểm thu hồi vé khi hoàn tiền | MOD-09 thu hồi khi refund `APPROVED`; MOD-04 trả ghế khi `payment.refund.succeeded` — khoảng giữa hai thời điểm vé đã `REVOKED` nhưng ghế còn `SOLD`, cần chốt thứ tự (vẫn mở — D8) |
+| DM-OPEN-02 | Thời điểm thu hồi vé khi hoàn tiền | MOD-09 thu hồi khi refund `APPROVED`; MOD-04 trả ghế khi `payment.refund.succeeded` — **Đã chốt 21/12/2026, phương án a (D8):** thu hồi vé trước, PAY chỉ chi khi có bằng chứng thu hồi từng item, BKG chỉ trả ghế sau `payment.refund.succeeded` (BR-BKG-029); trong khoảng giữa ghế vẫn `SOLD` và bị giữ ngoài bán, reconciler loại trừ ghế có refund `APPROVED`/`PROCESSING`; chi lỗi thì giữ tồn, chuyển Accountant đối soát ([WF16](../07-workflows/wf16-order-cancellation-refund.md)). Ghế về `AVAILABLE` hay `BLOCKED` vẫn theo `refund_returns_inventory` của sự kiện |
 | DM-OPEN-03 | Staff, Accountant, Venue Manager, Super Admin là P1+ trong mindmap gốc (đánh số cũ) nhưng luồng bán vé Phase 2 cần check-in, duyệt hoàn tiền (SOD-01), thiết kế sơ đồ, two-person rule (SOD-04) | Đề xuất: có STAFF, ACCOUNTANT, VENUE_MANAGER từ Phase 1–2 (đặc tả v2 cho Venue Manager thiết kế sơ đồ ở Phase 1); tạo 2 Super Admin bằng seed |
 | DM-OPEN-04 | ~~PRC/FRG ưu tiên muộn nhưng MVP cần bảng giá tĩnh + hàm tính ghế lẻ~~ | **Đã chốt** theo 5 phase: lát cắt tối thiểu tại [spec-v2-mapping.md §2](../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2) |
+
+### Kiểm tra khi vượt ranh giới module
+
+- Một dòng hold theo khu có quantity n. Khi mua, n khóa PRC và n item BKG. Mỗi item có lịch sử vé riêng, tối đa một vé hiệu lực. Soát vào cửa theo vé, không theo mã khu. Không tạo physical seat giả. Với vé RESERVED nội bộ xem BR-BKG-041.
+- Với thu muộn ngoài grace, trạng thái EXPIRED không được hồi sinh bằng replay. Hoàn khoản thu thừa không thu hồi vé đã mua đúng. Với đơn PAID hợp lệ thiếu vé, xem [WF15](../07-workflows/wf15-paid-without-ticket.md).
+- DM-OPEN-02 đã chốt 21/12/2026, phương án A. Theo [WF16](../07-workflows/wf16-order-cancellation-refund.md), sau thu hồi và trước khi chi thành công, tồn bị giữ ngoài bán. Reconciler phải nhận biết trạng thái hoàn đang xử lý, không phát bù vé vừa thu hồi.
+
+### Quyền quyết định theo aggregate (Phase 3, 21/12/2026)
+
+Ai sở hữu dữ liệu ghế, ai được đổi trạng thái ghế, ai tạo đơn, xác nhận thanh toán, phát vé, quyết định hoàn tiền, định giá và expire hold: bảng tại [module-dependencies §7](../06-modules/module-dependencies.md). Bảng đó lấy tên bảng và trạng thái từ file này, không định nghĩa thêm.

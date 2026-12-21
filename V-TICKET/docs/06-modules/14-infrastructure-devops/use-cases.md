@@ -63,8 +63,8 @@ flowchart LR
 | Actor | `developer` |
 | Trigger | Developer mới clone repo hoặc cần môi trường sạch |
 | Precondition | Docker + Compose v2; Backend/Frontend đã khởi tạo |
-| Postcondition | `api`, `worker`, `web`, `postgres` chạy; migration áp dụng; seed một sự kiện mẫu có sơ đồ ghế và suất diễn `ON_SALE` |
-| Main flow | 1) `cp .env.example .env`. 2) `docker compose up -d`. 3) `migrate` chạy xong → `api`/`worker` khởi động. 4) `seed` tạo dữ liệu local. 5) Mở `http://localhost:8080`. |
+| Postcondition | `api` (kèm job nền — Proposed, ADR-018), `web`, `postgres` chạy; migration áp dụng; seed một sự kiện mẫu có sơ đồ ghế và suất diễn `ON_SALE` |
+| Main flow | 1) `cp .env.example .env`. 2) `docker compose up -d`. 3) `migrate` chạy xong → `api` khởi động. 4) `seed` tạo dữ liệu local. 5) Mở `http://localhost:8080`. |
 | Alternative | A1: thêm `--profile observability` để có Grafana. A2: `docker compose down -v` để reset dữ liệu. |
 | Exception | E1: cổng 5432 bị chiếm → đổi `POSTGRES_PORT`. E2: thiếu biến → `api` thoát, log tên biến (BR-OPS-001). |
 | BR | BR-OPS-001, BR-OPS-003 |
@@ -93,7 +93,7 @@ flowchart LR
 | Actor | `ci-bot` (staging tự động), `infra-admin` (demo) |
 | Trigger | Merge `main` (staging); kích hoạt thủ công (demo) |
 | Precondition | Image SHA đã build; CI xanh |
-| Postcondition | Môi trường chạy SHA mới; `_prisma_migrations` cập nhật |
+| Postcondition | Môi trường chạy SHA mới; lịch sử migration cập nhật |
 | Main flow | Theo [WF-OPS-002](workflows.md#wf-ops-002--triển-khai-kèm-migration-expandcontract). |
 | Alternative | A1: migration expand-only → không cần backup thủ công. |
 | Exception | E1: migration lỗi → dừng, phiên bản cũ tiếp tục phục vụ. E2: smoke sau deploy fail → UC-OPS-004. |
@@ -109,7 +109,7 @@ flowchart LR
 | Trigger | Smoke sau deploy fail hoặc cảnh báo P1 ngay sau deploy |
 | Precondition | SHA trước đó còn trong GHCR; migration đã chạy là expand-only |
 | Postcondition | Môi trường chạy SHA trước; schema giữ nguyên (tương thích ngược) |
-| Main flow | 1) Chọn SHA trước trong workflow `deploy-demo` (input). 2) Phê duyệt. 3) Thay image `api`, `worker`, `web`; **không** chạy migration ngược. 4) Smoke. |
+| Main flow | 1) Chọn SHA trước trong workflow `deploy-demo` (input). 2) Phê duyệt. 3) Thay image `api` (và `worker` nếu đã tách), `web`; **không** chạy migration ngược. 4) Smoke. |
 | Alternative | — |
 | Exception | E1: release vừa chạy migration contract → không rollback code được; roll-forward bằng bản sửa (EC-OPS-012). |
 | BR | BR-OPS-005, BR-OPS-007 |

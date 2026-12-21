@@ -17,6 +17,23 @@
 
 ## 2. Đường nóng
 
+### H0 — Bảng index theo truy vấn (Phase 3)
+
+Khối lượng là **giả định** để chọn index (mục tiêu nghiên cứu: 50.000 ghế/suất), chưa đo. Mọi dòng: `EXPLAIN (ANALYZE, BUFFERS)` **pending** — chưa có dữ liệu benchmark, chưa có migration.
+
+| Truy vấn | Filter | Sort | Khối lượng (giả định) | Index | Chi phí ghi | Validation |
+|---|---|---|---|---|---|---|
+| Tìm sự kiện | `status`, `published_at`, từ khóa `title` không dấu | `published_at DESC` | ~10³ sự kiện | `events (status, published_at)`; GIN full-text `unaccent(title)` (MOD-02) | Thấp — `events` ít ghi | EXPLAIN pending |
+| Danh sách suất của sự kiện | `event_id` | `start_at` | ≤ 50 suất/sự kiện | `performances (event_id)` (MOD-02); đề xuất đổi thành `(event_id, start_at)` để bỏ bước sort | Thấp | EXPLAIN pending |
+| Trạng thái ghế của suất (snapshot) | `performance_id` | — | ≤ 50.000 dòng/suất | `uq_ps_seat (performance_id, map_seat_id)`; covering `(performance_id) INCLUDE (status, version, ticket_tier_id)` chỉ khi đo thấy heap fetch | Cao nếu thêm covering (mỗi đổi trạng thái cập nhật index) | EXPLAIN pending |
+| Ghế còn trống | `performance_id`, `status='AVAILABLE'` (± `ticket_tier_id`) | — | 0–50.000 | `(performance_id, ticket_tier_id, status)` (MOD-04); bỏ `(performance_id, status)` nếu đo thấy trùng | Cao — `status` trong index chặn HOT update | EXPLAIN pending; đo HOT ratio |
+| Kiểm ghế đang giữ (khi giữ/nhả) | `id = ANY($ids)` + `performance_id`; nhả theo `hold_id` | `id` | ≤ 6 dòng; ≤ 6 dòng/hold | PK `id`; `(hold_id) WHERE hold_id IS NOT NULL` | Trung bình — partial index đổi mỗi lần giữ/nhả | EXPLAIN pending |
+| Quét hold hết hạn | `status='ACTIVE' AND expires_at <= clock_timestamp()` | `expires_at` | Vài nghìn hold đang mở lúc mở bán | `(expires_at) WHERE status='ACTIVE'`; `(payment_deadline_at) WHERE status='PAYMENT_PENDING'` | Thấp — partial, chỉ hold đang mở | EXPLAIN pending |
+| Tra đơn | `order_code` (khách/hỗ trợ); `user_id` | `created_at DESC` | ~10⁵–10⁶ đơn | `UNIQUE (order_code)`; `(user_id, created_at DESC)`; `orders.hold_id UNIQUE` | Thấp — ghi một lần + đổi trạng thái | EXPLAIN pending |
+| Tra payment | `order_id`; `(provider, provider_ref)` từ callback | `created_at` | 1–3 payment/đơn | `UNIQUE (provider, provider_ref)`; **bổ sung** `payments (order_id)` không partial — hai partial unique hiện có chỉ phủ `PENDING`/`SUCCEEDED`, không phục vụ "mọi payment của đơn" | Thấp | EXPLAIN pending |
+| Xác thực vé khi quét | `ticket_ref` | — | 1 dòng | `tickets UNIQUE (ticket_ref)`; `uq_checkin_accepted`; `checkins UNIQUE (scan_id)` | Thấp | EXPLAIN pending; p95 quét đo ở MOD-09 |
+| Báo cáo doanh thu | `organization_id`/`event_id`, khoảng ngày | ngày | Toàn bộ đơn của tổ chức | Đọc projection (`performance_sales_stats`, `analytics_daily_facts`) và sổ cái `ledger_postings (ledger_account_id, posted_at DESC)`; **không** thêm index báo cáo vào `orders`/`performance_seats` (I4) | Không thêm chi phí cho bảng nóng | EXPLAIN pending; đối soát projection vs sổ cái |
+
 ### H1 — Trạng thái ghế theo suất diễn (API-BKG-001, API-BKG-014, MOD-06/15 đọc snapshot)
 
 | Truy vấn | Index | Ghi chú |
@@ -32,12 +49,12 @@
 
 | Truy vấn | Index |
 |---|---|
-| `SELECT id FROM seat_holds WHERE status='ACTIVE' AND expires_at < now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED` | `(expires_at) WHERE status = 'ACTIVE'` (MOD-04) |
+| `SELECT id FROM seat_holds WHERE status='ACTIVE' AND expires_at <= now() ORDER BY expires_at LIMIT 500` (đọc ứng viên **không khóa**; mỗi hold sau đó một transaction khóa `orders` → `seat_holds` bằng `SKIP LOCKED` — [transaction-strategy §3](transaction-strategy.md#3-thứ-tự-khóa-chống-deadlock)) | `(expires_at) WHERE status = 'ACTIVE'` (MOD-04) |
 | `… WHERE status='PAYMENT_PENDING' AND payment_deadline_at < now()` (sau `expires_at + payment.grace_seconds` = 120 s đề xuất) | `(payment_deadline_at) WHERE status = 'PAYMENT_PENDING'` (MOD-04) |
 | Đơn `PENDING_PAYMENT` hết hạn | `orders (expires_at) WHERE status='PENDING_PAYMENT'` (MOD-04) |
 | Admission token / queue entry hết hạn | `queue_entries`, `admission_tokens` theo `expires_at` partial (MOD-05) |
 
-`SKIP LOCKED` cho phép nhiều worker quét song song không tranh dòng; mỗi hold xử lý trong một transaction riêng (T6 của MOD-04).
+`SKIP LOCKED` ở bước khóa từng hold cho phép nhiều worker quét song song không tranh dòng; mỗi hold xử lý trong một transaction riêng (T6 của MOD-04).
 
 ### H3 — Outbox polling (relay, ADR-007)
 
@@ -112,7 +129,7 @@ Mỗi suất diễn sinh tới 50.000 dòng (mục tiêu nghiên cứu). Sau nhi
 
 | Option | Cách làm | Advantages | Disadvantages |
 |---|---|---|---|
-| O0. Không phân vùng | Một bảng, index như §2 | Đơn giản nhất; Prisma, FK, unique hoạt động bình thường | Archive = `DELETE` hàng chục nghìn dòng/suất → bloat, cần VACUUM; index lớn dần |
+| O0. Không phân vùng | Một bảng, index như §2 | Đơn giản nhất; pg, FK, unique hoạt động bình thường | Archive = `DELETE` hàng chục nghìn dòng/suất → bloat, cần VACUUM; index lớn dần |
 | O1. `PARTITION BY LIST (performance_id)` — một partition/suất, tạo khi pre-materialize | Mỗi suất là một bảng con | Archive = `DETACH PARTITION` tức thì; index mỗi partition nhỏ; VACUUM theo suất nóng | Số partition tăng theo số suất (hàng nghìn → planning chậm hơn); PK/unique phải chứa `performance_id`; mọi FK vào bảng phải là FK tổ hợp; DDL lúc mở bán (tạo partition) phải làm trước |
 | O2. `PARTITION BY HASH (performance_id)` (ví dụ 16) | Số partition cố định | Số partition ổn định | Không archive theo suất bằng DETACH; lợi ích chủ yếu là chia nhỏ VACUUM |
 | O3. O0 + bảng archive (`booking.performance_seats_archive`) | Job chuyển dữ liệu suất đã quá hạn | Không đổi khóa | Vẫn DELETE lớn trên bảng nóng |
@@ -120,7 +137,7 @@ Mỗi suất diễn sinh tới 50.000 dòng (mục tiêu nghiên cứu). Sau nhi
 ### Trade-offs
 - Phân vùng **không** giảm tranh chấp trên một dòng ghế nóng (cả 10.000 request vẫn nhắm cùng một dòng) — giảm tải phải đến từ phòng chờ MOD-05 và rate limit ([concurrency-strategy §2](../08-system-design/concurrency-strategy.md#2-c1c2--giữ-ghế)).
 - O1 thay đổi khóa: PK thành `(performance_id, id)`; `seat_hold_items`, `order_items` đã có `performance_id` nên FK tổ hợp làm được ngay; `price_locks` (MOD-07) chưa có — phải thêm hoặc chuyển thành tham chiếu logic (đề xuất ở [relationships §4](relationships.md#4-fk-vật-lý-chéo-context-đang-có-trong-tài-liệu-module)).
-- Prisma chỉ thấy bảng cha; tạo/detach partition bằng SQL trong job pre-materialize.
+- Truy vấn qua bảng cha, tạo/detach partition bằng SQL trong job pre-materialize.
 
 ### Proposed Decision (**Proposed**, DB-OPEN-03)
 1. **Phase 2: O0** (không phân vùng) nhưng thiết kế khóa **sẵn sàng cho O1**: mọi bảng tham chiếu ghế mang `performance_id` và dùng FK tổ hợp `(performance_id, performance_seat_id)`.

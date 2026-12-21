@@ -201,7 +201,7 @@ Index: (`created_by`, `status`), (`performance_id`, `created_at` DESC).
 
 | Nguồn | Dùng cho |
 |---|---|
-| `order_items.list_price`, `discount_amount`, `paid_amount`; `price_locks`, `price_history` (BKG, PRC) | Facet PRICE (FEAT-TTM-014) |
+| `order_items.unit_price`, `discount_amount`, `fee_amount`, `final_amount`; `price_locks`, `price_history` (BKG, PRC) | Facet PRICE (FEAT-TTM-014) |
 | `performances.seat_map_version_id`; `seat_map_versions` (EVT, MAP) | Facet MAP_VERSION |
 | Phiên bản `event_policies` (EVT); chính sách giá đã duyệt (PRC) | Facet POLICY |
 | `approval_requests`, `approval_steps` (ACC) | Lịch sử phê duyệt trong audit (FEAT-TTM-012), quyết định compensation |

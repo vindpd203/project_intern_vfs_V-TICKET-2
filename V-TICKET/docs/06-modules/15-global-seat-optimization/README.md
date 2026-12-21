@@ -161,7 +161,7 @@ Không bỏ qua file nào. `state-machine.md` mô tả vòng đời **thực th�
 |---|---|---|
 | OD-GSO-1 | TTL hold `ALLOCATION` (`gso.allocation_hold_ttl_seconds`) | 900 giây (dài hơn hold CUSTOMER 300 giây vì khách không chủ động chọn ghế, cần thời gian xem kết quả) |
 | OD-GSO-2 | Vị trí thư viện allocation (`packages/allocation` theo mindmap vs trong `V-TICKET/Backend`) | Chờ quyết định chung với MOD-06 |
-| OD-GSO-3 | Chạy solver trong process NestJS hay worker riêng (worker_threads/job queue) | Worker riêng qua job queue của MOD-14 để không chặn event loop |
+| OD-GSO-3 | Chạy solver trong process Express hay worker riêng (worker_threads/job queue) | Worker riêng qua job queue của MOD-14 để không chặn event loop |
 | OD-GSO-4 | ILP/CP-SAT có chạy online (live batch nhỏ) hay chỉ offline đối chiếu | Chỉ offline/dry-run ở Phase 3 (BR-GSO-039) |
 | OD-GSO-5 | Bốn bảng `allocation_batch*`, `allocation_solver_limits` đã có trong [domain-model.md](../../08-system-design/domain-model.md); bảng mới `allocation_objective_profiles` và các cột mới (`objective_profile_id`, `profile_version`, `source_kind`, `source_dry_run_id`, `expires_at`, `evaluation`) chưa có | Bổ sung vào domain model, ERD, data dictionary |
 | OD-GSO-6 | Commit mode mặc định cho `BEST_AVAILABLE` | `AUTO` (khách đang chờ); `LOTTERY` bắt buộc `MANUAL_APPROVAL` |
@@ -176,3 +176,7 @@ Không bỏ qua file nào. `state-machine.md` mô tả vòng đời **thực th�
 - Luồng đầu–cuối: [WF10](../../07-workflows/wf10-global-seat-optimization.md), [WF21](../../07-workflows/wf21-seat-map-change-after-sale.md), [WF22](../../07-workflows/wf22-bulk-reallocation.md), [WF27](../../07-workflows/wf27-sales-strategy-simulation.md)
 - Đặc tả và quyết định: [product-specification-v2.md](../../04-requirements/product-specification-v2.md), [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md), [ADR-014](../../18-decisions/ADR-014-spec-v2-alignment.md)
 - Quy ước chung: [docs/README.md](../../README.md), [business-invariants.md](../../03-business-analysis/business-invariants.md), [role-overview.md](../../05-roles-permissions/role-overview.md)
+
+## Trình tự kiểm chứng
+
+Giữ cùng snapshot và tập ứng viên khi so greedy với local search. Loại nghiệm vi phạm trước khi xét F. [GSO §6](algorithms.md) quy định gap riêng cho mô hình tuyến tính và [TC-GSO-037](test-cases.md) kiểm tra cận. GSO chỉ ghi bảng batch của mình, mọi thao tác ghi lịch sử allocation trong các luồng submit, solve, repair đi qua [AllocationHistoryPort](../06-smart-seat-allocation/data-model.md) nguồn GSO_BATCH.

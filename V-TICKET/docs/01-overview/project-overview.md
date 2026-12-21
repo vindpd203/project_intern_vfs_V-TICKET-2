@@ -1,7 +1,7 @@
 # Project Overview — V-TICKET 2.0
 
 > Tổng quan dự án cho người mới (lập trình viên, reviewer, AI Coding Agent).
-> Trạng thái: **Documentation phase** — `V-TICKET/Backend` và `V-TICKET/Frontend` hiện là thư mục rỗng; chưa có source code, database hay API chạy thật.
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Nguồn yêu cầu gốc: [product-specification-v2.md](../04-requirements/product-specification-v2.md) (đặc tả v2, 20/12/2026); cách ánh xạ vào bộ tài liệu: [spec-v2-mapping.md](../04-requirements/spec-v2-mapping.md), [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md).
 > Cập nhật: 20/12/2026 (đồng bộ đặc tả v2).
 
@@ -15,7 +15,7 @@
 | Phiên bản định hướng | 2.0 |
 | Loại dự án | Dự án thực tập / nghiên cứu, một lập trình viên, thanh toán **mô phỏng** |
 | Ngôn ngữ tài liệu | Tiếng Việt, giữ thuật ngữ kỹ thuật tiếng Anh |
-| Trạng thái triển khai | ⬜ Not Started (Planned) cho mọi module, API, màn hình |
+| Trạng thái triển khai | MOD-01 và MOD-14 đã có một phần. Xem [tiến độ](../../../PROGRESS.md). |
 
 ## 2. Tóm tắt một đoạn
 
@@ -117,7 +117,7 @@ Không thêm module mới; mỗi nhóm gắn vào một module sở hữu ([spec
 | Dữ liệu mô phỏng | Schema riêng `sim`, `lab` (INV-012) | Proposed — [ADR-010](../18-decisions/ADR-010-simulation-data-isolation.md) |
 | Đồng bộ đặc tả v2 | Đánh số lại module, 8 trạng thái ghế, 14 trạng thái sự kiện, 6 portal, 5 phase | Accepted — [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md) |
 
-Tech stack: React + TypeScript, Canvas 2D, TanStack Query, Zustand, Zod · NestJS + TypeScript, REST + WebSocket · PostgreSQL + Prisma, Redis (chờ PoC) · Jest, Playwright, k6, Testcontainers · Docker Compose, GitHub Actions. Chi tiết: [architecture-overview.md](../08-system-design/architecture-overview.md), [technology-stack.md](../13-engineering/technology-stack.md).
+Tech stack: React + TypeScript, Canvas 2D, TanStack Query, Zustand, Zod · Express + TypeScript, REST + WebSocket · PostgreSQL + `pg`, Redis (chờ PoC) · Jest, Playwright, k6, Testcontainers · Docker Compose, GitHub Actions. Chi tiết: [architecture-overview.md](../08-system-design/architecture-overview.md), [technology-stack.md](../13-engineering/technology-stack.md).
 
 ## 9. Mục tiêu quy mô (mục tiêu thiết kế/nghiên cứu, CHƯA đạt)
 

@@ -2,7 +2,13 @@
 
 > Quản lý tài khoản, tổ chức và phân quyền · Bounded Context: **Identity** · Nhóm A. Nền tảng & sự kiện · Ưu tiên: **Phase 1 — Nền tảng quản lý**
 > Người dùng: **tất cả người dùng** (ROLE-01..10) · Nguồn đặc tả: [product-specification-v2.md](../../04-requirements/product-specification-v2.md) §IV M01 (mục 1.1–1.6) và §V.4 (Phê duyệt dùng chung) · Mindmap gốc (đánh số cũ): [v-ticket.md](../../mindmap/v-ticket.md)
-> Trạng thái thực tế: **⬜ Not Started (Planned)** — chưa có source code, chưa có database. Mọi nội dung là đặc tả dự kiến.
+> Đang triển khai. [15 route](../../10-api/openapi.json) tại `a73d047`, [7 bộ test](../../../Backend/test/identity/). Chưa nghiệm thu toàn bộ feature.
+
+| Phạm vi | Đã có | Còn thiếu so với đặc tả |
+|---|---|---|
+| ACC-001, 004–006 | Đăng ký, xác minh và đặt lại mật khẩu qua email | Mailer console sau commit, chưa có outbox theo TC-ACC-001, chưa kiểm danh sách mật khẩu phổ biến và chưa gửi cảnh báo cho email trùng theo TC-ACC-004 |
+| ACC-002, 003, 007, 009 | Login bằng email, refresh xoay vòng, logout, quản lý phiên | MFA, thiết bị và giới hạn theo IP |
+| ACC-011 | Đọc hồ sơ, sửa fullName với If-Match | Các trường mở rộng |
 
 ## 1. Mô tả
 
@@ -132,3 +138,9 @@ File thuật toán (`algorithms.md`, `complexity-analysis.md`, `benchmark-plan.m
 ## 11. Nguồn tham chiếu
 
 [docs/README.md](../../README.md) · [domain-model.md](../../08-system-design/domain-model.md) · [business-invariants.md](../../03-business-analysis/business-invariants.md) · [role-overview.md](../../05-roles-permissions/role-overview.md) · [product-specification-v2.md](../../04-requirements/product-specification-v2.md) · WF01 ([WF-GEN-001](../../07-workflows/wf01-account-registration.md)) · WF02 ([WF-GEN-002](../../07-workflows/wf02-organization-onboarding.md)) · [ADR-011](../../18-decisions/ADR-011-jwt-refresh-rotation.md)
+
+## 12. Thứ tự tích hợp và điều kiện nghiệm thu
+
+1. Kiểm [API-ACC-001..003](api-specification.md) với [registration.spec.ts](../../../Backend/test/identity/registration.spec.ts), [use case](../../../Backend/src/modules/identity/application/use-cases/registration.ts) và [countSince](../../../Backend/src/modules/identity/infrastructure/persistence/pg-verification-token.repository.ts). TC-ACC-017/018 bám theo hành vi hiện có. 202 chỉ xác nhận tiếp nhận. Không dựa vào phản hồi để suy ra có tài khoản hoặc có thư mới. Đếm token theo BR-ACC-005, thử thêm hai yêu cầu đồng thời khi chỉ còn một lượt. Chưa có bằng chứng quota được tuần tự hóa ở biên này.
+2. So sánh JWT theo [hợp đồng đích §3](../../10-api/authentication.md) trước khi dùng guard cho module khác. Chạy kiểm thử đăng nhập, đổi mật khẩu, refresh, thu hồi và cách ly tổ chức. Ghi riêng phần có Jest và phần còn Planned.
+3. Trước khi mở phê duyệt, kiểm [MT-19](../../05-roles-permissions/role-overview.md#7-engine-phê-duyệt-và-registry-đối-tượng). Chỉ nghiệm thu sau khi scope, SoD, lỗi, audit và ca đồng thời có bằng chứng cho từng bước. Không dùng trạng thái đăng nhập thành công để đánh dấu RBAC đã đạt.

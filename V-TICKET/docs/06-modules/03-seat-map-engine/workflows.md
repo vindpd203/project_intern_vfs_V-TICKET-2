@@ -167,7 +167,7 @@ sequenceDiagram
 | Mục | Nội dung |
 |---|---|
 | Actor | Guest/Customer |
-| Trigger | Mở trang chọn ghế SCR-BKG-001 `/events/:eventId/performances/:performanceId/seats` (route thuộc MOD-04, Customer Portal); WF08 (WF-GEN-008) [wf08-manual-seat-selection.md](../../07-workflows/wf08-manual-seat-selection.md) |
+| Trigger | Mở trang chọn ghế SCR-BKG-001 `/events/:eventSlug/performances/:performanceId/seats` (route thuộc MOD-04, Customer Portal); WF08 (WF-GEN-008) [wf08-manual-seat-selection.md](../../07-workflows/wf08-manual-seat-selection.md) |
 | Input | `performanceId` |
 | Output | Canvas hiển thị ghế + trạng thái |
 | DB changes | Không |

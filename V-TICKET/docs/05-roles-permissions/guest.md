@@ -1,7 +1,7 @@
 # ROLE-01 GUEST — Khách vãng lai
 
 > Đặc tả role **GUEST**. Định nghĩa chung, nguyên tắc và SoD: [role-overview.md](role-overview.md). Ma trận đầy đủ: [permission-matrix.md](permission-matrix.md). Cơ chế kiểm tra quyền: [access-control.md](access-control.md).
-> Trạng thái triển khai: `⬜ Not Started (Planned)` — chưa có source code; mọi số liệu dưới đây được thống kê từ tài liệu module, không phải từ hệ thống chạy thật.
+> Quyền dưới đây là thiết kế dự kiến. Xác thực MOD-01 mới có một phần, mọi số liệu dưới đây được thống kê từ tài liệu module, không phải từ hệ thống chạy thật.
 
 ## 1. Định danh
 
@@ -62,7 +62,7 @@ Role có ít nhất một permission không-Deny còn hiệu lực ở **10/20 m
 
 ## 6. Chức năng
 
-Tổng: **43 feature** (cột "Nguồn": `Actor` = role được nêu là actor trong `features.md`; `Permission` = role có quyền đặc thù không-Deny trong danh sách permission của feature — `Deny¹` tính là Deny). Cột Phase lấy nguyên văn `features.md` của module ([lộ trình 5 phase](../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)). Mọi feature: `⬜ Not Started (Planned)`.
+Tổng: **43 feature** (cột "Nguồn": `Actor` = role được nêu là actor trong `features.md`; `Permission` = role có quyền đặc thù không-Deny trong danh sách permission của feature — `Deny¹` tính là Deny). Cột Phase lấy nguyên văn `features.md` của module ([lộ trình 5 phase](../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)). Trạng thái theo [tiến độ](../../../PROGRESS.md) và từng module.
 
 | FEAT | Tên | Phase | Nguồn |
 |---|---|---|---|
@@ -126,27 +126,27 @@ Tổng: **30 màn hình** còn hiệu lực (theo cột Roles của `ui-ux.md` t
 | SCR-ACC-021 | `/account/reactivate` | Mở lại tài khoản đã tự khóa | Customer Portal | Guest (token) |
 | SCR-ACC-022 | `/auth/callback/google` | Xử lý callback Google, liên kết tài khoản | Customer Portal | Guest |
 | SCR-EVT-001 | `/events` | Danh mục sự kiện công khai, tìm kiếm, lọc, sắp xếp | Customer Portal | Mọi role |
-| SCR-EVT-002 | `/events/:slug` | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán, media, nghệ sĩ, nhà tài trợ, điều khoản, cơ sở vật chất, chia sẻ | Customer Portal | Mọi role |
+| SCR-EVT-002 | `/events/:eventSlug` | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán, media, nghệ sĩ, nhà tài trợ, điều khoản, cơ sở vật chất, chia sẻ | Customer Portal | Mọi role |
 | SCR-EVT-016 | `/` | Trang chủ: nổi bật, đang mở bán, sắp mở bán, sắp diễn ra, theo địa điểm | Customer Portal | Mọi role |
-| SCR-MAP-009 | Không có route riêng | Seat Map Viewer / Customer Seat Viewer (component dùng chung) | Customer Portal (nhúng trong SCR-BKG-001 `/events/:eventId/performances/:performanceId/seats`); nhúng ở SCR-MAP-007, SCR-MAP-008, SCR-MAP-010 | Mọi role |
-| SCR-MAP-017 | Không có route riêng (`/events/:eventId/performances/:performanceId/seats`, query `?seat=B-12&budgetMax=&tiers=`) | Thanh lọc, tìm ghế và thẻ thông tin ghế | Customer Portal (nhúng trong SCR-BKG-001 cùng SCR-MAP-009) | Guest, Customer; Staff (tìm ghế ở SCR-MAP-007) |
+| SCR-MAP-009 | Không có route riêng | Seat Map Viewer / Customer Seat Viewer (component dùng chung) | Customer Portal (nhúng trong SCR-BKG-001 `/events/:eventSlug/performances/:performanceId/seats`); nhúng ở SCR-MAP-007, SCR-MAP-008, SCR-MAP-010 | Mọi role |
+| SCR-MAP-017 | Không có route riêng (`/events/:eventSlug/performances/:performanceId/seats`, query `?seat=B-12&budgetMax=&tiers=`) | Thanh lọc, tìm ghế và thẻ thông tin ghế | Customer Portal (nhúng trong SCR-BKG-001 cùng SCR-MAP-009) | Guest, Customer; Staff (tìm ghế ở SCR-MAP-007) |
 | SCR-BKG-001 | `/events/{eventSlug}/performances/{performanceId}/seats` | Chọn ghế (ghế có số + khu đứng) | Customer Portal | Guest (xem), Customer |
-| SCR-WRM-001 | `/events/:eventId/performances/:performanceId/queue` | Phòng chờ | Customer Portal | Guest, Customer |
-| SCR-WRM-002 | `/events/:eventId/performances/:performanceId/queue/admitted` | Đến lượt bạn | Customer Portal | Customer (Guest → đăng nhập) |
-| SCR-PRC-008 | `/events/:eventId/performances/:performanceId/prices` | — | Customer Portal (công khai) | Tất cả |
-| SCR-RSL-001 | `/events/{eventId}/performances/{performanceId}/resale` | Marketplace vé bán lại của suất diễn | Customer Portal | Guest, Customer |
+| SCR-WRM-001 | `/events/:eventSlug/performances/:performanceId/queue` | Phòng chờ | Customer Portal | Guest, Customer |
+| SCR-WRM-002 | `/events/:eventSlug/performances/:performanceId/queue/admitted` | Đến lượt bạn | Customer Portal | Customer (Guest → đăng nhập) |
+| SCR-PRC-008 | `/events/:eventSlug/performances/:performanceId/prices` | — | Customer Portal (công khai) | Tất cả |
+| SCR-RSL-001 | `/events/{eventSlug}/performances/{performanceId}/resale` | Marketplace vé bán lại của suất diễn | Customer Portal | Guest, Customer |
 | SCR-RSL-002 | `/resale/listings/{listingId}` | Chi tiết listing | Customer Portal | Guest, Customer |
 | SCR-RSL-016 | `/resale` | Sàn vé bán lại (toàn sàn) | Customer Portal | Guest, Customer |
 | SCR-AIM-011 | `/events` (component) | Khối "Gợi ý cho bạn" | Customer Portal | Customer, Guest |
 | SCR-AIM-020 | `/events/{eventSlug}` (component trong SCR-EVT-002) | Khối "Sự kiện tương tự" | Customer Portal | Guest, Customer |
 | SCR-AIM-021 | `/events/{eventSlug}/performances/{performanceId}/seats` (component trong SCR-BKG-001) | Gợi ý khu vực khi chọn ghế | Customer Portal | Guest, Customer |
 | SCR-OPS-013 | `/maintenance` | Maintenance Page | Customer Portal (hiển thị trên cả 6 portal) | Mọi người dùng, kể cả Guest |
-| SCR-FAE-003 | `/events/:eventId/lotteries/:drawId` | — | Customer Portal | G (xem), CU |
+| SCR-FAE-003 | `/events/:eventSlug/lotteries/:drawId` | — | Customer Portal | G (xem), CU |
 | SCR-FAE-005 | `/lotteries/:drawId/verify` | — | Customer Portal (public) | Tất cả |
-| SCR-FAE-018 | `/events/:eventId/fair-access-rules` | — | Customer Portal (public) | Tất cả |
-| SCR-REC-001 | `/events/:eventId/performances/:performanceId/seats` (panel trong trang chọn ghế) | Panel "Ghế gợi ý cho bạn" | Customer Portal | Customer, Guest |
+| SCR-FAE-018 | `/events/:eventSlug/fair-access-rules` | — | Customer Portal (public) | Tất cả |
+| SCR-REC-001 | `/events/:eventSlug/performances/:performanceId/seats` (panel trong trang chọn ghế) | Panel "Ghế gợi ý cho bạn" | Customer Portal | Customer, Guest |
 | SCR-REC-002 | Cùng route, `?option=:optionId` | Drawer "Vì sao gợi ý?" | Customer Portal | Customer, Guest |
-| SCR-REC-003 | `/events/:eventId/performances/:performanceId/seats/recommendations/compare?options=a,b,c` | So sánh phương án | Customer Portal | Customer, Guest |
+| SCR-REC-003 | `/events/:eventSlug/performances/:performanceId/seats/recommendations/compare?options=a,b,c` | So sánh phương án | Customer Portal | Customer, Guest |
 | SCR-REC-008 | Cùng route trang chọn ghế, `?whatif=:scenario` (drawer) | Thử tình huống (What-if) | Customer Portal | Customer, Guest |
 
 ## 8. Use Cases
@@ -321,7 +321,7 @@ journey
 | Bấm "Giữ ghế" khi chưa đăng nhập | Chuyển SCR-ACC-002 với `returnUrl`; ghế không bị giữ hộ | FEAT-BKG-001 |
 | Guest đã có số thứ tự 500 đăng nhập vào tài khoản đã có entry số 900 | Gộp theo quy tắc MOD-05, không tạo hai entry | EC-WRM-004 |
 | Bot tạo hàng nghìn `visitor_id` để chiếm chỗ trong phòng chờ | Rate limit theo IP/fingerprint; entry vi phạm bị Operator loại (PERM-WRM-011) | EC-WRM-013 |
-| Link xác thực email hết hạn hoặc đã dùng | 410 và gửi lại link | EC-ACC-002 |
+| Link xác thực email hết hạn hoặc đã dùng | 410 khi hết hạn, 400 khi đã dùng. Cho đăng nhập hoặc gửi lại | EC-ACC-002 |
 | Hai request đăng ký cùng email gần như đồng thời | Unique email, một request thắng, phản hồi chung không lộ email đã tồn tại | EC-ACC-001 |
 
 ## 15. Yêu cầu Audit Log

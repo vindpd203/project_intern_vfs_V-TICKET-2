@@ -15,7 +15,7 @@ flowchart LR
     PAY -->|"payment.refund.*"| RCV
     PAY -->|"events"| TTM["MOD-20 Time Machine"]
     TTM -->|"compensation qua CompensationService (Phase 5)"| PAY
-    PRC["MOD-07 Pricing"] -->|"order_items list_price, discount (qua MOD-04)"| PAY
+    PRC["MOD-07 Pricing"] -->|"order_items unit_price, discount (qua MOD-04)"| PAY
     PAY -->|"restoreVoucher trong refund.succeeded"| PRC
     RSL["MOD-10 Resale (Phase 4)"] -->|"WalletHoldPort giữ, chốt, nhả tiền"| PAY
     PAY -->|"payment.payment.orphaned"| TKT
@@ -33,10 +33,10 @@ flowchart LR
 |---|---|---|---|---|
 | MOD-01 ACC | JWT, role assignment + scope, `identity.user.locked` | Sync (guard) + async | Không xác thực được → 401 | Không có (fail closed) |
 | MOD-01 ACC — Approval Workflow (đặc tả v2) | Tạo `approval_request` (`REFUND`, `REFUND_BATCH`, `SETTLEMENT`); tiêu thụ `identity.approval.approved/rejected` | Sync (tạo) + async (kết quả) | Không tạo được yêu cầu duyệt → refund/batch/settlement giữ trạng thái trước, trả 503 `PAY_DEPENDENCY_UNAVAILABLE` | Inbox idempotent; Accountant gửi duyệt lại |
-| MOD-07 PRC (đặc tả v2) | Snapshot giá/giảm giá voucher trên `order_items` (`list_price`, `discount_amount`, `paid_amount`) đọc qua MOD-04 | Sync read | Không có snapshot → không tính được hoàn theo vé (503) | Không — snapshot là nguồn duy nhất |
+| MOD-07 PRC (đặc tả v2) | Snapshot giá/giảm giá voucher trên `order_items` (`unit_price`, `discount_amount`, `final_amount`) đọc qua MOD-04 | Sync read | Không có snapshot → không tính được hoàn theo vé (503) | Không — snapshot là nguồn duy nhất |
 | MOD-10 RSL (Phase 4) | Gọi `WalletHoldPort` (giữ / chốt / nhả tiền người mua) | Sync | Không giữ được tiền → MOD-10 không mở giao dịch | Khoản giữ có `expires_at`, job nhả tự động |
 | MOD-02 EVT | `event_policies` (refund window, `customer_refund_enabled`, `refund_returns_inventory`), trạng thái performance, `catalog.performance.cancelled`, `catalog.performance.completed`, `catalog.event.cancelled`, `catalog.event.completed`, `catalog.event.refund_processing_started` (đặc tả v2, sự kiện `REFUND_PROCESSING`) | Sync read + async | Không đọc được policy → từ chối yêu cầu hoàn của khách (503 `PAY_DEPENDENCY_UNAVAILABLE`); event trễ → batch tạo trễ | Cache policy 60 s; settlement job tự poll trạng thái performance |
-| MOD-04 BKG | `getPayableOrder`, `markPaymentPending`, `releasePaymentPending` (đặc tả v2), `booking.order.expired/cancelled`, `booking.order.paid` (đặc tả v2, cho orphan detector) | Sync + async | Không chuyển được hold → không tạo payment (fail closed) | Không thu tiền khi không giữ được ghế |
+| MOD-04 BKG | `beginPayment` (API-BKG-022, đặc tả v2), query port đọc đơn; trả hold qua event `payment.payment.failed`/`cancelled` (OD-P3-PAY-01), `booking.order.expired/cancelled`, `booking.order.paid` (đặc tả v2, cho orphan detector) | Sync + async | Không chuyển được hold → không tạo payment (fail closed) | Không thu tiền khi không giữ được ghế |
 | MOD-09 TKT | Trạng thái vé (đã check-in? `LOCKED`? đã chuyển nhượng?), gọi `holdTransferFee`/`captureTransferFee`/`releaseTransferFee` (D6), `ticket.ticket.issued` (đặc tả v2, orphan detector) | Sync + async | Không đọc được trạng thái vé → không duyệt refund (503) | Retry; Accountant duyệt lại sau |
 | MOD-12 RCV | Yêu cầu refund `RECOVERY`, `recovery.incident.reported`, `recovery.plan.executed` | Sync/async | Refund recovery trễ | Batch/recovery có thể tạo lại idempotent theo `sourceRef` |
 | MOD-14 OPS | Scheduler (job recovery, batch, settlement, đối soát, hết hạn yêu cầu thanh toán, orphan detector, export), outbox relay, alert; Notification Center (gửi thông báo theo template của PAY) | Hạ tầng | Job dừng → payment treo lâu hơn | Job idempotent; chạy lại khi phục hồi |

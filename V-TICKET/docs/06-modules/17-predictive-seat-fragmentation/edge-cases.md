@@ -14,7 +14,7 @@
 | EC-FRG-010 | Ghế trong đề xuất đã bán | Bán trong lúc chờ quyết định | Snapshot mới | Đề xuất → `EXPIRED`; quyết định → 409 | Status đổi | Đề xuất mới sinh nếu còn orphan khác | "Đề xuất đã hết hạn do tồn kho thay đổi" | TC-FRG-030 |
 | EC-FRG-011 | Hàng có 2 tier liền nhau | Ranh giới VIP/Standard giữa hàng | Snapshot | `split_by_tier=true` → cắt segment tại ranh giới | — | — | — | TC-FRG-011 |
 | EC-FRG-012 | Khu đứng (GA) | Section không có ghế số | Snapshot | Bỏ qua khỏi mọi chỉ số | — | — | "Khu đứng không áp dụng phân tích ghế lẻ" | TC-FRG-012 |
-| EC-FRG-013 | SSA hết ngân sách thời gian khi gọi FRG | Hàng rất dài, nhiều ứng viên | WF-FRG-002 | SSA dùng giá trị trung tính (do SSA chốt), ghi `fragmentationDegraded` | — | — | — | TC-FRG-025 |
+| EC-FRG-013 | Cổng FRG vượt ngân sách đối chiếu | Hàng rất dài, nhiều ứng viên | WF-FRG-002 | Dừng đối chiếu, giữ Δ và khóa hòa cục bộ cho toàn pool theo BR-SSA-032 | `fragmentationSource=LOCAL`, tăng `ssa_frg_fallback_total` | Theo dõi tỷ lệ theo EC-SSA-025 | — | TC-FRG-025 |
 | EC-FRG-014 | Performance bị hủy khi đang chạy | `catalog.performance.cancelled` | — | Snapshot `FAILED` `PERFORMANCE_CANCELLED`; không sinh đề xuất; lịch dừng | — | — | — | TC-FRG-039 |
 | EC-FRG-015 | Nhiều người bấm "Phân tích ngay" cùng lúc | Organizer + Operator | API-FRG-001 song song | Unique partial index → 1 snapshot, các request khác nhận cùng `snapshotId` (`deduplicated: true`) | 1 bản ghi | — | "Đang phân tích (yêu cầu đã được gộp)" | TC-FRG-035 |
 | EC-FRG-016 | Performance đổi seat map version trước mở bán | Venue Manager publish version mới, EVT gán lại | `venue.seat_map_version.published` | Cache adjacency khóa theo version mới; snapshot cũ giữ `seat_map_version_id` cũ | — | — | — | TC-FRG-044 |

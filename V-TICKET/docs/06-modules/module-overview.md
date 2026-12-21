@@ -2,7 +2,7 @@
 
 > Tổng quan 20 module theo **7 nhóm A–G** và **5 phase** của [đặc tả v2](../04-requirements/product-specification-v2.md) (ánh xạ: [spec-v2-mapping §1–§2](../04-requirements/spec-v2-mapping.md#1-đánh-số-module)). Mindmap gốc của người dùng dùng đánh số cũ và nhãn MVP/P1/P2 — không còn dùng làm ưu tiên.
 > Bounded context theo [domain-model §1](../08-system-design/domain-model.md#1-bounded-context-và-module). Mọi số liệu ở mục 2 được **đếm bằng script** từ file của từng module ngày 20/12/2026 (ID định nghĩa ở cột đầu bảng hoặc tiêu đề), không ước lượng.
-> Trạng thái mọi module: **⬜ Not Started (Planned)** — chưa có code.
+> Trạng thái mọi module: đặc tả mục tiêu. MOD-01 đã có một phần.
 
 ## 1. Bảng tổng hợp theo nhóm
 

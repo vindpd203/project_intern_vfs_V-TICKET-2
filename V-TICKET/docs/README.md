@@ -4,9 +4,9 @@
 > Mọi tài liệu khác phải tuân thủ quy ước tại file này. Khi có mâu thuẫn, file này và
 > [Domain Model](08-system-design/domain-model.md) là nguồn tham chiếu gốc.
 
-- Trạng thái dự án: **Documentation phase** — chưa có source code, chưa có database, chưa có API chạy thật.
+- Phase 0 đang kiểm chứng thiết kế. Phase 1 đã có một phần [MOD-01](06-modules/01-account-identity/README.md). Xem [hợp đồng HTTP hiện tại](10-api/openapi.json) và [tiến độ](../../PROGRESS.md).
 - Mọi API, màn hình, bảng dữ liệu, test case trong docs đều là **dự kiến (Planned)** trừ khi ghi rõ khác.
-- Cập nhật lần cuối: 20/12/2026 (lần 2 — đồng bộ theo [đặc tả v2](04-requirements/product-specification-v2.md), ánh xạ tại [spec-v2-mapping.md](04-requirements/spec-v2-mapping.md), quyết định [ADR-014](18-decisions/ADR-014-spec-v2-alignment.md)).
+- Cập nhật lần cuối: 21/12/2026 (rà soát triển khai theo [đặc tả v2](04-requirements/product-specification-v2.md), ánh xạ tại [spec-v2-mapping.md](04-requirements/spec-v2-mapping.md), quyết định [ADR-014](18-decisions/ADR-014-spec-v2-alignment.md)).
 
 ---
 
@@ -22,6 +22,8 @@ Repository đã có sẵn `V-TICKET/docs/` (chứa `mindmap/`). Theo quy tắc "
 | `Worklog.md`, `PROGRESS.md`, `AGENTS.md` | root repository | Đã tồn tại (rỗng) trước nhiệm vụ |
 
 ## 2. Mục lục tài liệu
+
+**Tra cứu nhanh** · [Tiến độ](../../PROGRESS.md) · [API đang chạy](10-api/openapi.json) · [Bản mẫu tương tác](12-ui-ux/prototype.html) · [Truy vết kiểm thử](04-requirements/requirements-traceability.md#83-liên-kết-trực-tiếp-trong-test-case) · [Cách chạy kiểm tra](16-devops/ci-cd.md#kiểm-tra-tài-liệu-trên-máy-và-ci)
 
 | # | Nhóm | Thư mục | Nội dung chính |
 |---|---|---|---|
@@ -142,7 +144,8 @@ Chi tiết: [05-roles-permissions/role-overview.md](05-roles-permissions/role-ov
 | 🚧 Blocked | Bị chặn | |
 | ⏸️ On Hold | Tạm dừng | |
 
-- **Hoàn thành tài liệu ≠ hoàn thành chức năng.** Trong tài liệu module, trường `Implementation Status` của mọi feature/API hiện là `⬜ Not Started (Planned)`.
+- Theo dõi riêng **đặc tả** (Draft → In Review → Approved), **phát triển** (Planned → In Progress → Implemented) và **kiểm chứng** (Planned → Verified khi có bằng chứng nghiệm thu). Deprecated giữ nguyên mã. Route đang chạy có thể mới đáp ứng một phần feature.
+- Khi trạng thái khác nhau, xem bảng từng API và test liên quan. Markdown mô tả đích nghiệp vụ, OpenAPI mô tả HTTP hiện có. Quy trình kiểm tra ở [CI](16-devops/ci-cd.md).
 - Test case trong docs là **dự kiến**; cột kết quả chỉ được điền khi đã thực thi và có bằng chứng.
 
 ## 7. Quy ước kỹ thuật dùng chung trong tài liệu
@@ -184,3 +187,7 @@ Xem [AGENTS.md](../../AGENTS.md) mục *Documentation Synchronization*. Tóm t�
 - [PROGRESS.md](../../PROGRESS.md) — tiến độ hiện tại
 - [Worklog.md](../../Worklog.md) — nhật ký làm việc theo ngày
 - [AGENTS.md](../../AGENTS.md) — hướng dẫn cho AI Coding Agent
+
+## Kiểm tra trước khi triển khai
+
+Đọc [truy vết](04-requirements/requirements-traceability.md), [điều kiện nghiệm thu](17-planning/definition-of-done.md) và [quyết định còn mở](_audit/OPEN-DECISIONS.md). [Audit ban đầu](_audit/2026-12-21/00-AUDIT-SUMMARY.md) giữ bằng chứng lịch sử. [Kết quả sau chỉnh sửa](_audit/FINAL-READINESS-REPORT.md) tổng hợp đợt sửa đầu. Audit gần nhất là [Phase 5–7](_audit/00-PHASE-5-6-7-AUDIT-SUMMARY.md) (14 issue VT-P567, [kết luận](_audit/15-FINAL-READINESS-VERDICT.md), [lộ trình sửa](_audit/14-REMEDIATION-ROADMAP.md)); trạng thái xử lý từng issue sau đợt đồng bộ ghi ở [PROGRESS.md §2](../../PROGRESS.md#2-in-progress-tasks). Không tính thư mục _audit vào số tài liệu sản phẩm hoặc dùng số dòng lịch sử để ghi đè quy tắc hiện hành.

@@ -10,7 +10,7 @@ Khi một khu vực ghế bị đóng trước giờ diễn (và từ đặc t�
 
 | Thành phần | Mô tả | Trạng thái |
 |---|---|---|
-| Module NestJS `recovery` trong Modular Monolith | Controller → Application service (command handler) → Domain (aggregate Incident, RecoveryPlan, RecoveryOffer) → Repository (Prisma) | [Đã chốt] kiến trúc ADR-001; cấu trúc lớp [Đề xuất] |
+| Module TypeScript `recovery` trong Modular Monolith | Controller → Application service (command handler) → Domain (aggregate Incident, RecoveryPlan, RecoveryOffer) → Repository (pg) | [Đã chốt] kiến trúc ADR-001; cấu trúc lớp [Đề xuất] |
 | Recovery solver | Hàm thuần `solve(input, strategy, seed) → assignment` trong thư viện allocation (cùng SSA/GSO), không I/O | [Đề xuất] ADR-009; vị trí thư mục thư viện là quyết định mở |
 | Saga điều phối giải quyết offer | Process manager lưu tiến độ trong `affected_bookings` + gọi BKG/TKT/PAY bằng khóa idempotent | [Đề xuất] |
 | Outbox + domain event log | Mọi chuyển trạng thái ghi outbox trong cùng transaction | [Đề xuất] ADR-007 |
@@ -31,7 +31,7 @@ flowchart TB
         G["ResolutionSaga"]
         J["Jobs: expiry, reminder, approval watcher, unassigned alert"]
         E["Event consumers: map change, orphaned payment, schedule change, approval result"]
-        R["Repositories (Prisma)"]
+        R["Repositories (pg)"]
     end
     C --> A --> D
     A --> S
@@ -77,7 +77,7 @@ flowchart TB
 | Hai Operator thao tác cùng plan | Optimistic lock `version`; 409 khi lệch |
 | Duyệt đồng thời Business + Financial | Engine MOD-01 tuần tự hóa bước duyệt; RCV xử lý `identity.approval.approved` với `SELECT … FOR UPDATE` dòng plan, idempotent theo `approvalRequestId` |
 | Hai khách cùng `REQUEST_ALTERNATIVE` | Khóa advisory theo `planId` trong recompute; hold RECOVERY qua BKG (INV-001) |
-| Ghế gốc thanh toán muộn vs khách mới | Hold RECOVERY qua BKG conditional UPDATE — một bên thắng (EC-RCV-021) |
+| Event cũ đến khi đơn EXPIRED | Kiểm trạng thái đơn trước khi tạo incident. WF14 hoàn qua PAY, không giữ lại ghế. |
 | Event nguồn nhận trùng | Partial UNIQUE (`source`,`source_ref`) trên `incidents`; UNIQUE `payment_id` trên `affected_bookings` |
 | Phản hồi vs expiry | Conditional UPDATE theo `status` và `deadline_at` |
 | Job chạy nhiều instance | `FOR UPDATE SKIP LOCKED` khi lấy batch |
@@ -140,5 +140,9 @@ SRP: solver không biết DB; saga không biết thuật toán. OCP: thêm chi�
 - ~~Chủ sở hữu Notification service~~ — đã giải quyết: MOD-14 OPS (spec-v2-mapping).
 - ~~Bổ sung chuyển trạng thái `ASSESSING → RESOLVED`, `PLANNING → RESOLVED` và `BLOCKED → SOLD` (khi dismiss) vào domain-model~~ — đã có trong domain-model §3.4, §3.12.
 - `approved_envelope`: tính lại trong biên đã duyệt không cần duyệt lại — cần PO xác nhận tương thích SOD-02 (D17: còn mở).
-- Thanh toán muộn: thứ tự giữa hoàn tiền tự động của MOD-08 (FEAT-BKG-014/PAY) và xử lý `PAID_NO_TICKET` của RCV (đề xuất PAY hoãn hoàn tự động `recovery.paid_no_ticket.resolution_minutes`).
+- BR-RCV-036 tuân theo [WF15](../../07-workflows/wf15-paid-without-ticket.md). RCV chỉ cảnh báo theo mốc đề xuất 30 phút. PAY quyết định hoàn theo item. SLA chờ PO.
 - Phạm vi dry-run nội bộ Phase 4 có đủ thay cho mô phỏng hành vi khách hay không (đánh giá lại khi MOD-19 sẵn sàng).
+
+### Lịch sử phân bổ
+
+Nếu lưu lịch sử phương án phân bổ, RCV gọi `AllocationHistoryPort` với mã plan và revision. Adapter thuộc SSA kiểm tra trùng rồi ghi lịch sử do SSA sở hữu. RCV chỉ ghi plan, offer và kết quả phục hồi của mình. Retry cùng revision không nhân đôi lịch sử.

@@ -113,3 +113,7 @@
 | `seed` (mô phỏng) | int64 | Có | 0 | 2^53 − 1 | | "Seed không hợp lệ" | BE |
 | Độ dài chuỗi tín hiệu | int | — | 1 | 10.000 điểm | | "Kịch bản quá lớn, hãy dùng Digital Twin" (`PRC_SIMULATION_TOO_LARGE`) | BE |
 | `horizon` (dự báo) | datetime | Không | now | thời điểm đóng bán | | "Mốc dự báo không hợp lệ" | BE |
+
+### Khóa cho hạng FREE
+
+BR-EVT-048 là nguồn loại hạng. Server kiểm tra lại hạng và suất trong TX, không chấp nhận client tự đặt FREE. Không tạo bảng giá 0 qua API-PRC-001. Với variant FREE ghi list_price_vnd = 0, price_table_id và price_history_id null, lưu định danh hạng và loại trong eligibility_snapshot. Mọi loại trả tiền vẫn yêu cầu lịch sử giá dương. Thử FREE hợp lệ, vượt maxPerUser, giả mạo giá 0 cho vé thường và hạng đổi giữa lúc xem và giữ.

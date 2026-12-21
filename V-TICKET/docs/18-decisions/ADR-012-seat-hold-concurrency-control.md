@@ -36,6 +36,17 @@ O1b (conditional UPDATE có thứ tự + `SKIP LOCKED`) trong một transaction 
 
 - Khách có thể nhận `409 BKG_SEAT_UNAVAILABLE` cho ghế vừa được trả lại → UI gợi ý ghế thay thế.
 - Mọi đường ghi `performance_seats` (hold khách, `ALLOCATION`, `RECOVERY`, block) dùng chung một repository method để không có đường đi tắt.
+- Thứ tự trong transaction: idempotency → INSERT `seat_holds` (FK `performance_seats.hold_id` không deferrable) → khóa ghế `ORDER BY id FOR NO KEY UPDATE SKIP LOCKED` → `UPDATE … AND status='AVAILABLE'`, `rowCount = n` → items, outbox. `FOR NO KEY UPDATE` là đủ cho `UPDATE` và không chặn kiểm tra FK.
+- Sweeper và mọi job nhả hold theo cùng thứ tự `orders` → `seat_holds` → `performance_seats`, đọc ứng viên không khóa, mỗi hold một transaction ([transaction-strategy §3](../09-database/transaction-strategy.md#3-thứ-tự-khóa-chống-deadlock)).
+
+## Rà soát Phase 3 (21/12/2026)
+
+| Mục | Kết quả | Mức kiểm chứng |
+|---|---|---|
+| Không thể hai hold hiệu lực cho một ghế | Chứng minh 5 bước tại [concurrency-strategy S1](../08-system-design/concurrency-strategy.md#kịch-bản-s1--hai-khách-cùng-giữ-ghế-a03-phase-3) | LOGICALLY VALIDATED + SIMULATED (mô hình trừu tượng) |
+| Không deadlock, không giữ một phần (A01–A03 vs A03–A05) | S2; đối chứng khóa không thứ tự có deadlock | LOGICALLY VALIDATED + SIMULATED |
+| Lệch tài liệu đã sửa | Thứ tự INSERT hold/ghế trong [transaction-strategy §2.1](../09-database/transaction-strategy.md#21-giữ-ghế-mod-04-t1-api-bkg-003); sweeper khóa ngược thứ tự trong [MOD-04 technical-design §6](../06-modules/04-booking-engine/technical-design.md#6-expiry-p4); T4 dùng `now()` thay vì `clock_timestamp()` sau khóa | Đã sửa tài liệu |
+| Hành vi thật của PostgreSQL, hiệu năng, tỉ lệ âm tính giả | Chưa đo | **Chưa EMPIRICALLY TESTED** — status giữ Proposed |
 
 ## Validation needed
 
@@ -44,3 +55,7 @@ O1b (conditional UPDATE có thứ tự + `SKIP LOCKED`) trong một transaction 
 | Không bán trùng | PoC-01: k6/Testcontainers, nhiều người dùng ảo cùng một ghế | Đúng 1 thành công; 0 vi phạm INV-001 |
 | Không deadlock | Hai nhóm hold chồng lấn ngẫu nhiên, lặp nhiều lần | 0 lỗi deadlock |
 | So sánh O1 vs O1b (vs O3 nếu cần) | Cùng kịch bản, cùng máy | Ghi p95/p99, tỷ lệ lỗi, số connection chờ — số thật, kèm cấu hình máy (R07) |
+| Âm tính giả của O1b chấp nhận được | C18: tỉ lệ cả hai hold thua; C01 với người thắng bị rollback cưỡng bức | Ngưỡng do PO/Tech Lead chốt sau đo; vượt ngưỡng → chuyển A′ (chờ khóa có thứ tự) |
+| Sweeper không deadlock với thanh toán | C19 | 0 `40P01`; không có payment `PENDING` cho hold `EXPIRED` |
+
+**Điều kiện chuyển Accepted:** C01, C03, C05, C18, C19 pass trên PostgreSQL thật (Testcontainers) ≥ 100 lượt mỗi ca, kèm cấu hình máy. **Điều kiện xem lại:** p95 POST /holds vượt ngưỡng ở tải mục tiêu quy đổi, hoặc tỉ lệ âm tính giả vượt ngưỡng.

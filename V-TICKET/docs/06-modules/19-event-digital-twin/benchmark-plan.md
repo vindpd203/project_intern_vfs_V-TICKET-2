@@ -57,3 +57,9 @@ Ngưỡng "đề xuất" không phải cam kết; nếu không đạt → ghi nh
 ## 5. Kết quả
 
 Chưa có. Kết quả sẽ được lưu trong `lab.benchmark_results` và báo cáo theo mẫu của MOD-13; không ghi số liệu vào file này khi chưa có bằng chứng.
+
+## Kiểm tra trước khi công bố kết quả
+
+Cùng seed và phiên bản, đối chiếu hash log sau khi chuẩn hóa trường thời gian thực. Kiểm thứ tự sự kiện đồng thời, sau đó đổi một policy duy nhất để đo ảnh hưởng.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

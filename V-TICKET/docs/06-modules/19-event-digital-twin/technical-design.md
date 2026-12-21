@@ -11,7 +11,7 @@ Cần một simulator chạy được kịch bản mở bán quy mô mục tiêu
 
 | Thành phần | Mô tả | Trạng thái |
 |---|---|---|
-| `simulation` module (NestJS) | Controller REST/WS, application service (scenario, run, comparison, report), authorization | Đề xuất |
+| `simulation` module (Express) | Controller REST/WS, application service (scenario, run, comparison, report), authorization | Đề xuất |
 | `SimulationEngine` | Thư viện TypeScript thuần (không I/O): event queue, PRNG, agent model, model invariants; nhận `ScenarioSpec` + `seed`, phát luồng `SimEvent` | Đề xuất; vị trí package là quyết định mở (cùng câu hỏi với `packages/allocation`) |
 | `SnapshotReader` | Đọc seat map version + `performance_seats` trong transaction `REPEATABLE READ READ ONLY`, nén thành mảng byte | Đề xuất |
 | `SimulationWorker` | Job consumer (queue riêng `simulation`), chạy engine, ghi lô `sim.run_events`, checkpoint, heartbeat, áp `speedFactor` | Đề xuất |
@@ -26,7 +26,7 @@ Cần một simulator chạy được kịch bản mở bán quy mô mục tiêu
 
 ```mermaid
 flowchart TB
-    subgraph API["NestJS - module simulation"]
+    subgraph API["Express - module simulation"]
         C["Controllers REST + WS gateway"] --> S["Application services"]
         S --> AZ["Authorization (scope, PERM-TWN)"]
         S --> SR["SnapshotReader (read-only)"]

@@ -98,7 +98,7 @@
 ### BR-SSA-006 — Liền nhau; tách chỉ theo dạng cho phép
 | Trường | Nội dung |
 |---|---|
-| Description | Liền nhau = k ghế cùng đoạn hàng (cùng section, cùng hàng, `order_index` liên tiếp, không lối đi/vật cản chen giữa). Tách chỉ khi `allowSplit=true` **và** (không có khối liền khả thi **hoặc** `preferTogether=false` — BR-SSA-029). Dạng tách gốc `TWO_ROWS`: 2 cửa sổ k₁ + k₂ = k (k₁, k₂ ≥ 1) ở **2 hàng liền kề cùng section**, lệch cột (chênh `order_index` bắt đầu sau căn chỉnh) ≤ 2. Hai dạng bổ sung `SAME_ROW_AISLE`, `MULTI_ROW`: BR-SSA-031 |
+| Description | Liền nhau = k ghế cùng đoạn hàng (cùng section, cùng hàng, `sort_index` liên tiếp, không lối đi/vật cản chen giữa). Tách chỉ khi `allowSplit=true` **và** (không có khối liền khả thi **hoặc** `preferTogether=false` — BR-SSA-029). Dạng tách gốc `TWO_ROWS`: 2 cửa sổ k₁ + k₂ = k (k₁, k₂ ≥ 1) ở **2 hàng liền kề cùng section**, lệch cột (chênh `sort_index` bắt đầu sau căn chỉnh) ≤ 2. Hai dạng bổ sung `SAME_ROW_AISLE`, `MULTI_ROW`: BR-SSA-031 |
 | Reason | Ràng buộc cứng; định nghĩa dùng chung với MOD-15 để kết quả nhất quán |
 | Trigger | Quét cửa sổ; fallback |
 | Conditions | — |
@@ -148,7 +148,7 @@
 ### BR-SSA-011 — Chế độ ghế lẻ
 | Trường | Nội dung |
 |---|---|
-| Description | `orphanPolicy` ∈ {`PENALIZE` (mặc định), `AVOID`, `ALLOW`}. `AVOID`: loại khối có orphanDelta > 0 nếu còn khối orphanDelta ≤ 0 có S ≥ S_best − `allocation.orphan_avoid_tolerance` (mặc định 0.05) |
+| Description | `orphanPolicy` ∈ {`PENALIZE` (mặc định), `AVOID`, `ALLOW`}. `AVOID`: loại khối có orphanDelta > 0 nếu trong toàn lượt quét trước cắt heap còn khối orphanDelta ≤ 0 có S ≥ S_best − `allocation.orphan_avoid_tolerance` (mặc định 0.05) |
 | Reason | Giảm ghế lẻ nhưng không làm khách trắng tay |
 | Trigger | Xếp hạng |
 | Conditions | — |
@@ -168,7 +168,7 @@
 ### BR-SSA-013 — Tie-break tất định
 | Trường | Nội dung |
 |---|---|
-| Description | Bằng điểm (chênh < 1e-9) → tổng giá thấp hơn → `section.display_order` → `row.order_index` → `seat.order_index` bắt đầu |
+| Description | Trong pool của chế độ, gom hòa theo mốc điểm đầu (chênh <1e−9), riêng nhóm đầu SCORE theo BR-SSA-025. Đề xuất v3 ưu tiên tieBreakKey BR-FRG-023 rồi giá, section.display_order, row.sort_index, seat.sort_index bắt đầu và dãy ID. Xem [algorithms §5.5](algorithms.md) |
 | Reason | Tái lập kết quả (PoC-07 simulator tất định, so sánh thuật toán) |
 | Trigger | Xếp hạng |
 | Conditions | — |
@@ -288,7 +288,7 @@
 ### BR-SSA-025 — Đa dạng hóa phương án gần bằng điểm
 | Trường | Nội dung |
 |---|---|
-| Description | Các phương án có S ≥ S_best − `allocation.diversify_epsilon` (mặc định 0.02) được hoán vị bằng PRNG seed = hash(`userId`, `performanceId`, phút hiện tại) trước khi cắt top-K |
+| Description | Đề xuất v3: chỉ SCORE và nhóm đầu S ≥ S_best − `allocation.diversify_epsilon` (mặc định 0.02), hoán vị trong cùng khóa BR-FRG-023 bằng seed theo userId, performanceId và phút snapshot. Theo [algorithms §5.5](algorithms.md) |
 | Reason | Giảm "herding": hàng nghìn người cùng nhận đúng một khối tốt nhất → tranh chấp hold (mục tiêu nghiên cứu 10.000 người cùng đặt một ghế) |
 | Trigger | Xếp hạng (chỉ API khách hàng; GSO/REC/TWN gọi với epsilon = 0) |
 | Conditions | ε = 0 tắt đa dạng hóa |
@@ -361,9 +361,9 @@
 | Description | Δ dùng cho s_frag lấy từ `FragmentationImpactPort.evaluate` của MOD-17 FRG (FEAT-FRG-006) khi cổng sẵn sàng; định nghĩa ghế lẻ thuộc MOD-17 ([spec-v2-mapping §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)). `orphanDelta` O(1) của SSA là đường nhanh (dùng trong vòng quét) và dự phòng; với Δ theo số ghế lẻ, hai cách phải cho cùng kết quả |
 | Reason | Một định nghĩa phân mảnh cho toàn hệ thống; SSA không duy trì định nghĩa riêng lệch với MOD-17 |
 | Trigger | Chấm điểm top-K' sau vòng quét (chỉ ≤ 20 khối gọi cổng MOD-17, không gọi cho mọi cửa sổ) |
-| Conditions | Cổng trả trong `allocation.frg_timeout_ms` (20) |
-| Expected Result | `allocation_results.fragmentation_source` = `FRG` hoặc `LOCAL` |
-| Exception | Lỗi/timeout cổng → dùng `orphanDelta` cục bộ, ghi `LOCAL`, metric `ssa_frg_fallback_total` |
+| Conditions | Ngân sách chung cho toàn pool bằng min(thời gian còn lại, `allocation.frg_timeout_ms` mặc định 20 ms), không đặt lại cho từng khối |
+| Expected Result | Khi cổng khớp toàn bộ ghi `allocation_results.fragmentation_source=FRG`, khi dùng dự phòng ghi `LOCAL` |
+| Exception | Cổng lỗi kỹ thuật, quá hạn hoặc lệch version, Δ hay khóa hòa → dùng `orphanDelta` và khóa hòa cục bộ cho toàn pool trên cùng snapshot, ghi `fragmentationSource=LOCAL`, tăng `ssa_frg_fallback_total` một lần/request. Loại ứng viên vi phạm ràng buộc cứng kể cả khi đối chiếu lỗi |
 
 ### BR-SSA-033 — Phương án thay thế
 | Trường | Nội dung |

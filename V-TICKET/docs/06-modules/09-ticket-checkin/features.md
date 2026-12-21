@@ -110,14 +110,14 @@ Tổng: 57 gạch đầu dòng (45 của M09 + 12 của V.2) — Đã có 20, M�
 |---|---|
 | Tên chức năng | Phát hành vé tự động sau thanh toán |
 | Mô tả | Consumer `booking.order.paid` tạo một vé `ISSUED` cho mỗi `order_item` (một ghế), chủ sở hữu = người mua, `qr_version = 1`, ghi `ticket_ownerships` (`PURCHASE`), phát `ticket.ticket.issued` và WS `ticket.status_changed`. |
-| Mục đích | Bảo đảm mỗi ghế `SOLD` có đúng một vé hợp lệ (INV-002); khách nhận vé ngay. |
+| Mục đích | Bảo đảm mỗi ghế `SOLD` có đúng một vé hợp lệ (INV-002); theo dõi phát hành bất đồng bộ và phục hồi theo WF15. |
 | Actor | Hệ thống (consumer); Customer (nhận) |
 | Điều kiện trước | Đơn `PAID`; `performance_seats` tương ứng `SOLD`. |
 | Điều kiện sau | N vé `ISSUED` cho N item; không vé trùng khi event lặp lại. |
-| Input | Event `booking.order.paid { eventId, orderId, buyerUserId, performanceId, items[{orderItemId, performanceSeatId, ticketTierId}] }`. |
+| Input | [EV-021](../../10-api/domain-events.md). Lấy eventId từ envelope, userId của đơn là người mua. Với từng orderItemId kiểm tra đúng một trong performanceSeatId hoặc zoneInventoryId, đối chiếu tier, section và suất từ snapshot BKG. Thiếu dữ liệu thì dừng cả lô trước khi ghi, chuyển WF15. |
 | Output | `tickets[]` (id, ticketRef, seat, tier), event `ticket.ticket.issued`. |
 | Business Rules | BR-TKT-001, BR-TKT-002, BR-TKT-003, BR-TKT-005, BR-TKT-027 |
-| Main Flow | 1. Nhận event (outbox relay) → 2. Kiểm tra `eventId` đã xử lý chưa (bảng inbox của consumer) → 3. TX: INSERT vé cho từng item (partial unique `order_item_id`, `performance_seat_id`) + ownership + outbox → 4. Thông báo khách. |
+| Main Flow | 1. Nhận event (outbox relay) → 2. Kiểm tra `eventId` đã xử lý chưa (bảng inbox của consumer) → 3. TX: ghi inbox và INSERT vé cho từng item (partial unique `order_item_id`, `performance_seat_id`) + ownership + outbox → 4. Thông báo khách. |
 | Alternative Flow | A1. Event lặp → bỏ qua (idempotent). A2. Suất diễn đã `CANCELLED` khi event tới → vẫn phát hành (giữ INV-002), vé bị thu hồi khi refund batch được duyệt. |
 | Exception Flow | E1. Vi phạm unique `performance_seat_id` (đã có vé hợp lệ khác) → lỗi nghiêm trọng, không commit, alert `TKT_INVARIANT_VIOLATION` (dấu hiệu bán trùng ở MOD-04). E2. DB lỗi → consumer retry với backoff. |
 | Validation | Mọi item thuộc cùng `performanceId` (INV-014); `buyerUserId` tồn tại. |
@@ -134,7 +134,7 @@ Tổng: 57 gạch đầu dòng (45 của M09 + 12 của V.2) — Đã có 20, M�
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Mã QR ký số, động và tĩnh |
-| Mô tả | Token `VT1.<payload b64url>.<chữ ký b64url>`; payload `{"r": ticketRef, "p": mã suất diễn rút gọn, "v": qr_version, "t": cửa sổ thời gian, "k": kid}` — **không PII**. QR động: `t = floor(unixTime/60)`, app tải trước token cho 3 giờ tới để hiển thị khi mất mạng; QR tĩnh: `t = 0` cho PDF. Ký Ed25519, khóa riêng trong secret store, khóa công khai theo `kid`. Super Admin xoay khóa. **Cập nhật theo đặc tả v2 (9.5 "QR thay đổi theo thời gian ở giai đoạn nâng cao")**: Phase 2 chỉ dùng QR tĩnh ký số (`t = 0`) cho cả app và PDF, vô hiệu bằng `qr_version` và trạng thái vé; QR động là Phase 4, bật theo sự kiện bằng `event_policies.dynamic_qr_enabled` (BR-TKT-048). |
+| Mô tả | **Mặc định — Proposed (ADR-021):** token mờ ngẫu nhiên ≥128 bit, DB lưu băm, cổng xác thực online. **Phương án offline (chờ QR-OD-1), mô tả dưới đây chỉ áp dụng nếu PO chọn:** token `VT1.<payload b64url>.<chữ ký b64url>`; payload `{"r": ticketRef, "p": mã suất diễn rút gọn, "v": qr_version, "t": cửa sổ thời gian, "k": kid}` — **không PII**. QR động: `t = floor(unixTime/60)`, app tải trước token cho 3 giờ tới để hiển thị khi mất mạng; QR tĩnh: `t = 0` cho PDF. Ký Ed25519, khóa riêng trong secret store, khóa công khai theo `kid`. Super Admin xoay khóa. **Cập nhật theo đặc tả v2 (9.5 "QR thay đổi theo thời gian ở giai đoạn nâng cao")**: Phase 2 chỉ dùng QR tĩnh ký số (`t = 0`) cho cả app và PDF, vô hiệu bằng `qr_version` và trạng thái vé; QR động là Phase 4, bật theo sự kiện bằng `event_policies.dynamic_qr_enabled` (BR-TKT-048). |
 | Mục đích | Chống làm giả, giảm chia sẻ ảnh chụp, xác minh được cả offline (Phase 2 mở rộng). |
 | Actor | Customer; Super Admin (xoay khóa) |
 | Điều kiện trước | Vé `ISSUED` thuộc khách; có khóa `ACTIVE`. |
@@ -220,7 +220,7 @@ Tổng: 57 gạch đầu dòng (45 của M09 + 12 của V.2) — Đã có 20, M�
 | Main Flow | 1. Quét → 2. Xác minh chữ ký/kid → 3. Tra vé theo `ticketRef` → 4. Kiểm tra version/window/trạng thái/suất/cổng → 5. Trả kết quả màu (xanh/đỏ/vàng). |
 | Alternative Flow | A1. Ghế đang `BLOCKED` do sự cố (vé vẫn hợp lệ) → kết quả `VALID` kèm cảnh báo vàng "Ghế bị khóa do sự cố — hướng dẫn tới quầy hỗ trợ". |
 | Exception Flow | Kết quả từ chối: `INVALID_TOKEN`, `EXPIRED_TOKEN`, `OLD_VERSION`, `VOIDED`, `REVOKED`, `LOCKED`, `ALREADY_CHECKED_IN`, `WRONG_EVENT` (vé của sự kiện khác — bổ sung theo đặc tả v2 9.3), `WRONG_PERFORMANCE` (cùng sự kiện, khác suất), `WRONG_GATE`, `OUTSIDE_WINDOW`, `PERFORMANCE_CANCELLED`. Mọi lượt CHECKIN bị từ chối phát `ticket.checkin.rejected` (không PII) để MOD-20 lưu timeline và FEAT-TKT-021 phát hiện quét bất thường (BR-TKT-046). |
-| Validation | `token` ≤ 512 ký tự, đúng định dạng `VT1.*.*`; `scanId` UUID. |
+| Validation | `token` ≤ 512 ký tự, base64url (token mờ — Proposed, ADR-021; định dạng `VT1.*.*` chỉ khi QR-OD-1 duyệt offline); `scanId` UUID. |
 | Permissions | PERM-TKT-011 `ticket.verify.assigned` |
 | Màn hình liên quan | SCR-TKT-005 |
 | API dự kiến | API-TKT-011 |
@@ -259,7 +259,7 @@ Tổng: 57 gạch đầu dòng (45 của M09 + 12 của V.2) — Đã có 20, M�
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Chống dùng vé nhiều lần (anti double-use) |
-| Mô tả | Tập biện pháp: (1) partial unique `checkins(ticket_id) WHERE result='ACCEPTED'` + cập nhật có điều kiện (online, Phase 2); (2) QR động xoay 60 s chống ảnh chụp (Phase 4); (3) vé cũ `VOIDED` + `qr_version` vô hiệu QR cũ sau cấp lại/chuyển nhượng; (4) offline (Phase 2 mở rộng): gói dữ liệu xác minh + đồng bộ, phát hiện và cảnh báo trùng `DUPLICATE_OFFLINE`; (5) cảnh báo khi một vé bị quét ở ≥ 2 cổng trong 2 phút — quy tắc này nay thuộc bộ quy tắc quét bất thường của FEAT-TKT-021 (BR-TKT-038). |
+| Mô tả | Tập biện pháp: (1) partial unique `checkins(ticket_id) WHERE result='ACCEPTED'` + cập nhật có điều kiện (online, Phase 2); (2) QR động xoay 60 s chống ảnh chụp (Phase 4); (3) vé cũ `VOIDED` + `qr_version` vô hiệu QR cũ sau cấp lại/chuyển nhượng; (4) offline (Phase 2 mở rộng): gói dữ liệu xác minh + đồng bộ, phát hiện và cảnh báo trùng `REJECTED_DUPLICATE_OFFLINE`; (5) cảnh báo khi một vé bị quét ở ≥ 2 cổng trong 2 phút — quy tắc này nay thuộc bộ quy tắc quét bất thường của FEAT-TKT-021 (BR-TKT-038). |
 | Mục đích | Thực thi INV-006 trong mọi điều kiện mạng; định lượng rủi ro khi offline. |
 | Actor | Hệ thống; Staff; Operator (bật offline, xử lý cảnh báo) |
 | Điều kiện trước | Online: không. Offline: Operator bật `gates.offline_enabled`, thiết bị đã tải gói dữ liệu ≤ 30 phút trước. |
@@ -284,22 +284,22 @@ Tổng: 57 gạch đầu dòng (45 của M09 + 12 của V.2) — Đã có 20, M�
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Thu hồi vé (revoke) |
-| Mô tả | Chuyển vé `ISSUED/LOCKED → REVOKED` (không có vé thay thế) khi: refund được duyệt (`payment.refund.approved`), gian lận (Operator/Organizer/Admin, lý do bắt buộc). Cùng transaction, gọi port MOD-04 để trả ghế về `AVAILABLE`/`BLOCKED` theo chính sách — giữ INV-002. |
+| Mô tả | Chuyển vé `ISSUED/LOCKED → REVOKED` (không có vé thay thế) khi: refund được duyệt (`payment.refund.approved`), gian lận (Operator/Organizer/Admin, lý do bắt buộc). Với refund, áp dụng [WF16](../../07-workflows/wf16-order-cancellation-refund.md) và DM-OPEN-02, chưa bật bán lại trước quyết định PO. |
 | Mục đích | Vé không còn quyền vào cửa khi tiền đã được hoàn hoặc vé bất hợp lệ. |
 | Actor | Hệ thống (refund), Operator, Organizer, Admin |
 | Điều kiện trước | Vé `ISSUED` hoặc `LOCKED`. |
-| Điều kiện sau | Vé `REVOKED` (terminal), `revoke_reason`; ghế không còn `SOLD`; event `ticket.ticket.revoked`; QR bị từ chối. |
+| Điều kiện sau | Vé `REVOKED` (terminal), `revoke_reason`; tồn kho xử lý theo WF16 với refund, không suy từ trạng thái vé; event `ticket.ticket.revoked`; QR bị từ chối. |
 | Input | `ticketId`, `reason` (`REFUND`, `PERFORMANCE_CANCELLED`, `FRAUD`, `DISPUTE`), `note`. |
 | Output | `{ ticketId, status: REVOKED }` |
 | Business Rules | BR-TKT-015, BR-TKT-019, BR-TKT-024, BR-TKT-027, BR-TKT-002 |
-| Main Flow | Refund: 1. Nhận `payment.refund.approved` → 2. Tìm vé hợp lệ của các `orderItemIds` → 3. TX: vé `REVOKED` + port MOD-04 `releaseSoldSeat` + outbox. Thủ công: 1. Operator mở SCR-TKT-011 → 2. Chọn lý do + ghi chú → 3. Như bước 3. |
+| Main Flow | Refund: 1. Nhận `payment.refund.approved` → 2. Tìm vé hợp lệ của các `orderItemIds` → 3. TX: vé `REVOKED` + outbox, BKG xử lý tồn kho theo WF16. Thủ công: 1. Operator mở SCR-TKT-011 → 2. Chọn lý do + ghi chú → 3. Như bước 3. |
 | Alternative Flow | A1. Vé đã `CHECKED_IN` khi refund được duyệt (race) → không thu hồi, phát `ticket.ticket.revoke_skipped` để MOD-08 đưa vào đối soát. |
 | Exception Flow | E1. Vé đã `REVOKED/VOIDED` → idempotent, 200 trạng thái hiện tại. E2. Staff gọi → 403 (SOD-05). |
 | Validation | `note` 10–500 ký tự với thu hồi thủ công. |
 | Permissions | PERM-TKT-009 `ticket.revoke` |
 | Màn hình liên quan | SCR-TKT-011 |
 | API dự kiến | API-TKT-008 |
-| Dependencies | MOD-08 (event), MOD-04 (port trả ghế), MOD-02 (`refund_returns_inventory`) |
+| Dependencies | MOD-08 (event), MOD-04 (owner tồn kho), MOD-02 (`refund_returns_inventory`) |
 | Priority | Phase 2 |
 | Acceptance Criteria | AC-TKT-014, AC-TKT-015 |
 | Implementation Status | ⬜ Not Started (Planned) |

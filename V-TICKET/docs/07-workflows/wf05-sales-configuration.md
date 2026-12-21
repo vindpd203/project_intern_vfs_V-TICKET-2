@@ -197,4 +197,4 @@ Sinh tồn kho không phát event cho từng ghế (khối lượng lớn); clie
 - Lý do khóa ghế theo MOD-04 v2: `PRODUCTION`, `INCIDENT`, `QUOTA`, `NOT_FOR_SALE`, `WITHHELD_AFTER_REFUND`, `MAINTENANCE`; ghế khuất tầm nhìn là thuộc tính, ghế giữ cho phục hồi là trạng thái `RECOVERY_HOLD` (D3, D16).
 - Tên loại phê duyệt khuyến mãi ngân sách lớn: MOD-02 dùng `PROMOTION_BUDGET` (BR-EVT-035, BR-EVT-059), loại này chưa có trong registry D9 của MOD-01 (BR-ACC-052) — cần MOD-01/MOD-02 thống nhất.
 - Người duyệt `PRICE_TABLE`/`PRICING_POLICY`: MOD-07 giao Accountant (SCR-PRC-006 ở Finance Portal), còn policy mặc định đề xuất của MOD-01 (BR-ACC-054) ghi "Organizer khác người tạo" — module sở hữu (MOD-07) chốt; luồng này theo MOD-07.
-- `SALES_CLOSED → ON_SALE` khi đợt sau mở lại theo D20; state machine MOD-02 hiện vẫn coi chuyển này không hợp lệ và chỉ vào `SALES_CLOSED` khi không còn đợt tương lai — cần MOD-02 đồng bộ.
+- D20 áp dụng ở Event. Suất khác mở bán đưa Event SALES_CLOSED → ON_SALE. Suất đã đóng không được mở lại (BR-EVT-031, TC-EVT-115).

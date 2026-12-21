@@ -144,4 +144,10 @@ Không bỏ qua file chuẩn nào. Lý thuyết chung: [11-algorithms/dynamic-pr
 | D-PRC-04 | Có dùng tín hiệu dự báo của MOD-11 cho giá theo nhu cầu? | Phase 5, sau khi có mô hình được duyệt; Phase 4 dùng baseline EWMA |
 | D-PRC-05 | Khung pháp lý về định giá động/công bố giá tại Việt Nam | Cần rà soát pháp lý trước khi bật FEAT-PRC-002 cho sự kiện thật |
 | D-PRC-06 | Bộ đếm sử dụng khuyến mãi nằm ở PRC (`pricing_usage_counters`) hay cột trên bảng MOD-02? | PRC sở hữu bộ đếm (module chỉ ghi bảng mình sở hữu); cần cập nhật domain-model và MOD-02 |
-| D-PRC-07 | Ngưỡng duyệt hai bước (Accountant → Admin) cho chính sách giá | Khi `maxIncreaseRatioBp` > 2.000; cấu hình ở `approval_policies` của MOD-01 |
+| D-PRC-07 | Đề xuất chờ [MT-19](../../05-roles-permissions/role-overview.md), không kích hoạt mẫu duyệt hai bước (Accountant → Admin) cho chính sách giá | Khi `maxIncreaseRatioBp` > 2.000; cấu hình ở `approval_policies` của MOD-01 |
+
+### Nghiệm thu lát cắt đầu tiên
+
+Thử TC-PRC-001/002 trước khi ghép [API-PRC-023](api-specification.md) vào hold. Sửa giá sau khi khóa không đổi tổng cũ. Dùng cả hạng FREE, giảm 100% và khu đứng quantity 2. Chặn bật policy phê duyệt chưa khớp MT-19.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

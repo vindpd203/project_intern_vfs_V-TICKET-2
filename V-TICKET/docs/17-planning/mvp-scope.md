@@ -1,7 +1,7 @@
 # Phạm vi theo phase — V-TICKET 2.0
 
 > Tên file giữ `mvp-scope.md` để không làm hỏng liên kết; nội dung thay phạm vi "MVP / P1 / P2" của mindmap gốc (đánh số cũ) bằng **phạm vi theo Phase 0–5** của đặc tả v2 ([spec-v2-mapping.md §2](../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2), ADR-014).
-> Trạng thái: **kế hoạch** — chưa có chức năng nào được triển khai (mọi feature `⬜ Not Started (Planned)`).
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Lộ trình: [roadmap.md](roadmap.md). Task: [product-backlog.md](product-backlog.md). Cập nhật: 20/12/2026.
 
 ## 1. Phân loại 20 module theo phase
@@ -41,12 +41,12 @@ Theo ghi chú cuối mục X của đặc tả: lịch sử giao dịch, kiểm 
 
 | Nền tảng | Dùng cho | Task |
 |---|---|---|
-| `domain_events` append-only + Transactional Outbox (ADR-007) | Mọi domain event; nguồn dữ liệu cho replay MOD-20 ở Phase 5 | TASK-033 |
+| `domain_events` append-only + Transactional Outbox (ADR-007) | Mọi domain event; nguồn dữ liệu cho replay MOD-20 ở Phase 5 | TASK-033a, 033b |
 | `audit_logs` append-only (INV-013) có `correlation_id` (D12) | Hành động nhạy cảm của mọi module; tra cứu/xuất qua MOD-20 ở Phase 5 | TASK-034 |
 | `idempotency_records` + middleware `Idempotency-Key` | Tạo hold/đơn/thanh toán/hoàn tiền (từ Phase 2) | TASK-088 |
-| Khung kiểm thử: Jest, Testcontainers trong CI | Test invariant, permission, concurrency từ Phase 1 | TASK-032 |
+| Khung kiểm thử: Jest trên PostgreSQL service container trong CI (D-VS-12) | Test invariant, permission, concurrency từ Phase 1 | TASK-032 |
 | Giám sát cơ bản: health check, log tập trung có `correlationId`, job nền | Vận hành Phase 1–4 trước khi có monitoring hoàn chỉnh (Phase 5) | TASK-089 |
-| Engine phê duyệt chung MOD-01 (`approval_requests`) | 19 subject type (D9) — duyệt tổ chức, sự kiện ngay Phase 1 | TASK-090, 091 |
+| Engine phê duyệt chung MOD-01 (`approval_requests`) | 21 subject type (D9) — duyệt tổ chức, sự kiện ngay Phase 1 | TASK-090, 091 |
 | Notification Center MOD-14 giai đoạn 1 | Thông báo xác thực, duyệt, mở bán từ Phase 1 | TASK-102 |
 
 ### 2.2. Lát cắt tối thiểu dùng trước phase chính thức
@@ -66,7 +66,7 @@ Theo ghi chú cuối mục X của đặc tả: lịch sử giao dịch, kiểm 
 
 | Trong phạm vi | Ngoài phạm vi phase này |
 |---|---|
-| Bộ tài liệu `docs/01`–`18` + mindmap theo đặc tả v2; PoC-01 concurrency, PoC-02 idempotency, PoC-03 render 50.000 ghế; system design, database, API, wireframe cho Phase 1–2; khung NestJS/React, Docker Compose | PoC-04/05 (đầu Phase 3), PoC-06 (đầu Phase 4), PoC-07 (đầu Phase 5); code chức năng nghiệp vụ |
+| Bộ tài liệu `docs/01`–`18` + mindmap theo đặc tả v2; PoC-01 concurrency, PoC-02 idempotency, PoC-03 render 50.000 ghế; system design, database, API, wireframe cho Phase 1–2; khung Express/React, Docker Compose | PoC-04/05 (đầu Phase 3), PoC-06 (đầu Phase 4), PoC-07 (đầu Phase 5); code chức năng nghiệp vụ |
 
 ### 3.2. Phase 1 — Nền tảng quản lý (MOD-01, 02, 03, 14 cơ bản)
 
@@ -77,6 +77,8 @@ Theo ghi chú cuối mục X của đặc tả: lịch sử giao dịch, kiểm 
 | MAP | Seat Map Studio (`/organizer/studio/...`) đầy đủ thao tác, hàng cong, khu đứng, vùng giá, trạng thái mặc định ghế (`MAINTENANCE`/`RESERVED`), `view_restriction` (thuộc tính, không phải trạng thái — D3), version bất biến (INV-008), kiểm tra sơ đồ, Import/Export JSON |
 | OPS (cơ bản) | Docker Compose, CI, migration, job nền, log, health check, reverse proxy, object storage media, kiểm soát truy cập quản trị, Notification Center in-app + email |
 | Portal | Khung frontend 6 portal; dùng thực tế ở Phase 1: Customer Portal (khám phá), Organizer Portal, Admin Portal |
+
+> **Đã duyệt 21/12/2026 — lát cắt dọc làm trước.** Mục tiêu giao đầu tiên là một đường chạy hết: ACC → EVT → MAP tối thiểu → BKG → PAY mô phỏng → TKT, cộng lõi thuật toán SSA. Lý do: Phase 1 có 114 FEAT, quá sức một người ([báo cáo sẵn sàng kỹ thuật §3](../_audit/TECHNICAL-READINESS-REPORT.md#3-đánh-giá-kiến-trúc)). Các FEAT Phase 1 không nằm trên đường này làm sau lát cắt. Bảng trên và cột Phase trong `features.md` giữ nguyên làm danh mục. Task và FEAT của lát cắt: [product-backlog §6](product-backlog.md#6-lát-cắt-dọc-phase-1) (lập kế hoạch 21/12/2026). Lát cắt không gồm hoàn tiền (D-VS-07).
 
 ### 3.3. Phase 2 — Hoàn thiện hệ thống bán vé (MOD-04, 05, 08, 09)
 
@@ -175,8 +177,10 @@ Tổng ước lượng ≈ 748 SP ≈ 125 tuần cho 1 intern (chỉ Must ≈ 42
 | 2 | Phase 5: TWN chỉ giữ simulator lõi + 1 kịch bản (TASK-016, 069, 070); AIM chỉ giữ khung báo cáo; TTM chỉ timeline + replay (TASK-075) | Trụ cột Simulation vẫn chứng minh được tính tất định |
 | 3 | Phase 4: RCV chỉ 1 kịch bản "đóng khu vực ghế" (bỏ TASK-127); FAE chỉ FIFO/Lottery/Quota (bỏ TASK-128); RSL bỏ TASK-126 | Trụ cột Recovery còn 1 kịch bản như vòng 1 |
 | 4 | Phase 3: FRG chỉ hàm đếm ghế lẻ (bỏ TASK-122); REC chỉ giải thích theo thành phần điểm (bỏ TASK-123); ILP chỉ chạy dataset nhỏ | Đối chiếu yếu hơn |
-| 5 | Phase 2: bỏ TASK-107, 108, 112, 113 (mở rộng checkout, phòng chờ, vé của tôi, cổng); Support (TASK-115) chỉ tạo/đóng yêu cầu | Luồng mua vé lõi giữ nguyên |
+| 5 | Phase 2: bỏ phần còn lại của TASK-107, 112, 113 và TASK-108 (mở rộng checkout, phòng chờ, vé của tôi, cổng); Support (TASK-115) chỉ tạo/đóng yêu cầu. **Không** cắt TASK-107a, 112a, 113a của lát cắt: BR-BKG-040 buộc checkout trước thanh toán, BR-TKT-011 buộc Staff có phân công | Luồng mua vé lõi giữ nguyên |
 | 6 | Phase 1: Studio chỉ giữ TASK-099, 101 (bỏ hình học nâng cao TASK-100); ACC bỏ TASK-092..094 (giữ đăng nhập email + JWT) | Sơ đồ cong/đa hình phải nhập JSON |
+
+Bảng trên áp dụng cho phạm vi đầy đủ. Phương án cắt riêng cho lát cắt dọc: [báo cáo Phase 4 §8](../_audit/IMPLEMENTATION-PLANNING-REPORT.md#8-lịch-và-phương-án-cắt).
 
 Kích hoạt cắt giảm: velocity thực tế < 70% kế hoạch trong 2 sprint liên tiếp ([sprint-planning.md §5](sprint-planning.md#5-quy-tắc-lập-sprint)), hoặc trigger của RISK-001/RISK-023.
 
@@ -187,8 +191,14 @@ Kích hoạt cắt giảm: velocity thực tế < 70% kế hoạch trong 2 sprin
 | 1 | Tài khoản Super Admin/Admin đầu tiên được tạo thế nào? | Seed qua migration có audit (2 Super Admin cho two-person rule SOD-04, theo DM-OPEN-03) | Phase 1 |
 | 2 | Vị trí thư viện allocation (`packages/allocation` theo mindmap gốc, repo chỉ có `V-TICKET/Backend`, `V-TICKET/Frontend`) | Tạm là module thuần trong Backend từ Phase 0; chốt ADR-009 sau PoC-04/05 | Phase 3 |
 | 3 | Redis có cần không? | Theo PoC-01 → ADR-008 | Cuối Phase 0 |
-| 4 | Thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền (DM-OPEN-02, D8) | Còn mở | Phase 2 (TASK-064) |
+| 4 | Thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền (DM-OPEN-02, D8) | ✅ Đã chốt 21/12/2026 — phương án A | Phase 2 (TASK-064) |
 | 5 | Bảo đảm INV-002 khi phát hành lại vé (DM-OPEN-01) | Chốt tại consistency strategy sau PoC-01/02 | Cuối Phase 0 (TASK-020) |
 | 6 | Mang thứ tự hàng đợi sang đợt sau, giới hạn lượt gọi lại (OD-WRM-8, OD-WRM-9) | Còn mở (D17) | Phase 2 (TASK-108) |
 | 7 | MOD-12 tính lại phương án trong giới hạn đã duyệt có cần duyệt lại không (DM-OPEN-05, SOD-02) | Còn mở (D17) | Phase 4 (TASK-067) |
-| 8 | IdP Google thật hay mô phỏng (DM-OPEN-06); nguồn GeoIP (DM-OPEN-07); Caddy hay Nginx (DM-OPEN-08) | Còn mở (D17) | Phase 1 (TASK-092, 093, 089) |
+| 8 | IdP Google thật hay mô phỏng (DM-OPEN-06); nguồn GeoIP (DM-OPEN-07); Caddy hay Nginx (DM-OPEN-08 đã đóng 21/12/2026 theo ADR-022: nginx frontend) | DM-OPEN-06, 07 còn mở (D17) | Phase 1 (TASK-092, 093, 089) |
+| 9 | Thứ tự làm Phase 1 khi 114 FEAT quá sức một người | ✅ Đã chốt 21/12/2026 — lát cắt dọc ACC → EVT → MAP tối thiểu → BKG → PAY mô phỏng → TKT + lõi SSA ([§3.2](#32-phase-1--nền-tảng-quản-lý-mod-01-02-03-14-cơ-bản)) | Phase 4 (lập backlog) |
+| 10 | Các quyết định cần chốt trước từng sprint của lát cắt (D-VS-01..13) | Xem [báo cáo Phase 4 §9](../_audit/IMPLEMENTATION-PLANNING-REPORT.md#9-quyết-định-cần-po) | Theo sprint ở [sprint-planning §3](sprint-planning.md#3-sprint-theo-lát-cắt-dọc) |
+
+### Mốc trình diễn để kiểm chứng, không đổi phạm vi Must
+
+Lát cắt dọc (MS-VS) là phần đầu của mốc này. Hoàn một phần và khu đứng nằm sau lát cắt. Sau PoC nền, đi qua một sự kiện, một suất và sơ đồ đã công bố, một lượt mua và quét vé. Lặp với tranh chấp ghế, hết hạn, trả tiền nhưng lỗi phát hành, hoàn một phần và kiểm tồn. Chạy riêng fixture khu đứng trước khi bật bán loại này. So first-fit và gợi ý nhóm trên cùng snapshot. Ưu tiên hoàn thiện một đường đo được trước khi mở rộng portal. Đây là thứ tự trình diễn đề xuất, chưa thay đổi phase hay cam kết mốc giao. Ghi velocity thực tế sau từng sprint và cập nhật dự báo thay vì coi 125 tuần là lịch cố định.

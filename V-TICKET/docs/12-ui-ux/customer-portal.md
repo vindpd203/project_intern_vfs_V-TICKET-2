@@ -25,10 +25,10 @@ Thanh tab đáy (mobile) / menu ngang (desktop): **Sự kiện · Vé của tôi
 
 - **Trang chủ** `/` — SCR-EVT-016 (khối "Gợi ý cho bạn" SCR-AIM-011, Phase 5)
 - **Sự kiện** `/events` — SCR-EVT-001
-  - Chi tiết `/events/:slug` — SCR-EVT-002 (khối dự báo/nhu cầu SCR-AIM-020)
+  - Chi tiết `/events/:eventSlug` — SCR-EVT-002 (khối dự báo/nhu cầu SCR-AIM-020)
     - Bảng giá công khai `…/performances/:performanceId/prices` — SCR-PRC-008 (Phase 4)
-    - Quy tắc mua công bằng `/events/:eventId/fair-access-rules` — SCR-FAE-018 (Phase 4)
-    - Lottery `/events/:eventId/lotteries/:drawId` — SCR-FAE-003 (Phase 4)
+    - Quy tắc mua công bằng `/events/:eventSlug/fair-access-rules` — SCR-FAE-018 (Phase 4)
+    - Lottery `/events/:eventSlug/lotteries/:drawId` — SCR-FAE-003 (Phase 4)
     - Phòng chờ `…/queue` — SCR-WRM-001 → `…/queue/admitted` SCR-WRM-002
     - **Chọn ghế** `…/seats` — SCR-BKG-001 + sơ đồ SCR-MAP-009, tìm ghế SCR-MAP-017, panel gợi ý SCR-SSA-001/002/008 (Phase 3), SCR-REC-001/002/008 (Phase 3), khối AIM SCR-AIM-021
       - So sánh phương án `…/seats/compare` — SCR-SSA-003; `…/seats/recommendations/compare` — SCR-REC-003
@@ -71,24 +71,24 @@ Thanh tab đáy (mobile) / menu ngang (desktop): **Sự kiện · Vé của tôi
 | SCR-ACC-021 | Mở lại tài khoản đã tự khóa | `/account/reactivate` | GU | [MOD-01](../06-modules/01-account-identity/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-ACC-022 | Xử lý callback Google, liên kết tài khoản | `/auth/callback/google` | GU | [MOD-01](../06-modules/01-account-identity/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-EVT-001 | Danh mục sự kiện công khai, tìm kiếm, lọc, sắp xếp | `/events` | Công khai (mọi role) | [MOD-02](../06-modules/02-event-management/ui-ux.md) | Phase 1 | ⬜ Planned |
-| SCR-EVT-002 | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán,… | `/events/:slug` | Công khai (mọi role) | [MOD-02](../06-modules/02-event-management/ui-ux.md) | Phase 1 | ⬜ Planned |
+| SCR-EVT-002 | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán,… | `/events/:eventSlug` | Công khai (mọi role) | [MOD-02](../06-modules/02-event-management/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-EVT-016 | Trang chủ | `/` | Công khai (mọi role) | [MOD-02](../06-modules/02-event-management/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-EVT-017 | Sự kiện yêu thích, BTC đang theo dõi, đăng ký thông báo mở bán | `/me/events` | CU, OR, VM, ST, AC, OP, AN, AD, SA | [MOD-02](../06-modules/02-event-management/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-MAP-009 | Seat Map Viewer / Customer Seat Viewer | nhúng | Công khai (mọi role) | [MOD-03](../06-modules/03-seat-map-engine/ui-ux.md) | Phase 1 | ⬜ Planned |
-| SCR-MAP-017 | Thanh lọc, tìm ghế và thẻ thông tin ghế | `/events/:eventId/performances/:performanceId/seats` (nhúng) | GU, CU, ST | [MOD-03](../06-modules/03-seat-map-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
+| SCR-MAP-017 | Thanh lọc, tìm ghế và thẻ thông tin ghế | `/events/:eventSlug/performances/:performanceId/seats` (nhúng) | GU, CU, ST | [MOD-03](../06-modules/03-seat-map-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-BKG-001 | Chọn ghế (ghế có số + khu đứng) | `/events/:eventSlug/performances/:performanceId/seats` | GU, CU | [MOD-04](../06-modules/04-booking-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-BKG-002 | Giỏ hàng & checkout (giỏ → người tham dự → xác nhận) | `/checkout/:holdId` | CU | [MOD-04](../06-modules/04-booking-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-BKG-003 | Chi tiết đơn | `/me/orders/:orderId` | CU | [MOD-04](../06-modules/04-booking-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-BKG-004 | Lịch sử mua vé | `/me/orders` | CU | [MOD-04](../06-modules/04-booking-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-BKG-005 | Thanh đếm ngược + modal trạng thái hold | nhúng | CU | [MOD-04](../06-modules/04-booking-engine/ui-ux.md) | Phase 2 | ⬜ Planned |
-| SCR-WRM-001 | Phòng chờ | `/events/:eventId/performances/:performanceId/queue` | GU, CU | [MOD-05](../06-modules/05-virtual-waiting-room/ui-ux.md) | Phase 2 | ⬜ Planned |
-| SCR-WRM-002 | Đến lượt bạn | `/events/:eventId/performances/:performanceId/queue/admitted` | GU, CU | [MOD-05](../06-modules/05-virtual-waiting-room/ui-ux.md) | Phase 2 | ⬜ Planned |
-| SCR-SSA-001 | Panel "Gợi ý chỗ ngồi" | `/events/:eventId/performances/:performanceId/seats` (nhúng) | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
+| SCR-WRM-001 | Phòng chờ | `/events/:eventSlug/performances/:performanceId/queue` | GU, CU | [MOD-05](../06-modules/05-virtual-waiting-room/ui-ux.md) | Phase 2 | ⬜ Planned |
+| SCR-WRM-002 | Đến lượt bạn | `/events/:eventSlug/performances/:performanceId/queue/admitted` | GU, CU | [MOD-05](../06-modules/05-virtual-waiting-room/ui-ux.md) | Phase 2 | ⬜ Planned |
+| SCR-SSA-001 | Panel "Gợi ý chỗ ngồi" | `/events/:eventSlug/performances/:performanceId/seats` (nhúng) | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-SSA-002 | Phương án trên sơ đồ | nhúng | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
-| SCR-SSA-003 | So sánh phương án | `/events/:eventId/performances/:performanceId/seats/compare` | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
+| SCR-SSA-003 | So sánh phương án | `/events/:eventSlug/performances/:performanceId/seats/compare` | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-SSA-008 | Dialog "Ghế vừa thay đổi" | nhúng | CU | [MOD-06](../06-modules/06-smart-seat-allocation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-PRC-007 | Panel giá và ưu đãi ở checkout | `/checkout/:holdId` (nhúng) | CU | [MOD-07](../06-modules/07-dynamic-pricing/ui-ux.md) | Phase 4 | ⬜ Planned |
-| SCR-PRC-008 | Bảng giá công khai | `/events/:eventId/performances/:performanceId/prices` | Công khai (mọi role) | [MOD-07](../06-modules/07-dynamic-pricing/ui-ux.md) | Phase 4 | ⬜ Planned |
+| SCR-PRC-008 | Bảng giá công khai | `/events/:eventSlug/performances/:performanceId/prices` | Công khai (mọi role) | [MOD-07](../06-modules/07-dynamic-pricing/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-PRC-009 | Voucher của tôi | `/me/vouchers` | — | [MOD-07](../06-modules/07-dynamic-pricing/ui-ux.md) | Phase 4 | ⚠️ Deprecated (ADR-014) |
 | SCR-PRC-018 | Panel "Giá đã chốt" trong chi tiết đơn | `/me/orders/:orderId` (nhúng) | CU | [MOD-07](../06-modules/07-dynamic-pricing/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-PAY-001 | Ví của tôi | `/me/wallet` | CU | [MOD-08](../06-modules/08-wallet-payment/ui-ux.md) | Phase 2 | ⬜ Planned |
@@ -106,7 +106,7 @@ Thanh tab đáy (mobile) / menu ngang (desktop): **Sự kiện · Vé của tôi
 | SCR-TKT-019 | Yêu cầu hỗ trợ của tôi (Customer) | `/me/support` | CU | [MOD-09](../06-modules/09-ticket-checkin/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-TKT-020 | Tạo yêu cầu / khiếu nại (Customer) | `/me/support/new` | CU | [MOD-09](../06-modules/09-ticket-checkin/ui-ux.md) | Phase 2 | ⬜ Planned |
 | SCR-TKT-021 | Chi tiết yêu cầu (Customer) | `/me/support/:caseId` | CU | [MOD-09](../06-modules/09-ticket-checkin/ui-ux.md) | Phase 2 | ⬜ Planned |
-| SCR-RSL-001 | Marketplace vé bán lại của suất diễn | `/events/:eventId/performances/:performanceId/resale` | GU, CU | [MOD-10](../06-modules/10-resale-marketplace/ui-ux.md) | Phase 4 | ⬜ Planned |
+| SCR-RSL-001 | Marketplace vé bán lại của suất diễn | `/events/:eventSlug/performances/:performanceId/resale` | GU, CU | [MOD-10](../06-modules/10-resale-marketplace/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-RSL-002 | Chi tiết listing | `/resale/listings/:listingId` | GU, CU | [MOD-10](../06-modules/10-resale-marketplace/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-RSL-003 | Đăng bán vé | `/me/tickets/:ticketId/resell` | CU | [MOD-10](../06-modules/10-resale-marketplace/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-RSL-004 | Listing & bán lại của tôi | `/me/listings` | CU | [MOD-10](../06-modules/10-resale-marketplace/ui-ux.md) | Phase 4 | ⬜ Planned |
@@ -119,17 +119,17 @@ Thanh tab đáy (mobile) / menu ngang (desktop): **Sự kiện · Vé của tôi
 | SCR-RCV-008 | Đề xuất cho khách | `/me/recovery-offers/:offerId` | CU | [MOD-12](../06-modules/12-adaptive-recovery/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-OPS-012 | Notification Inbox | `/me/notifications` | CU, OR, VM, ST, AC, OP, AN, AD, SA | [MOD-14](../06-modules/14-infrastructure-devops/ui-ux.md) | Phase 1 | ⬜ Planned |
 | SCR-OPS-013 | Maintenance Page | `/maintenance` | Công khai (mọi role) | [MOD-14](../06-modules/14-infrastructure-devops/ui-ux.md) | Phase 2 | ⬜ Planned |
-| SCR-GSO-001 | Yêu cầu "Chỗ tốt nhất" | `/events/:eventId/performances/:performanceId/best-available` | CU | [MOD-15](../06-modules/15-global-seat-optimization/ui-ux.md) | Phase 3 | ⬜ Planned |
+| SCR-GSO-001 | Yêu cầu "Chỗ tốt nhất" | `/events/:eventSlug/performances/:performanceId/best-available` | CU | [MOD-15](../06-modules/15-global-seat-optimization/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-GSO-002 | Kết quả phân bổ của tôi | `/me/allocations/:itemId` | CU | [MOD-15](../06-modules/15-global-seat-optimization/ui-ux.md) | Phase 3 | ⬜ Planned |
-| SCR-FAE-003 | Đăng ký lottery (khách) | `/events/:eventId/lotteries/:drawId` | GU, CU | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
+| SCR-FAE-003 | Đăng ký lottery (khách) | `/events/:eventSlug/lotteries/:drawId` | GU, CU | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-FAE-004 | Lottery của tôi | `/me/lotteries` | CU | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-FAE-005 | Kiểm chứng công khai | `/lotteries/:drawId/verify` | Công khai (mọi role) | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-FAE-015 | Khiếu nại của tôi | `/me/appeals` | CU | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
 | SCR-FAE-016 | Trạng thái truy cập của tôi | `/me/access-status` | CU | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
-| SCR-FAE-018 | Quy tắc mua vé công bằng (công khai) | `/events/:eventId/fair-access-rules` | Công khai (mọi role) | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
-| SCR-REC-001 | Panel "Ghế gợi ý cho bạn" | `/events/:eventId/performances/:performanceId/seats` (nhúng) | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
+| SCR-FAE-018 | Quy tắc mua vé công bằng (công khai) | `/events/:eventSlug/fair-access-rules` | Công khai (mọi role) | [MOD-16](../06-modules/16-fair-access-engine/ui-ux.md) | Phase 4 | ⬜ Planned |
+| SCR-REC-001 | Panel "Ghế gợi ý cho bạn" | `/events/:eventSlug/performances/:performanceId/seats` (nhúng) | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-REC-002 | Drawer "Vì sao gợi ý?" | nhúng | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
-| SCR-REC-003 | So sánh phương án | `/events/:eventId/performances/:performanceId/seats/recommendations/compare` | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
+| SCR-REC-003 | So sánh phương án | `/events/:eventSlug/performances/:performanceId/seats/recommendations/compare` | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-REC-004 | Sở thích chỗ ngồi | `/me/preferences/seating` (nhúng) | CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
 | SCR-REC-008 | Thử tình huống (What-if) | nhúng | GU, CU | [MOD-18](../06-modules/18-explainable-recommendation/ui-ux.md) | Phase 3 | ⬜ Planned |
 <!-- GEN:screens-Customer:end -->
@@ -212,8 +212,9 @@ Mọi tài khoản đã xác thực email là `CUSTOMER`, nên Customer Portal l
 
 | ID | Nội dung |
 |---|---|
-| UI-OD-01 | Slug hay UUID trong route sự kiện ([navigation.md §4.2](navigation.md#42-chuẩn-hóa-route-trước-khi-dựng-router)) |
+| UI-OD-01 | Đã chuẩn hóa eventSlug tại [navigation](navigation.md) |
 | UI-OD-03 | Gia hạn hold cho khách có nhu cầu tiếp cận ([design-principles.md](design-principles.md#5-quyết-định-mở)) |
-| UI-OD-11 | Hợp nhất panel gợi ý MOD-06 (SCR-SSA-001) và MOD-18 (SCR-REC-001) trên trang chọn ghế — đề xuất một panel: MOD-06 sinh phương án, MOD-18 cung cấp giải thích; cần chủ module quyết định trước wireframe |
+| UI-OD-11 | Một panel, SSA cung cấp thứ tự, REC bổ sung lý do theo candidateId khi khả dụng. Nếu REC lỗi, giữ kết quả SSA và cho phép chọn thủ công |
 | UI-OD-12 | Có làm ứng dụng di động gốc hay chỉ web responsive/PWA (mindmap chỉ nêu React web) |
+| FE-OD-01 | Snapshot ghế (MOD-04) chưa ghép được với tọa độ layout (MOD-03) — chặn trang chọn ghế SCR-BKG-001 tới khi chốt ([websocket-events WS-10](../10-api/websocket-events.md#5-điểm-chưa-thống-nhất), [frontend-architecture §10](frontend-architecture.md#10-quyết-định-mở)) |
 | UI-OD-30 | Nhóm hiển thị của `RECOVERY_HOLD` cho khách: "Không mở bán" — **đã xử lý (vòng 2)** ([design-system §7](design-system.md#7-quyết-định-mở)) |

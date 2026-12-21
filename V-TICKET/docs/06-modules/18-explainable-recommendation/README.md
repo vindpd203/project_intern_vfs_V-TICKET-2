@@ -91,3 +91,7 @@ Upstream: SSA, FRG (qua SSA), MAP, BKG, PRC, EVT, WRM, ACC (kể cả engine ph�
 | [benchmark-plan.md](benchmark-plan.md) | Kế hoạch đo (chưa có kết quả) |
 
 Lý thuyết chọn ghế dùng chung: [11-algorithms/seat-selection.md](../../11-algorithms/seat-selection.md). Không bỏ qua file chuẩn nào.
+
+## Kiểm tra giải thích
+
+Đối chiếu [vector SSA](../06-smart-seat-allocation/algorithms.md) với tổng đóng góp trước làm tròn. Hiển thị rõ tiêu chí bị bỏ và chế độ ưu tiên giá hoặc khoảng cách. Không suy từ điểm hiển thị rằng ghế được giữ. Lịch sử allocation dùng [AllocationHistoryPort](../06-smart-seat-allocation/data-model.md) nguồn REC, không truy cập trực tiếp repository SSA.

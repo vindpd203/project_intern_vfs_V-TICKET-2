@@ -115,3 +115,11 @@
 | Recovery | 3 |
 | Performance | 1 |
 | **Tổng** | **94** (TC-TTM-001..094) |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-020 | NFR-029 | Tái dựng toàn bộ đơn mẫu gồm 0 đồng, hết hạn, hoàn một phần từ domain events | Khớp trạng thái và số tiền với dữ liệu chuẩn của từng đơn | Planned |

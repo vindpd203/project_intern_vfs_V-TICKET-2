@@ -53,7 +53,7 @@
 | 31 | Bút toán / Dòng hạch toán | Journal Entry / Ledger Posting | Một nghiệp vụ kế toán (entry) gồm nhiều dòng ghi Nợ/Có (posting) | PAY, `journal_entries`, `ledger_postings` |
 | 32 | Đối soát | Reconciliation | So khớp payment, refund, sổ cái và đơn hàng để phát hiện sai lệch; phát `payment.reconciliation.discrepancy_found` khi có chênh lệch | PAY, `reconciliation_runs` |
 | 32a | Thanh quyết toán | Settlement | Chốt số tiền phải trả cho ban tổ chức sau sự kiện (doanh thu trừ phí, hoàn tiền), cần phê duyệt qua engine MOD-01 (loại `SETTLEMENT`); hoàn tất phát `payment.settlement.completed` | PAY, `settlements`, `settlement_lines` |
-| 32b | Thanh toán thiếu vé | Orphan Payment | Thanh toán `SUCCEEDED` nhưng đơn không có vé/đơn không hợp lệ; phát `payment.payment.orphaned` để xử lý (WF-GEN-015) | PAY, TKT, TTM |
+| 32b | Thanh toán thiếu vé | Orphan Payment | Thanh toán `SUCCEEDED` cho đơn đã `PAID` nhưng thiếu vé hợp lệ; phát `payment.payment.orphaned` để xử lý (WF-GEN-015). Thanh toán muộn cho đơn `EXPIRED`/`CANCELLED` là `LATE_PAYMENT`, tự hoàn theo WF-GEN-014 và **không** phát sự kiện này | PAY, TKT, TTM |
 | 33 | Vé | Ticket | Quyền vào cửa cho một ghế (hoặc một chỗ khu đứng) của một suất diễn. Trạng thái: `ISSUED`, `CHECKED_IN`, `LOCKED` (`lock_reason` ∈ `RESALE`, `TRANSFER`, `RECOVERY`; “vé đang chuyển nhượng” của đặc tả = `LOCKED` với `TRANSFER`/`RESALE`), `VOIDED` (có vé thay thế), `REVOKED` (không có vé thay thế) | TKT, `tickets` |
 | 34 | Chủ sở hữu vé | Ticket Ownership | Người giữ vé hiện tại (đúng một — INV-007) và lịch sử sở hữu | TKT, `ticket_ownerships` |
 | 35 | Soát vé / Check-in | Check-in | Xác nhận vé tại cổng; mỗi vé chỉ một lần thành công/suất diễn trừ khi bật re-entry (INV-006) | TKT, `checkins` |
@@ -89,7 +89,7 @@
 | 55 | Phân mảnh ghế | Seat Fragmentation | Mức độ ghế trống bị chia thành các đoạn ngắn; đo bằng fragmentation snapshot | FRG, `fragmentation_snapshots` |
 | 56 | Tỷ lệ lấp đầy | Occupancy Rate | Ghế `SOLD` / ghế bán được (không tính `BLOCKED`) | KPI-06 |
 | 57 | Gợi ý ghế có giải thích | Explainable Seat Recommendation | Gợi ý ghế kèm đóng góp từng tiêu chí vào điểm, giúp khách hiểu lý do | MOD-18, `recommendation_logs` |
-| 58 | Cửa sổ trượt + tổng tiền tố | Sliding Window + Prefix Sum | Kỹ thuật tìm k ghế liền nhau có tổng điểm tốt nhất trên một hàng trong O(n) | [seat-selection.md](../11-algorithms/seat-selection.md) |
+| 58 | Cửa sổ trượt + tổng tiền tố | Sliding Window + Prefix Sum | Kỹ thuật nâng cấp (I1) tìm k ghế liền nhau có tổng điểm tốt nhất trên một hàng trong O(n); baseline MVP là quét cửa sổ B1′, chỉ dùng prefix sum khi p95 đo được > 50 ms (ADR-009 Proposed) | [seat-selection.md](../11-algorithms/seat-selection.md) |
 | 59 | Quy hoạch nguyên tuyến tính | Integer Linear Programming (ILP) | Mô hình tối ưu chính xác, giải bằng OR-Tools để đối chiếu heuristic | GSO |
 | 60 | Timeout + fallback | Timeout + Fallback Greedy | Thuật toán tối ưu bị cắt khi quá thời gian, trả kết quả greedy để không chặn đặt vé (rủi ro R05) | SSA, GSO |
 | 61 | Ghép cặp hai phía | Bipartite Matching / Hungarian | Ghép khách bị ảnh hưởng với ghế thay thế tối thiểu chi phí | RCV, PoC-06 |

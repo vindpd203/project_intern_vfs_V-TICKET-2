@@ -1,6 +1,6 @@
 # Error Handling — V-TICKET 2.0
 
-> Chiến lược phân loại, ánh xạ, retry và hiển thị lỗi. **Đề xuất** — chưa có code.
+> Chiến lược phân loại, ánh xạ, retry và hiển thị lỗi. **Đề xuất**.
 > Danh mục mã lỗi chính thức: [10-api/error-codes.md](../10-api/error-codes.md). Mã trong file này là **ví dụ minh họa**; nếu khác, `error-codes.md` thắng.
 > Nguyên tắc nền: checklist Error Handling trong báo cáo [Day 1 §4.2](../../../report/Day1_18_12_2026.md).
 
@@ -14,7 +14,7 @@
 
 ## 2. Ánh xạ sang problem+json (RFC 9457)
 
-Exception filter toàn cục là **nơi duy nhất** tạo response lỗi. Định dạng:
+Error middleware cuối chuỗi Express là **nơi duy nhất** tạo response lỗi — **Current:** `problemHandler` trong `Backend/src/shared/presentation/http/problem-handler.ts` (map `DomainError`, `ZodError`, JSON hỏng; còn lại `GEN_INTERNAL_ERROR` 500 và `console.error`). Khoảng trống so với định dạng đích dưới đây: chưa sinh `traceId` (cần middleware request-id/OTel trước module thứ hai), `type` dùng `https://docs.v-ticket.local/errors/<code>`, `title` hiện là `code`. Định dạng đích:
 
 ```json
 {
@@ -69,7 +69,8 @@ Kiểm bằng lint: `no-empty`, `@typescript-eslint/no-floating-promises`, `@typ
 
 | Tình huống | Ai retry | Chính sách đề xuất | Điều kiện an toàn |
 |---|---|---|---|
-| PostgreSQL serialization failure / deadlock trong transaction giữ ghế | Backend (use case) | Tối đa 3 lần, backoff 20–100 ms có jitter | Toàn bộ transaction chạy lại từ đầu; không retry từng câu lệnh |
+| PostgreSQL serialization failure / deadlock trong transaction giữ ghế | Backend (use case) | Tối đa 3 lần, backoff 20–100 ms có jitter | Toàn bộ transaction chạy lại từ đầu; không retry từng câu lệnh. **Current:** `withTransaction` chưa retry — thêm một lần ở `shared/infrastructure/database/postgres.ts` (SQLSTATE `40001`, `40P01`), không thêm ở từng module |
+| `lock_timeout` / `statement_timeout` (`55P03`, `57014`) | Backend | Không retry trong request; trả 503 `GEN_SERVICE_UNAVAILABLE` + `Retry-After` | Đặt bằng `SET LOCAL` trong TX hot path (BKG T1: 2 s / 5 s) |
 | Mất kết nối DB, 503 | Client | Exponential backoff + jitter, tối đa 3 lần, tôn trọng `Retry-After` | Chỉ với GET hoặc request có `Idempotency-Key` |
 | Tạo hold / đơn / thanh toán / hoàn tiền | Client | Retry **cùng** `Idempotency-Key` | Server trả lại kết quả đã lưu trong `idempotency_records` thay vì thực hiện lại |
 | Provider thanh toán timeout | Payment (backend) | **Hỏi trạng thái** (`getStatus`) trước; chỉ gửi lại `charge` với cùng khóa idempotent của provider | Không bao giờ tạo `payment_attempt` mới khi chưa biết attempt cũ thất bại (INV-004) |
@@ -86,6 +87,8 @@ Kiểm bằng lint: `no-empty`, `@typescript-eslint/no-floating-promises`, `@typ
 | `COMPLETED`, hash payload trùng | Trả lại đúng response đã lưu (kể cả response lỗi nghiệp vụ 4xx) |
 | `COMPLETED`, hash payload khác | 422 `GEN_IDEMPOTENCY_KEY_REUSED` |
 | Lỗi 5xx giữa chừng | Bản ghi bị rollback cùng transaction → request sau được xử lý lại |
+
+**Use case nhiều transaction hoặc gọi hệ thống ngoài** (API-PAY-004 với `SIM_CARD`, API-PAY-002): không thể rollback bản ghi cùng toàn bộ luồng. Quy tắc (Proposed): TX đầu ghi `IN_PROGRESS` (`locked_until` 30 s) **cùng** bản ghi nghiệp vụ có khóa unique (`payments` partial unique theo đơn); gọi provider ngoài TX; TX cuối ghi `COMPLETED` + response. Crash giữa chừng → sau `locked_until` request lặp lại được xử lý tiếp **từ bản ghi nghiệp vụ đã có** (đọc payment/attempt, `getStatus`), không tạo payment/attempt mới. An toàn nằm ở unique nghiệp vụ, không ở bảng idempotency.
 
 Thời hạn lưu bản ghi: đề xuất 24 giờ (quyết định mở, ghi tại [transaction-strategy](../09-database/transaction-strategy.md)). Kiểm chứng: [concurrency-testing](../14-testing/concurrency-testing.md).
 

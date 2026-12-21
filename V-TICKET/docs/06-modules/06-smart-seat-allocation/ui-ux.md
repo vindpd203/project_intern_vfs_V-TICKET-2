@@ -6,9 +6,9 @@
 
 | SCR | Tên | Portal | Route | Roles | APIs |
 |---|---|---|---|---|---|
-| SCR-SSA-001 | Panel "Gợi ý chỗ ngồi" | Customer Portal | `/events/{eventId}/performances/{performanceId}/seats?panel=suggest` | Customer | API-SSA-001, 010 |
+| SCR-SSA-001 | Panel "Gợi ý chỗ ngồi" | Customer Portal | `/events/:eventSlug/performances/:performanceId/seats?panel=suggest` | Customer | API-SSA-001, 010 |
 | SCR-SSA-002 | Phương án trên sơ đồ | Customer Portal | cùng route, `&requestId={id}` | Customer | API-SSA-003, 012, 013, hold MOD-04 |
-| SCR-SSA-003 | So sánh phương án | Customer Portal | `/events/{eventId}/performances/{performanceId}/seats/compare?requestId=&options=` | Customer | API-SSA-002, 004, 013 |
+| SCR-SSA-003 | So sánh phương án | Customer Portal | `/events/:eventSlug/performances/:performanceId/seats/compare?requestId=&options=` | Customer | API-SSA-002, 004, 013 |
 | SCR-SSA-004 | Chính sách phân bổ sự kiện | Organizer Portal | `/organizer/events/{eventId}/allocation-policy` | Organizer (sửa); Venue Manager, Analyst, Operator (xem) | API-SSA-005, 006, 011 |
 | SCR-SSA-005 | Nhật ký & chỉ số gợi ý | Organizer Portal; Operations Center | `/organizer/events/{eventId}/allocation-insights`; Analyst/Operator: `/ops/analytics/allocation?performanceId=` | Organizer, Analyst, Operator | API-SSA-008, 009 |
 | SCR-SSA-006 | Điều khiển gợi ý (kill switch) | Operations Center | `/ops/performances/{performanceId}/allocation` | Operator; Organizer (qua SCR-SSA-004 tab "Vận hành") | API-SSA-007, 009 |

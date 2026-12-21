@@ -158,7 +158,7 @@
 ### AC-BKG-018 — Không bán trùng khi tranh chấp cực đại (mục tiêu nghiên cứu)
 - **Given** 1 ghế AVAILABLE và 10.000 request giữ đồng thời (kịch bản mục tiêu, chưa đạt)
 - **When** mọi request hoàn tất
-- **Then** đúng 1 request nhận 201; còn lại 409/503; DB có đúng 1 hold active chứa ghế đó và 0 vi phạm unique index.
+- **Then** đúng 1 request nhận 201; 9.999 request còn lại nhận 409, 0 response 5xx (một 503 là FAIL của C01; trần 5xx ≤ 0,1% chỉ áp cho stress L6), có barrier khởi động và log chồng lấp chứng minh request chạy đồng thời ([concurrency-testing C01](../../14-testing/concurrency-testing.md)); DB có đúng 1 hold active chứa ghế đó và 0 vi phạm unique index.
 
 ### AC-BKG-019 — Idempotency
 - **Given** request tạo hold/đơn đã thành công với key K
@@ -183,7 +183,7 @@
 ### AC-BKG-023 — Thanh toán muộn
 - **Given** hold đã `EXPIRED`
 - **When** nhận `payment.payment.succeeded` cho đơn đó
-- **Then** không ghế nào đổi trạng thái, đơn vẫn `EXPIRED`, BKG gọi port `refundLatePayment(paymentId)` của MOD-08 (idempotent) để hoàn tiền; khách thấy thông báo hoàn tiền tự động.
+- **Then** không ghế nào đổi trạng thái, đơn vẫn `EXPIRED`, BKG ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY (idempotent) để hoàn tiền; khách thấy thông báo hoàn tiền tự động.
 
 ### AC-BKG-024 — Reconcile mất event
 - **Given** payment `SUCCEEDED` ở MOD-08 nhưng đơn còn `PENDING_PAYMENT` và hold còn trong hạn deadline tại thời điểm `succeeded_at`
@@ -369,3 +369,12 @@
 - **Given** suất diễn P thuộc tổ chức X
 - **When** Organizer Y, Venue Manager của địa điểm, Customer gọi API-BKG-032 cho P
 - **Then** Organizer Y: 404 `BKG_PERFORMANCE_NOT_FOUND`; Venue Manager: 403; Customer: 403; không đơn nào được tạo.
+
+### Kiểm tra bổ sung cho FEAT-BKG-015 và FEAT-BKG-028
+
+Với đơn miễn phí đã xác nhận nhưng thiếu vé, khi R5 chạy lặp thì mỗi item chỉ có tối đa một vé hợp lệ. Nếu vượt ngưỡng thử lại, chỉ một bất thường mở cho đơn và loại lỗi, ghế vẫn gắn đơn. Không phát sinh payment, refund hay khôi phục voucher tự động. Xem [WF15](../../07-workflows/wf15-paid-without-ticket.md).
+
+### H2 và BR-BKG-015 · Kiểm hạn dưới tranh chấp
+
+- Hai session DB, session A khóa dòng không sửa, B bắt đầu trước expires_at 100 ms, A nhả sau 300 ms. B phải từ chối BKG_HOLD_EXPIRED, không ghi payment hay event bắt đầu. Lặp với đồng hồ tại đúng hạn và ngay trước hạn, chỉ lần trước hạn có thể vào PAYMENT_PENDING.
+- Khi đã PAYMENT_PENDING, dùng succeeded_at do PAY xác nhận, không dùng giờ giao callback. Trong hạn và đúng chủ thì chuyển một lần. Đã EXPIRED thì WF14, kể cả khi nhận lại cùng callback. Dừng relay sau commit rồi giao lặp, một refund theo paymentId.

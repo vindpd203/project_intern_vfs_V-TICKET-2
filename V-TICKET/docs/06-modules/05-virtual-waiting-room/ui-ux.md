@@ -8,8 +8,8 @@ Route theo 6 portal của đặc tả v2 ([spec-v2-mapping.md §7](../../04-requ
 
 | SCR | Tên | Portal | Route | Roles | Phase |
 |---|---|---|---|---|---|
-| SCR-WRM-001 | Phòng chờ | Customer Portal | `/events/:eventId/performances/:performanceId/queue` | Guest, Customer | Phase 2 |
-| SCR-WRM-002 | Đến lượt bạn | Customer Portal | `/events/:eventId/performances/:performanceId/queue/admitted` | Customer (Guest → đăng nhập) | Phase 2 |
+| SCR-WRM-001 | Phòng chờ | Customer Portal | `/events/:eventSlug/performances/:performanceId/queue` | Guest, Customer | Phase 2 |
+| SCR-WRM-002 | Đến lượt bạn | Customer Portal | `/events/:eventSlug/performances/:performanceId/queue/admitted` | Customer (Guest → đăng nhập) | Phase 2 |
 | SCR-WRM-003 | Cấu hình phòng chờ | Organizer Portal | `/organizer/events/:eventId/performances/:performanceId/queue` | Organizer, Operator | Phase 2 |
 | SCR-WRM-004 | Dashboard hàng đợi (vận hành) | Operations Center | `/ops/queues/:roomId` | Operator; Analyst, Admin, Super Admin (chỉ đọc) | Phase 2 |
 | SCR-WRM-005 | Entry và tín hiệu bất thường | Operations Center | `/ops/queues/:roomId/entries` | Operator; Admin, Super Admin (chỉ đọc) | Phase 2 |
@@ -138,3 +138,5 @@ Route theo 6 portal của đặc tả v2 ([spec-v2-mapping.md §7](../../04-requ
 | Responsive | Desktop-first; tablet xếp tiles 2 cột |
 | Navigation | ← SCR-WRM-003; → báo cáo sự kiện (Organizer Portal) |
 | APIs | API-WRM-011, API-WRM-017 |
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.

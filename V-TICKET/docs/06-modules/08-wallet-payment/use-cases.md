@@ -44,11 +44,11 @@ flowchart LR
 |---|---|
 | Actors | Customer; MOD-04; `SimulatedProvider` |
 | Trigger | Khách bấm "Thanh toán" ở SCR-PAY-002 |
-| Preconditions | Đơn `PENDING_PAYMENT` của khách; hold `ACTIVE` còn ≥ 10 s; chưa có payment `PENDING/SUCCEEDED` |
+| Preconditions | Đơn `PENDING_PAYMENT` của khách; hold `ACTIVE` còn ≥ 15 s (Proposed, ADR-017); chưa có payment `PENDING/SUCCEEDED` |
 | Postconditions | Payment `SUCCEEDED` + entry vào escrow + event → đơn `PAID` (MOD-04) → vé (MOD-09); hoặc payment `FAILED` |
 | Main Flow | 1. Chọn phương thức → 2. PAY lấy số tiền từ MOD-04 → 3. MOD-04 chuyển hold `PAYMENT_PENDING` → 4. Tạo payment + attempt → 5. Ví: trừ tiền ngay; thẻ giả lập: chờ callback → 6. Ghi entry + outbox → 7. UI nhận WS `payment.status_changed` |
 | Alternative | A1. Attempt lỗi, còn TTL → thử lại (≤ 3). A2. Callback trong grace 120 s → vẫn `PAID` |
-| Exception | E1. Hold < 10 s. E2. Đơn hết hạn. E3. Không đủ số dư. E4. Đã có payment đang xử lý. E5. Thành công muộn → UC-PAY-003 |
+| Exception | E1. Hold < 15 s bị chặn từ checkout MOD-04 (API-BKG-029), PAY không phát mã riêng. E2. Đơn/hold hết hạn → `PAY_ORDER_NOT_PAYABLE`. E3. Không đủ số dư. E4. Đã có payment đang xử lý. E5. Thành công muộn → UC-PAY-003 |
 | Business Rules | BR-PAY-003, 005, 006, 007, 008, 009, 012, 030, 035 |
 | Permissions | PERM-PAY-003, PERM-PAY-004 |
 | Requirements | FR-PAY-002, FR-PAY-003 |
@@ -62,7 +62,7 @@ flowchart LR
 | Trigger | Provider báo `SUCCEEDED` sau khi đơn `EXPIRED/CANCELLED` (callback hoặc `getStatus`) |
 | Preconditions | Payment `PENDING` với `providerRef` |
 | Postconditions | Payment `SUCCEEDED`; refund `LATE_PAYMENT` `SUCCEEDED`; khách được thông báo; ghế **không** được bán cho khách này |
-| Main Flow | 1. Ghi payment `SUCCEEDED` + entry vào escrow → 2. MOD-04 thấy đơn không thể `PAID` → gọi `refundLatePayment` → 3. Refund tự duyệt, hoàn theo phương thức gốc → 4. Thông báo |
+| Main Flow | 1. Ghi payment `SUCCEEDED` + entry vào escrow → 2. MOD-04 thấy đơn không thể `PAID` → ghi outbox, sau commit giao command `RefundLatePayment` cho PAY → 3. Refund tự duyệt, hoàn theo phương thức gốc → 4. Thông báo |
 | Alternative | A1. MOD-04 không phản hồi → đối soát phát hiện `ORPHAN_PAYMENT` sau 15 phút → tự tạo refund |
 | Exception | E1. Refund lỗi → retry (BR-PAY-025) |
 | Business Rules | BR-PAY-010, BR-PAY-003, BR-PAY-020 |
@@ -77,8 +77,8 @@ flowchart LR
 | Actors | Customer; Accountant (nếu cần duyệt) |
 | Trigger | Khách bấm "Yêu cầu hoàn tiền" ở SCR-PAY-004 |
 | Preconditions | Đơn `PAID/PARTIALLY_REFUNDED`; trong refund window; vé chưa check-in; chưa có yêu cầu mở |
-| Postconditions | Refund `APPROVED` (≤ ngưỡng) hoặc `PENDING_APPROVAL`; khi `APPROVED` vé bị thu hồi |
-| Main Flow | 1. Chọn đơn (toàn bộ hoặc vé) → 2. Hệ thống tính số tiền hoàn (trừ phí không hoàn) và hiển thị → 3. Xác nhận → 4. Tạo refund → 5. Tự duyệt nếu ≤ ngưỡng → 6. Xử lý → `SUCCEEDED` |
+| Postconditions | Refund `APPROVED` (≤ ngưỡng) hoặc `PENDING_APPROVAL`; khi `APPROVED` yêu cầu thu hồi theo WF16 |
+| Main Flow | 1. Chọn đơn (toàn bộ hoặc vé) → 2. Hệ thống tính số tiền hoàn (trừ phí không hoàn) và hiển thị → 3. Xác nhận → 4. Tạo refund → 5. Tự duyệt nếu ≤ ngưỡng → 6. Chỉ chi khi có xác nhận TKT từng item theo WF16 → `SUCCEEDED` |
 | Alternative | A1. > ngưỡng → chờ UC-PAY-006 |
 | Exception | E1. Ngoài window. E2. Vé đã check-in. E3. Đã hoàn |
 | Business Rules | BR-PAY-004, 014, 015, 017, 020, 031 |
@@ -343,7 +343,7 @@ flowchart LR
 | Postconditions | `RESOLVED_TICKETED` hoặc `RESOLVED_COMPENSATED`; khách được thông báo |
 | Main Flow | 1. Phát hiện → `DETECTED`, `payment.payment.orphaned` → 2. MOD-09 phát hành lại → 3. Đủ vé → `RESOLVED_TICKETED` |
 | Alternative | A1. Quá `payment.orphan_resolution_minutes` → refund `TICKET_NOT_ISSUED` tự duyệt. A2. Operator chọn `REFUND`/`RETRY_ISSUANCE` ở SCR-PAY-015 |
-| Exception | E1. Vé phát hành sau khi refund `APPROVED` → MOD-09 thu hồi vé, refund giữ nguyên |
+| Exception | E1. Vé commit trước chặn refund thiếu vé. Nếu APPROVED commit trước, TKT không cho commit phát vé. |
 | Business Rules | BR-PAY-036, BR-PAY-004 |
 | Permissions | PERM-PAY-035 (thủ công) |
 | Requirements | FR-PAY-018 |

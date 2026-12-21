@@ -95,7 +95,7 @@ Constraint/index:
 | `subject_ref` | text | N | HMAC(user_id hoặc guest cookie id, salt quý) — dùng cho Analyst (BR-REC-015) |
 | `preset_id`, `preset_version`, `scoring_version` | — | Y | Tái lập (BR-REC-017) |
 | `request` | jsonb | Y | `{quantity, tierIds, budgetMaxPerSeatVnd, budgetTotalVnd, allowSplitRows, k, weights, accessibilityRequired: boolean, whatIf?: {scenario, params}}` — không lưu chi tiết nhu cầu tiếp cận |
-| `result` | jsonb | Y | `{options:[{optionId, seatIds, score, breakdown, metrics, origin}], resultVersion}` (COMPUTED/UPDATED/RESCORED), `{scenario, results:[…]}` (WHATIF) hoặc `{optionId}` (SELECTED…) |
+| `result` | jsonb | Y | `{options:[{optionId, seatIds, score, breakdown, metrics, origin}], resultVersion, fragmentationSource}` (COMPUTED/UPDATED/RESCORED), `{scenario, results:[…]}` (WHATIF) hoặc `{optionId}` (SELECTED…) |
 | `reason_codes` | text[] | Y | Mã lý do: không tìm được ghế (`NO_AVAILABLE_SEATS`, `TIER_UNAVAILABLE`, `NO_CONTIGUOUS_BLOCK`, `ACCESSIBILITY_UNAVAILABLE`, `OVER_BUDGET` — BR-REC-028) và mã template giải thích đã dùng; phục vụ API-REC-014/021 |
 | `latency_ms` | int | Y | Thời gian tính |
 | `degraded` | boolean | N | Mặc định false |
@@ -119,7 +119,7 @@ Constraint/index:
 
 | Key | Nội dung | TTL |
 |---|---|---|
-| `rec:session:{recommendationId}` | Request đã chuẩn hóa, Top-K, dự trữ K' (= 3K), phương án `WHAT_IF` đã thêm, `pinnedOptionIds`, `resultVersion`, `ownerRef` | `rec.session_ttl_seconds` (900), gia hạn khi có hoạt động |
+| `rec:session:{recommendationId}` | Request đã chuẩn hóa, Top-K, dự trữ K' (= 3K), phương án `WHAT_IF` đã thêm, `pinnedOptionIds`, `resultVersion`, `fragmentationSource`, `ownerRef` | `rec.session_ttl_seconds` (900), gia hạn khi có hoạt động |
 | `rec:candidates:{performanceId}:{quantity}:{allowSplit}` | Vector c_i của mọi cửa sổ (Float32Array) + chỉ mục seat → option | Đến khi performance rời `ON_SALE`; cập nhật tăng dần |
 | `rec:seat-index:{performanceId}` | seatId → tập `recommendationId` có option chứa ghế | Theo phiên |
 
@@ -129,7 +129,7 @@ Lưu in-process ở Phase 3 (modular monolith, một instance); What-if `OTHER_P
 
 | Nguồn | Dữ liệu | Cách |
 |---|---|---|
-| SSA | Bộ sinh ứng viên, `scoreCriteria(option) → c[6]`, `scoringVersion`; đại lượng thực `distanceMeters`, `orphanDelta`, `isSplit` (đã có trong output SSA), độ lệch góc trung bình, số ghế che khuất (yêu cầu SSA trả kèm), `degradedCriteria` | Thư viện in-process |
+| SSA | Bộ sinh ứng viên, `scoreCriteria(option) → c[6]`, `scoringVersion`; đại lượng thực `distanceMeters`, `orphanDelta`, `fragmentationSource`, `isSplit` (đã có trong output SSA), độ lệch góc trung bình, số ghế che khuất (yêu cầu SSA trả kèm), `degradedCriteria` | Thư viện in-process |
 | BKG | Trạng thái ghế, `seat.status_changed` | Read port + WS/event |
 | MAP | Hình học, thuộc tính tiếp cận | Qua SSA |
 | PRC | Giá theo ghế/tier | Read port (đầu vào tiêu chí Price) |

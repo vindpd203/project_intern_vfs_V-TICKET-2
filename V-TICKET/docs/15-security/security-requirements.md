@@ -1,7 +1,7 @@
 # Security Requirements — V-TICKET 2.0
 
 > **Nơi định nghĩa duy nhất** các yêu cầu bảo mật `SEC-NNN`. Mọi file khác chỉ tham chiếu.
-> Trạng thái mọi yêu cầu: `⬜ Not Started (Planned)` — chưa có code, chưa kiểm thử.
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Tham chiếu chuẩn: OWASP ASVS 4.0.3 (chương V1–V14), OWASP Top 10:2021 (A01–A10), OWASP API Security Top 10:2023 (API1–API10). Khi dự án chuyển sang phiên bản chuẩn mới hơn (ví dụ ASVS 5.0), cập nhật cột tham chiếu.
 
 ## 1. Quy ước
@@ -20,7 +20,7 @@
 | ID | Yêu cầu | Module | Nhóm NFR | OWASP | Kiểm chứng | Phase |
 |---|---|---|---|---|---|---|
 | SEC-001 | Mật khẩu hash bằng Argon2id, salt riêng, tham số cấu hình được, rehash khi nâng tham số | ACC | Security | ASVS V2.4; A02, A07 | U, R | Phase 1 |
-| SEC-002 | Mật khẩu tối thiểu 8 ký tự, cho phép ≥ 64 ký tự, từ chối mật khẩu phổ biến/đã lộ | ACC | Security | ASVS V2.1; A07 | U | Phase 1 |
+| SEC-002 | Mật khẩu 10–128 ký tự theo BR-ACC-002, từ chối mật khẩu phổ biến/đã lộ | ACC | Security | ASVS V2.1; A07 | U | Phase 1 |
 | SEC-003 | Access token JWT TTL ~15 phút, kiểm `alg` theo whitelist, `iss`, `aud`, `exp`; không nhúng permission | ACC | Security | ASVS V3.5; A07; API2 | U, I | Phase 1 |
 | SEC-004 | Refresh token opaque, xoay vòng mỗi lần dùng, lưu hash, cookie `HttpOnly; Secure; SameSite=Strict`; tái sử dụng → thu hồi cả family (ADR-011) | ACC | Security | ASVS V3; A07; API2 | I, E | Phase 1 |
 | SEC-005 | 2FA TOTP bắt buộc cho SUPER_ADMIN, ADMIN, OPERATOR, ACCOUNTANT; step-up cho hành động nhạy cảm; recovery code một lần; API quản trị/vận hành kiểm claim `amr` chứa `mfa` (BR-OPS-028) | ACC | Security | ASVS V2.8; A07 | I, E | Phase 1 (guard MFA cho `/api/v1/admin/*`, `/api/v1/ops/*`: Phase 5 theo MOD-14) |
@@ -31,7 +31,7 @@
 
 | ID | Yêu cầu | Module | Nhóm NFR | OWASP | Kiểm chứng | Phase |
 |---|---|---|---|---|---|---|
-| SEC-008 | Deny-by-default: mọi route cần `@RequirePermission` hoặc `@Public()` tường minh; route thiếu khai báo làm fail test | ACC (mọi module) | Security | ASVS V4.1; A01; API5 | U, I | Phase 1 |
+| SEC-008 | Deny-by-default: mọi route cần middleware `requirePermission(...)` hoặc `publicRoute()` tường minh (Express — ADR-015); route thiếu khai báo làm fail test | ACC (mọi module) | Security | ASVS V4.1; A01; API5 | U, I | Phase 1 |
 | SEC-009 | Object-level authorization: lọc scope trong truy vấn; tài nguyên ngoài scope trả 404 | Mọi module | Security | ASVS V4.2; A01; API1 | I | Phase 1 |
 | SEC-010 | Thực thi SOD-01..07 trong domain, mỗi SoD có test âm; mọi loại đối tượng của engine phê duyệt chung MOD-01 áp dụng người duyệt ≠ người yêu cầu và hai cấp do hai người khác nhau (BR-ACC-053) | ACC, EVT, FAE, PAY, RCV, TTM | Security, Auditability | ASVS V4, V11; A01, A04 | I | Phase 1 (SOD-03/04 + engine phê duyệt); SOD-01 Phase 2; SOD-02, SOD-07 Phase 4; SOD-06 Phase 5 |
 | SEC-011 | Chặn tự gán quyền; gán/thu hồi ADMIN, SUPER_ADMIN cần Super Admin thứ hai duyệt | ACC | Security | ASVS V4.1; A01; API5 | I | Phase 1 |
@@ -49,7 +49,7 @@
 | SEC-018 | Callback thanh toán: kiểm chữ ký, đối chiếu số tiền + đơn, xử lý idempotent | PAY | Security | ASVS V13; A08; API10 | I, C | Phase 2 |
 | SEC-019 | Giá, giảm giá, phí luôn tính lại phía server (INV-010); bỏ qua mọi giá từ client | BKG, PRC | Security | ASVS V11; A04; API3 | U, I | Phase 2 (lát cắt PRC tối thiểu) |
 | SEC-020 | Bán lại/chuyển nhượng: trần giá `resale.max_price_ratio`, giới hạn số lần chuyển nhượng, audit | RSL, TKT | Security | ASVS V11; A04; API6 | I | Phase 2 (giới hạn chuyển nhượng tối thiểu ở MOD-09) + Phase 4 (MOD-10) |
-| SEC-021 | Validate input theo whitelist, từ chối field lạ; SQL chỉ qua Prisma hoặc `$queryRaw` dạng tagged template (tham số hóa), cấm `$queryRawUnsafe` với dữ liệu người dùng | Mọi module | Security | ASVS V5; A03; API3, API8 | U, R | Phase 1 |
+| SEC-021 | Validate input theo whitelist, từ chối field lạ; SQL chỉ qua truy vấn tham số hóa hoặc `$queryRaw` dạng tagged template (tham số hóa), cấm `$queryRawUnsafe` với dữ liệu người dùng | Mọi module | Security | ASVS V5; A03; API3, API8 | U, R | Phase 1 |
 | SEC-022 | Response lỗi theo problem+json, không lộ stack trace, SQL, đường dẫn nội bộ | Mọi module | Security | ASVS V7.4; A05 | I | Phase 1 |
 | SEC-031 | WebSocket `/ws`: xác thực khi kết nối, kiểm quyền khi subscribe từng kênh, giới hạn kích thước message và tốc độ | BKG, WRM, OPS | Security, Availability | ASVS V13; A01; API4 | I | Phase 2 |
 | SEC-035 | Upload (ảnh sự kiện, nhập sơ đồ ghế, hồ sơ xác minh tổ chức, tệp đính kèm hỗ trợ): kiểm loại nội dung thực tế, giới hạn kích thước, tên file sinh ngẫu nhiên, không thực thi; tệp riêng tư chỉ ở bucket `private` qua presigned URL; tệp hỗ trợ phải quét mã độc (`scan_status = CLEAN`) trước khi cho tải | EVT, MAP, ACC, TKT, OPS | Security | ASVS V12; A04 | I | Phase 1 (EVT, MAP, ACC) + Phase 2 (TKT) |
@@ -102,3 +102,14 @@
 ## 5. Liên kết
 
 [security-overview](security-overview.md) · [authentication-security](authentication-security.md) · [authorization-security](authorization-security.md) · [data-protection](data-protection.md) · [audit-logging](audit-logging.md) · [code-quality](../13-engineering/code-quality.md)
+
+## Kiểm tra tại ranh giới tích hợp
+
+| Kiểm soát | Tiêu chí và bằng chứng |
+|---|---|
+| Danh tính, bí mật và dữ liệu cá nhân | [Hợp đồng JWT §3](../10-api/authentication.md#3-access-token-jwt), TC-GEN-015/018/019/031. Kiểm cả khóa lưu trữ, phản hồi API, log ứng dụng và log CI bằng dữ liệu tổng hợp. Phân biệt quota email 202 và giới hạn request có 429 theo BR-ACC-005/029 |
+| Phân quyền, cô lập và audit | [Phạm vi từng thao tác](../05-roles-permissions/README.md), TC-GEN-016/030. Khi đổi tổ chức không được ghép quyền từ hai assignment. Đối chiếu hành động nhạy cảm với log đã che, kiểm DB từ chối sửa lịch sử |
+| Thanh toán mô phỏng | Theo SEC-018 và [BR-PAY-029](../06-modules/08-wallet-payment/business-rules.md), kiểm callback đúng, sai chữ ký, lệch đơn hoặc số tiền và giao lặp. Từ chối đầu vào sai trước thay đổi trạng thái. Retry hợp lệ không nhân đôi ghi sổ hoặc phát vé |
+| Soát vé | Theo SEC-015 và [quyền TKT](../06-modules/09-ticket-checkin/roles-permissions.md), dùng hai máy cùng quét và thử QR phiên bản cũ sau chuyển nhượng. Kiểm cả chữ ký, phiên bản, trạng thái, scope và số lần check-in thành công. Giữ bằng chứng không chứa QR |
+
+Đây là tiêu chí kiểm thử. Xem [phần chưa triển khai trong pipeline](../16-devops/ci-cd.md) trước khi kết luận đạt NFR-023 hoặc NFR-025.

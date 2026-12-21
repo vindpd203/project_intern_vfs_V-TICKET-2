@@ -7,7 +7,7 @@
 
 | SCR | Tên | Portal | Route | Roles | API |
 |---|---|---|---|---|---|
-| SCR-RSL-001 | Marketplace vé bán lại của suất diễn | Customer Portal | `/events/{eventId}/performances/{performanceId}/resale` | Guest, Customer | API-RSL-002 |
+| SCR-RSL-001 | Marketplace vé bán lại của suất diễn | Customer Portal | `/events/:eventSlug/performances/:performanceId/resale` | Guest, Customer | API-RSL-002 |
 | SCR-RSL-002 | Chi tiết listing | Customer Portal | `/resale/listings/{listingId}` | Guest, Customer | API-RSL-003, 010 |
 | SCR-RSL-003 | Đăng bán vé | Customer Portal | `/me/tickets/{ticketId}/resell` | Customer | API-RSL-001, 026 |
 | SCR-RSL-004 | Listing & bán lại của tôi | Customer Portal | `/me/listings` (trước: `/me/resale`) | Customer | API-RSL-004, 005, 006, 013 |

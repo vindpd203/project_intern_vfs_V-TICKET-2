@@ -177,7 +177,7 @@ Chính sách cấu hình (API-FRG-012/013, SCR-FRG-006) phục vụ FEAT-FRG-001
 
 | Mục | Nội dung |
 |---|---|
-| Mô tả | Hàm thuần `evaluateImpact(rowState, candidateSeats, policy, model)` tính chênh lệch phân mảnh trước/sau khi ứng viên (tập ghế sắp giữ) chuyển sang "taken": số phần dư thành ghế lẻ Δ⁺_orph (tiêu chí cơ bản, theo định nghĩa tiêu chí của SSA), ΔU và Δ ELR (tiêu chí mở rộng, lý thuyết chung §3.4); trả `fragmentationCriterion ∈ [0,1]` |
+| Mô tả | Hàm thuần `evaluateImpact(rowState, candidateSeats, policy, model)` tính chênh lệch phân mảnh trước/sau khi ứng viên (tập ghế sắp giữ) chuyển sang "taken": số phần dư thành ghế lẻ Δ⁺_orph (tiêu chí cơ bản, theo số đoạn dư của FRG, khác Δ ròng SSA sử dụng), ΔU và Δ ELR (tiêu chí mở rộng, lý thuyết chung §3.4); trả `fragmentationCriterion ∈ [0,1]` |
 | Mục đích | Cung cấp tiêu chí Fragmentation cho chấm điểm của SSA (MOD-06), mục tiêu phụ của GSO (MOD-15), và what-if cho Analyst |
 | Actor | System (SSA, GSO, REC gián tiếp qua SSA, TWN); Analyst (what-if qua API) |
 | Điều kiện trước | Ứng viên gồm ghế `AVAILABLE` cùng performance; trạng thái hàng liên quan được nạp |
@@ -186,9 +186,9 @@ Chính sách cấu hình (API-FRG-012/013, SCR-FRG-006) phục vụ FEAT-FRG-001
 | Output | `{orphanPiecesCreated, deltaOrphanSeats, deltaExpectedUnsold, deltaExpectedLostRevenueVnd, fragmentationCriterion}`; tiêu chí cơ bản `fragmentationCriterion = 1 − orphanPiecesCreated/2` ([algorithms.md](algorithms.md) §2.4) |
 | Business Rules | BR-FRG-001, BR-FRG-004, BR-FRG-010 |
 | Main Flow | 1. Xác định segment chứa từng ghế ứng viên (tìm nhị phân trên chỉ mục segment theo hàng). 2. Tách segment thành các phần còn lại. 3. Tính chỉ số trước/sau chỉ trên segment bị ảnh hưởng. 4. Trả Δ. |
-| Alternative Flow | A1. Ứng viên trải 2 hàng (nhóm tách hàng) → xử lý độc lập từng hàng rồi cộng. |
-| Exception Flow | E1. Ghế ứng viên không `AVAILABLE` trong trạng thái truyền vào → lỗi `FRG_CANDIDATE_INVALID` (API 422; thư viện ném lỗi domain). E2. SSA gọi vượt ngân sách thời gian → SSA dùng giá trị trung tính (do SSA chốt) và ghi `fragmentationDegraded=true` (do SSA quyết định, FRG chỉ cung cấp hàm). |
-| Validation | 1 ≤ |C| ≤ `order.max_tickets`; ghế không trùng; cùng performance |
+| Alternative Flow | A1. Ứng viên tách → cộng Δ từng run bị ảnh hưởng đúng một lần, kể cả hai đoạn qua lối đi và ba hàng GROUP. |
+| Exception Flow | E1. Ghế ứng viên không `AVAILABLE` trong trạng thái truyền vào → lỗi `FRG_CANDIDATE_INVALID` (API 422; thư viện ném lỗi domain). E2. Cổng đối chiếu vượt ngân sách → SSA dùng `orphanDelta` và khóa hòa cục bộ cho toàn pool, ghi `fragmentationSource=LOCAL` theo [BR-SSA-032](../06-smart-seat-allocation/business-rules.md). |
+| Validation | 1 ≤ `size(C)` ≤ `order.max_tickets`; ghế không trùng; cùng performance |
 | Permissions | Gọi trong process: không cần permission (service nội bộ). API what-if: PERM-FRG-004 |
 | Màn hình | SCR-FRG-005 |
 | API | API-FRG-008, API-FRG-018; interface nội bộ `FragmentationImpactPort.evaluate()`, `FragmentationImpactPort.compareOptions()` |

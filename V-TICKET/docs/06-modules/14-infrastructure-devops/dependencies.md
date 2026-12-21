@@ -89,7 +89,7 @@ flowchart LR
 
 | Lỗi | Ảnh hưởng nghiệp vụ | Phát hiện | Giảm cấp |
 |---|---|---|---|
-| Worker dừng | Hold không hết hạn đúng giờ, vé trễ, refund dừng | Heartbeat, `oldestQueuedAgeSeconds` | Lazy-expire trong BKG khi đọc/giữ ghế (đề xuất cho BKG) |
+| Job nền dừng (process `api`; `worker` nếu đã tách — ADR-018 Proposed) | Hold không hết hạn đúng giờ, vé trễ, refund dừng | Heartbeat, `oldestQueuedAgeSeconds` | Lazy-expire trong BKG khi đọc/giữ ghế (đề xuất cho BKG) |
 | Relay dừng | WS trễ, vé trễ | `outbox_lag_seconds` | Client refetch snapshot khi mất WS (MOD-04/FE) |
 | Observability dừng | Không ảnh hưởng bán vé | Deadman alert | Log vẫn ra stdout |
 | CI/GitHub dừng | Không deploy được | — | Hoãn deploy; không deploy thủ công trong cửa sổ mở bán |

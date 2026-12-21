@@ -99,7 +99,7 @@ Yêu cầu chi tiết của đặc tả v2 (779 gạch đầu dòng chức năng
 | C-01 | Kiến trúc Modular Monolith | Kiến trúc | D-001 → [ADR-001](../18-decisions/ADR-001-modular-monolith.md) |
 | C-02 | PostgreSQL là nguồn sự thật trạng thái ghế (8 trạng thái chuẩn) | Kiến trúc | D-002 → [ADR-002](../18-decisions/ADR-002-postgresql-seat-source-of-truth.md), [domain-model.md §3](../08-system-design/domain-model.md#3-aggregate-và-trạng-thái-chuẩn) |
 | C-03 | Canvas 2D cho sơ đồ ghế | Kỹ thuật | D-006 → [ADR-006](../18-decisions/ADR-006-canvas-2d-seat-map.md) |
-| C-04 | Stack: React + TypeScript, NestJS + TypeScript, PostgreSQL + Prisma | Kỹ thuật | Mindmap gốc — [technology-stack.md](../13-engineering/technology-stack.md) |
+| C-04 | Stack: React + TypeScript, Express + TypeScript, PostgreSQL + `pg` | Kỹ thuật | Mindmap gốc — [technology-stack.md](../13-engineering/technology-stack.md) |
 | C-05 | Giữ ghế mặc định 5 phút, tối đa 6 vé/đơn, tối đa 15 chương trình khuyến mãi chưa kết thúc/sự kiện (cấu hình được) | Nghiệp vụ | Master prompt, đặc tả v2, [domain-model.md §5](../08-system-design/domain-model.md#5-chính-sách-cấu-hình-mặc-định-configurable-policy) |
 | C-06 | Chỉ tiền VND, số nguyên | Nghiệp vụ | BR-GEN-009 |
 | C-07 | Nguồn lực phát triển hạn chế (một intern); phát triển theo 5 phase của đặc tả v2, nền tảng event log/audit/kiểm thử bắt đầu từ Phase 1 | Dự án | Đặc tả v2 §X, [spec-v2-mapping.md §2](spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2) |

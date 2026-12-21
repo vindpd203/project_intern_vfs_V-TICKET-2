@@ -60,7 +60,7 @@ Số màn hình theo cách đếm của [screen-inventory §1.1](screen-inventor
     /resale
       /:transactionId  SCR-RSL-005
   /events  SCR-EVT-001, SCR-AIM-011
-    /:eventId
+    /:eventSlug  SCR-EVT-002, SCR-AIM-020
       /fair-access-rules  SCR-FAE-018
       /lotteries
         /:drawId  SCR-FAE-003
@@ -71,15 +71,10 @@ Số màn hình theo cách đếm của [screen-inventory §1.1](screen-inventor
           /queue  SCR-WRM-001
             /admitted  SCR-WRM-002
           /resale  SCR-RSL-001
-          /seats  SCR-MAP-017, SCR-SSA-001, SCR-REC-001
+          /seats  SCR-BKG-001, SCR-AIM-021, SCR-MAP-017, SCR-SSA-001, SCR-REC-001
             /compare  SCR-SSA-003
             /recommendations
               /compare  SCR-REC-003
-    /:eventSlug  SCR-AIM-020
-      /performances
-        /:performanceId
-          /seats  SCR-BKG-001, SCR-AIM-021
-    /:slug  SCR-EVT-002
   /forgot-password  SCR-ACC-004
   /invitations
     /:token  SCR-ACC-013
@@ -138,7 +133,7 @@ Số màn hình theo cách đếm của [screen-inventory §1.1](screen-inventor
 ```
 <!-- GEN:tree-Customer:end -->
 
-Ghi chú: ba nhánh `/events/:eventId`, `/events/:eventSlug`, `/events/:slug` là **cùng một segment** với tên tham số khác nhau (RI-1, UI-OD-01) — router thật chỉ có một nhánh. `SCR-BKG-005` (thanh countdown), `SCR-MAP-009` (sơ đồ nhúng), `SCR-SSA-002/008`, `SCR-REC-002/008` là thành phần nhúng không có path riêng.
+Ghi chú: một nhánh sự kiện công khai theo [UI-OD-01](navigation.md). `SCR-BKG-005` (thanh countdown), `SCR-MAP-009` (sơ đồ nhúng), `SCR-SSA-002/008`, `SCR-REC-002/008` là thành phần nhúng không có path riêng.
 
 ### 3.2. Organizer Portal — `/organizer`
 

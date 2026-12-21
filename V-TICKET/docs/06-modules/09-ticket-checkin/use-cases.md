@@ -135,7 +135,7 @@ flowchart LR
 | Trigger | `payment.refund.approved`; phát hiện gian lận/tranh chấp |
 | Preconditions | Vé `ISSUED/LOCKED` |
 | Postconditions | Vé `REVOKED`; ghế trả về theo chính sách (MOD-04) |
-| Main Flow | 1. Xác định vé → 2. TX revoke + port MOD-04 + outbox → 3. Thông báo chủ vé |
+| Main Flow | 1. Xác định vé → 2. TX revoke + outbox, hoàn tiền theo WF16, trường hợp khác theo BR-TKT-027 → 3. Thông báo chủ vé |
 | Alternative | A1. Vé đã check-in → `revoke_skipped` |
 | Exception | E1. Staff gọi → 403. E2. Thiếu lý do → 400 |
 | Business Rules | BR-TKT-015, 019, 024, 027 |

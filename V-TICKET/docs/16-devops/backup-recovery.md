@@ -22,11 +22,13 @@
 
 | Môi trường | RPO | RTO | Cơ chế |
 |---|---|---|---|
-| demo | ≤ 15 phút | ≤ 2 giờ | Base backup hằng ngày + WAL archiving liên tục (`archive_timeout` 5 phút) |
+| demo | ≤ 15 phút | ≤ 1 giờ (NFR-014, đề xuất) | Base backup hằng ngày + WAL archiving liên tục (`archive_timeout` 5 phút) lên **kho ngoài host** |
 | staging | ≤ 24 giờ | ≤ 4 giờ | `pg_dump` hằng ngày |
 | perf-lab, local, test | Không áp dụng | — | Seed lại |
 
 Cả hai con số cho demo phải được **đo** qua drill (§5) trước khi công bố trong báo cáo cuối.
+
+**Chính sách thống nhất với [deployment.md §6.6](deployment.md#66-backup-và-rollback--tóm-tắt-quyết-định) (áp dụng 21/12/2026):** giữ mục tiêu NFR-014 (RPO ≤ 15 phút, RTO ≤ 1 giờ) cho demo, chưa đo. `pg_dump` hằng ngày chỉ là **mức nền Phase 2** (RPO tối đa khoảng 24 giờ, không đạt 15 phút). Trước demo bắt buộc bật WAL archiving lên kho ngoài host; không có WAL ngoài host thì không được công bố RPO 15 phút. Kho cụ thể (bucket, nhà cung cấp, MinIO hay dịch vụ khác) là **NEEDS_DECISION** (§8). Hiện chưa có backup, WAL hay drill nào.
 
 ## 3. Cơ chế backup (demo)
 
@@ -59,7 +61,8 @@ Một backup chỉ được tính là **VERIFIED** khi khôi phục được (BR
 | Tần suất | Hằng tháng; bắt buộc trước milestone M5 và trước mỗi buổi trình diễn quan trọng |
 | Kịch bản luân phiên | Theo DR plan của FEAT-OPS-025: (a) mất toàn bộ host Docker → dựng lại từ backup; (b) hỏng PostgreSQL/đĩa; (c) PITR về trước thao tác sai (xóa nhầm, migration lỗi); (d) lộ secret → rotate (BR-OPS-040); (e) mất object storage. Mỗi kịch bản có người chịu trách nhiệm, điều kiện kích hoạt, RTO/RPO mục tiêu (đề xuất) |
 | Đích | Luôn là instance **mới**, cô lập mạng (BR-OPS-019); không bao giờ đè instance đang phục vụ |
-| Đo | Mốc `detected_at`, `restore_started_at`, `restored_at`, `verified_at`, `traffic_switched_at` ghi vào `ops.recovery_runs` qua CLI runbook (không nhập tay RTO). RTO = `traffic_switched_at` (hoặc `verified_at` với drill) − `detected_at`; RPO = thời điểm sự cố − thời điểm commit cuối có trong bản khôi phục (BR-OPS-033) |
+| Drill mốc commit và mất host | Mỗi drill PITR: (1) ghi một dòng marker có `committed_at` vào bảng thử, ghi lại thời điểm; (2) chờ ít nhất một chu kỳ `archive_timeout`, thực hiện thêm vài commit; (3) mô phỏng mất host (dừng và hủy host DB, chỉ giữ kho ngoài host); (4) restore vào instance mới tới thời điểm sau marker; (5) xác nhận marker có mặt, đo RPO và RTO thực tế; (6) chạy §6, người phê duyệt (Super Admin ≠ người thực hiện) ký kết quả vào `recovery_runs`. Ít nhất một lần trước demo phải thuộc kịch bản (a) mất toàn bộ host. RPO đo > 15 phút hoặc RTO > 1 giờ → drill **không đạt**, không công bố NFR-014 |
+| Đo | Mốc `detected_at`, `restore_started_at`, `restored_at`, `verified_at`, `traffic_switched_at` ghi vào `ops.recovery_runs` qua CLI runbook (không nhập tay RTO). RTO = `traffic_switched_at` (hoặc `verified_at` với drill) − `detected_at`; RPO = `detected_at` − thời điểm commit cuối có trong bản khôi phục (BR-OPS-033) |
 | Ghi nhận | `recovery_runs` (loại `DRILL`) — xem trên SCR-OPS-006 (PERM-OPS-014, API-OPS-029); vấn đề gặp phải và cải tiến ghi vào [Worklog.md](../../../Worklog.md) khi thực hiện |
 | Dữ liệu sau drill | Hủy instance (BR-OPS-003) |
 
@@ -83,22 +86,25 @@ flowchart TD
 | Kiểm tra | Điều kiện đạt |
 |---|---|
 | INV-001 | Không `performance_seat` nào thuộc > 1 hold hiệu lực hoặc vừa hold hiệu lực vừa đơn `PAID` |
-| INV-002 | Mỗi ghế `SOLD` có đúng một vé `ISSUED`/`LOCKED`/`CHECKED_IN` |
+| INV-002 tiền kiểm (ngay sau restore, trước replay) | Mỗi ghế và mỗi `order_item` có **tối đa một** vé `ISSUED`/`LOCKED`/`CHECKED_IN`. Vé trùng → **chặn**, không mở bán. Ghế `SOLD` hoặc đơn `PAID` chưa có vé **không** là lỗi ở bước này (PAID trước consumer phát vé là trạng thái hợp lệ, xử lý theo [WF15](../07-workflows/wf15-paid-without-ticket.md)); fixture "PAID chưa vé" phải qua tiền kiểm |
+| INV-002 hậu hội tụ (sau replay outbox và đối soát WF15 hoàn tất) | Mỗi ghế `SOLD` có **đúng một** vé hợp lệ khớp item; không còn đơn `PAID` thiếu vé chưa xử lý. Đây là điều kiện để mở bán lại |
 | INV-003 | Mọi `journal_entry`: tổng Nợ = tổng Có |
 | INV-004 | Không đơn nào có > 1 payment `SUCCEEDED` |
 | INV-005 | Tổng hoàn ≤ tổng đã thanh toán theo đơn |
 | INV-013 | Số dòng `domain_events`, `audit_logs` không giảm so với bản backup trước (đơn điệu) |
 | Tính liên tục | `max(domain_events.occurred_at)` gần thời điểm mục tiêu trong phạm vi RPO |
-| Schema | `_prisma_migrations` khớp phiên bản image sẽ chạy |
+| Schema | lịch sử migration khớp phiên bản image sẽ chạy |
 
 ## 7. Bước hậu khôi phục (sự cố thật)
 
 | Bước | Lý do V-TICKET cụ thể |
 |---|---|
 | Bật bảo trì khẩn cấp `FULL` ngay khi phát hiện (WF-OPS-011, FEAT-OPS-023) | Chặn giữ ghế/thanh toán mới trên dữ liệu đang hỏng; khách thấy 503 + `Retry-After` và WS `system.maintenance_changed` |
-| Khởi động `worker` trước `api`, chạy ngay `booking.expire-holds` | Hold đã quá 5 phút trong thời gian downtime phải trả ghế trước khi mở lại bán |
-| Để outbox relay phát lại message chưa đánh dấu | Consumer khử trùng theo `eventId` (BR-OPS-011) — không phát hành vé/hoàn tiền trùng |
-| Chạy đối soát thanh toán mô phỏng (MOD-08) | Thanh toán đã xử lý ở provider mô phỏng nhưng mất trong DB (sau thời điểm RPO) cần đối soát lại |
+| Khởi động `api` với bảo trì `FULL` còn bật, chạy ngay `booking.expire-holds` (job trong process `api`, ADR-018 Proposed; nếu đã tách `worker` thì khởi động `worker` trước) | Hold đã quá 5 phút trong thời gian downtime phải trả ghế trước khi mở lại bán |
+| Chạy tiền kiểm INV-002 (§6) trên bản restore | Vé trùng chặn mở bán; PAID chưa vé chưa chặn vì consumer chưa chạy |
+| Replay outbox **cô lập**: relay chỉ phát cho consumer trong instance khôi phục, chặn gửi email/thông báo và gọi provider ra ngoài; để relay phát lại message chưa đánh dấu | Consumer khử trùng theo `eventId` (BR-OPS-011) — không phát hành vé/hoàn tiền trùng; replay không gây tác dụng phụ ra ngoài |
+| Chạy đối soát WF15 và đối soát thanh toán mô phỏng (MOD-08) | Đơn `PAID` thiếu vé phát hành tiếp hoặc hoàn tiền theo WF15; thanh toán đã xử lý ở provider mô phỏng nhưng mất trong DB (sau thời điểm RPO) cần đối soát lại |
+| Chạy lại toàn bộ §6 gồm INV-002 hậu hội tụ | Chỉ khi đạt mới được mở bán lại; chưa đạt thì giữ bảo trì `FULL` |
 | Operator kiểm tra performance đang `ON_SALE` | Có thể tạm dừng bán (MOD-02) cho đến khi xác nhận ổn |
 | Thông báo cho khách bị ảnh hưởng (giao dịch sau thời điểm RPO) qua Notification Center MOD-14 (FEAT-OPS-027) | Phối hợp MOD-12 nếu cần phương án; thanh toán đã trừ nhưng không có vé xử lý theo [WF15](../07-workflows/wf15-paid-without-ticket.md) |
 | Super Admin (người thứ hai) xác nhận chuyển traffic (`recovery_runs.confirmed_by`) rồi tắt bảo trì | Không một người tự quyết mở lại hệ thống sau sự cố |
@@ -110,5 +116,6 @@ flowchart TD
 - pgBackRest vs WAL-G.
 - Nhà cung cấp object storage cho demo (MinIO là đề xuất của MOD-14).
 - Cách sao lưu chéo bucket `private`/`media`.
-- Định nghĩa RTO: BR-OPS-033 (`traffic_switched_at`/`verified_at` − `detected_at`, tài liệu này dùng) khác [technical-design MOD-14 §14](../06-modules/14-infrastructure-devops/technical-design.md#14-dr-và-đo-thời-gian-phục-hồi-feat-ops-025) (`completed_at − started_at`) — cần MOD-14 thống nhất.
+- Chuẩn đo BR-OPS-033 tại [technical-design MOD-14 §14](../06-modules/14-infrastructure-devops/technical-design.md#14-dr-và-đo-thời-gian-phục-hồi-feat-ops-025). Chỉ chốt mục tiêu sau khi chủ dự án xem bằng chứng drill.
 - RPO/RTO cuối cùng — chỉ công bố sau khi drill đo được.
+- **NEEDS_DECISION:** kho ngoài host cho base backup và WAL của demo (nhà cung cấp, bucket, region, credential riêng `vticket_backup`) và chủ sở hữu khoản chi phí. Chọn xong mới dựng được WAL archiving (§3) và drill (§5). Phương án thay thế nếu chủ dự án chấp nhận RPO dài hơn bằng văn bản: hạ NFR-014 thay vì giữ cả hai chính sách.

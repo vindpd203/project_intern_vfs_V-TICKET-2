@@ -196,7 +196,7 @@ Ví dụ rút gọn theo đặc tả v2 mục 6.4 (4 vé, ngân sách 5.000.000�
 | Trường | Nội dung |
 |---|---|
 | Query | `from`, `to`, `granularity` (`5m`/`1h`/`1d`) |
-| Response 200 | `requests`, `acceptanceRate` (HELD / (SUGGESTED+PARTIAL)), `staleRate`, `noResultRate`, `partialRate`, `latencyMs{p50,p95,p99}`, `selectedRankDistribution`, `avgOrphanDelta`, `modeDistribution` (theo `selectionMode`), `recheckFailRate` (SOME_UNAVAILABLE / số lần kiểm tra), `alternativeUsageRate` (request có `alternative_of_request_id` / request gốc), `frgFallbackRate`, `suspension` (trạng thái hiện tại), `series[]` |
+| Response 200 | `requests`, `acceptanceRate` (request đã được giữ / request ban đầu trả SUGGESTED hoặc PARTIAL có phương án, đếm ID riêng), `staleRate`, `noResultRate`, `partialRate`, `latencyMs{p50,p95,p99}`, `selectedRankDistribution`, `avgOrphanDelta`, `modeDistribution` (theo `selectionMode`), `recheckFailRate` (SOME_UNAVAILABLE / số lần kiểm tra), `alternativeUsageRate` (request có `alternative_of_request_id` / request gốc), `frgFallbackRate`, `suspension` (trạng thái hiện tại), `series[]` |
 | Ghi chú | Tính từ `allocation_requests` (không gồm `SSA_PREVIEW`); chưa có số đo thật |
 | Lỗi | 403; 422 `SSA_INVALID_RANGE` |
 

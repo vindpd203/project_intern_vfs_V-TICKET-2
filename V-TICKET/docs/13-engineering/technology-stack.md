@@ -1,8 +1,8 @@
 # Technology Stack — V-TICKET 2.0
 
 > Công nghệ dự kiến cho V-TICKET 2.0, lấy từ mindmap gốc ([mindmap/v-ticket.md §6](../mindmap/v-ticket.md)) làm baseline.
-> Trạng thái: **chưa khởi tạo framework, chưa cài dependency**. `V-TICKET/Backend` và `V-TICKET/Frontend` hiện là thư mục rỗng.
-> Phiên bản cụ thể của mọi thư viện: **chốt khi khởi tạo** (ghi vào ADR/README của từng app tại thời điểm `init`).
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
+> Phiên bản đang dùng theo package.json và lockfile trong Backend và Frontend. Các thành phần mới chờ kiểm chứng.
 > Cập nhật 20/12/2026 (lần 2) theo đặc tả v2: 6 portal, observability (OpenTelemetry/Prometheus/Grafana), object storage, kênh thông báo — đề xuất chi tiết của MOD-14 tại [technical-design MOD-14](../06-modules/14-infrastructure-devops/technical-design.md).
 
 ## 1. Quy ước trạng thái lựa chọn
@@ -33,27 +33,27 @@
 |---|---|---|---|
 | React + TypeScript (strict) | 6 portal theo đặc tả v2: Customer (`/`), Organizer (`/organizer/...`, gồm Seat Map Studio `/organizer/studio/...`), Staff (`/staff/...`), Finance (`/finance/...`), Operations Center (`/ops/...`, gồm analytics, simulation, lab), Admin (`/admin/...`) | Proposed (baseline) | Một SPA, phân vùng theo route prefix ([sitemap](../12-ui-ux/sitemap.md)) |
 | Canvas 2D | Render sơ đồ ghế, hit-testing, zoom/pan | Accepted (ADR-006) | Đo bằng PoC-03 (render 50k ghế) |
-| TanStack Query | Cache dữ liệu server, refetch khi nhận WebSocket `seat.status_changed` | Proposed (baseline) | Không dùng làm store trạng thái ghế realtime cho canvas (xem dưới) |
+| TanStack Query | Cache dữ liệu server (catalog, đơn, vé). **Không** refetch khi nhận `seat.status_changed`: trạng thái ghế đi qua snapshot + delta vào store riêng ([frontend-architecture.md](../12-ui-ux/frontend-architecture.md)) | Proposed (baseline) | Không dùng làm store trạng thái ghế realtime cho canvas (xem dưới) |
 | Zustand | Store client: ghế đang chọn, viewport canvas, giỏ hàng tạm, undo/redo của Studio | Proposed (baseline) | Store ghế realtime dạng `Map<seatId, status>` cập nhật theo delta |
 | Zod | Validate form và response API ở FE | Proposed (baseline) | Có thể dùng chung schema với BE — quyết định mở §5 |
 | Build tool: Vite | Dev server nhanh, build SPA | Proposed (không có trong mindmap) | Chốt khi khởi tạo |
 | Router: React Router | Route theo portal + guard theo role | Proposed (không có trong mindmap) | Chốt khi khởi tạo |
-| Socket.IO client hoặc WebSocket native | Kênh `/ws` | Proposed | Theo lựa chọn gateway BE |
+| WebSocket native (client `WebSocket` của trình duyệt) | Kênh `/ws` | Proposed (ADR-019) | Server dùng thư viện `ws`; không Socket.IO |
 | WebGL (renderer thay thế) | Chỉ xét khi PoC-03 cho thấy Canvas 2D không đạt mục tiêu render | Ngoài baseline | Cần ADR thay thế ADR-006 — [spatial-indexing](../11-algorithms/spatial-indexing.md) |
 
 ### 3.2. Backend (`V-TICKET/Backend`)
 
 | Công nghệ | Vai trò | Trạng thái | Ghi chú |
 |---|---|---|---|
-| Node.js LTS + NestJS + TypeScript (strict) | Modular monolith; mỗi bounded context một Nest module | Proposed (baseline) | DI của NestJS phục vụ DIP ([solid-principles](solid-principles.md)) |
+| Node.js 24 + Express 5 + TypeScript strict | Router theo module, composition root ở main.ts | Đang dùng | [ADR-015](../18-decisions/ADR-015-backend-express-pg.md) và [ADR-016](../18-decisions/ADR-016-clean-architecture-per-module.md) Accepted 21/12/2026 |
 | REST `/api/v1` | API đồng bộ | Proposed (baseline) | [api-conventions](../10-api/api-conventions.md) |
 | WebSocket gateway `/ws` | `seat.status_changed`, `queue.position_updated`, `hold.expiring` | Proposed (baseline) | Fan-out nhiều instance cần adapter (Redis/PG) — phụ thuộc ADR-008 |
-| Prisma ORM | Schema, migration, truy vấn CRUD | Proposed (baseline) | Câu lệnh giữ ghế có điều kiện có thể dùng `$executeRaw` để kiểm soát chính xác SQL — xác nhận trong PoC-01 |
-| Validation: class-validator **hoặc** Zod | Validate DTO tại biên API | Proposed — quyết định mở §5 | [coding-conventions §6](coding-conventions.md) |
+| pg | SQL tham số hóa, transaction PostgreSQL | Đang dùng | Migration SQL đánh số + runner riêng (`dist/migrate.js`, TASK-031a); `withTransaction` có retry 40001/40P01 và timeout (TASK-089c) |
+| Zod | Kiểm tra body, query và params tại HTTP | Đang dùng | Schema strict ở Identity |
 | Logger JSON (ví dụ pino) | Log có `traceId`/`correlation_id`, không log PII/secret | Proposed | [monitoring](../16-devops/monitoring.md) |
 | OpenTelemetry SDK | Trace, metric, log từ API và worker; metric `/metrics` dạng Prometheus exposition | Proposed (MOD-14) | Trace đầy đủ ở Phase 5 |
-| Background jobs (expire hold, outbox relay, refund batch, giao thông báo, gửi lại khi lỗi) | MOD-14 `jobs` | Pending PoC | Nếu có Redis → BullMQ; nếu không → job queue trên PostgreSQL (ví dụ pg-boss). Phụ thuộc ADR-008 |
-| Argon2id | Hash mật khẩu | Proposed | [authentication-security](../15-security/authentication-security.md) |
+| Background jobs (expire hold, outbox relay, refund batch, giao thông báo, gửi lại khi lỗi) | MOD-14 `jobs` | Proposed (ADR-018) | Scheduler + outbox relay trong process API, mỗi job giữ `pg_try_advisory_lock`, lấy việc bằng `FOR UPDATE SKIP LOCKED`; không pg-boss, không worker riêng. Đường nâng cấp: `worker` cùng image khi PoC-01 đo thấy job làm tăng p95 API hoặc chạy ≥ 2 instance API; pg-boss/BullMQ chỉ khi backlog vượt năng lực một process theo số đo |
+| Argon2id (`argon2` 0.45) | Hash mật khẩu | Đang dùng (MOD-01) | [authentication-security](../15-security/authentication-security.md) |
 
 ### 3.3. Dữ liệu
 
@@ -67,7 +67,7 @@
 
 | Công nghệ | Vai trò | Trạng thái |
 |---|---|---|
-| Thư viện allocation TypeScript (mindmap: `packages/allocation`) | Sliding window + prefix sum, greedy, local search, Hungarian/Min-Cost Max-Flow cho Recovery | Proposed (ADR-009); vị trí thư mục là quyết định mở §4 |
+| Thư viện allocation TypeScript (mindmap: `packages/allocation`) | B1′ (quét cửa sổ trực tiếp + DualHeap; prefix sum/window index chỉ khi p95 thư viện trên XL > 50 ms), greedy, local search, Hungarian/Min-Cost Max-Flow cho Recovery | Proposed (ADR-009, B1′); vị trí thư mục là quyết định mở §4 |
 | Python + OR-Tools | Giải ILP để **đối chiếu** chất lượng nghiệm của thư viện TS (PoC-04, PoC-05, PoC-06) — không chạy trong luồng bán vé | Proposed (baseline) |
 | PRNG có seed | Simulator tất định (PoC-07) | Proposed; chọn thuật toán PRNG khi khởi tạo |
 
@@ -75,73 +75,40 @@
 
 | Công nghệ | Vai trò | Trạng thái | Chi tiết |
 |---|---|---|---|
-| Jest | Unit + integration (BE), unit (FE, hoặc Vitest nếu chọn Vite — chốt khi khởi tạo) | Proposed (baseline) | [unit-testing](../14-testing/unit-testing.md) |
-| Testcontainers (PostgreSQL) | Integration test với DB thật, kiểm chứng constraint của INV-001/002/004/006 | Proposed (baseline) | [integration-testing](../14-testing/integration-testing.md) |
+| Jest | Unit + integration (BE), unit (FE, hoặc Vitest nếu chọn Vite — chốt khi khởi tạo) | Đang dùng ở BE (`jest` + `ts-jest` + `supertest`, 7 file `test/identity`); FE chưa chốt | [unit-testing](../14-testing/unit-testing.md) |
+| Testcontainers (PostgreSQL) | Integration test với DB thật, kiểm chứng constraint của INV-001/002/004/006 | Không dùng trong lát cắt (D-VS-12, 21/12/2026) — **Current:** test tích hợp dùng PostgreSQL thật qua `TEST_DATABASE_URL` (service container `postgres:16` trong CI), chưa có Testcontainers; đủ cho Phase 2, chỉ thêm Testcontainers nếu cần DB riêng mỗi test suite chạy song song | [integration-testing](../14-testing/integration-testing.md) |
 | Playwright | E2E hành trình chính | Proposed (baseline) | [e2e-testing](../14-testing/e2e-testing.md) |
 | k6 | Load/stress/spike/soak theo mục tiêu benchmark | Proposed (baseline) | [performance-testing](../14-testing/performance-testing.md) |
 | Docker Compose | Môi trường local: PostgreSQL, (Redis), backend, frontend | Proposed (baseline) | [docker](../16-devops/docker.md) |
 | GitHub Actions | CI: lint, typecheck, test, build | Proposed (baseline) | [ci-cd](../16-devops/ci-cd.md) |
 | Prometheus + Loki + Tempo + Grafana (+ Alertmanager), qua OpenTelemetry Collector | Metric, log tập trung, trace, dashboard và cảnh báo (ví dụ `vticket_invariant_violations_total` > 0 là cảnh báo mức P1 — BR-OPS-017) | Proposed (MOD-14) | [monitoring](../16-devops/monitoring.md) |
-| Reverse proxy (Caddy hoặc Nginx) | TLS, định tuyến, cân bằng tải, rate limit tầng IP | Proposed — chọn sản phẩm mở §5 | [infrastructure](../16-devops/infrastructure.md) |
+| Reverse proxy (nginx của frontend) | TLS, định tuyến, cân bằng tải, rate limit tầng IP | Accepted (ADR-022) — dùng lại nginx frontend, không thêm service; DM-OPEN-08 đã đóng 21/12/2026 theo ADR-022 | [infrastructure](../16-devops/infrastructure.md) |
 | SMTP sink (Mailpit) + adapter SMS/push mô phỏng | Kênh gửi của Notification Center ở `local`/`staging` | Proposed (MOD-14) | Web Push thật là quyết định mở §5 |
 
 ## 4. Bố cục repository đề xuất
 
-Repository hiện có: `V-TICKET/Backend` (rỗng), `V-TICKET/Frontend` (rỗng), `V-TICKET/docs`. **Không tạo thư mục mới trong giai đoạn tài liệu.** Bố cục dưới đây áp dụng khi khởi tạo.
-
-```text
-V-TICKET/
-├── Backend/
-│   ├── src/
-│   │   ├── main.ts
-│   │   ├── shared/            # shared kernel: errors, outbox, audit, idempotency, auth guard
-│   │   └── modules/
-│   │       ├── identity/      # MOD-01 (gồm engine phê duyệt chung)
-│   │       ├── catalog/       # MOD-02
-│   │       ├── venue-layout/  # MOD-03
-│   │       ├── booking/       # MOD-04, MOD-05, MOD-16
-│   │       ├── allocation/    # MOD-06, MOD-15, MOD-17, MOD-18: lớp mỏng gọi thư viện thuần + log allocation_requests/results
-│   │       ├── pricing/       # MOD-07
-│   │       ├── payment/       # MOD-08
-│   │       ├── ticketing/     # MOD-09, MOD-10 (gồm Customer Support)
-│   │       ├── recovery/      # MOD-12, MOD-20
-│   │       ├── simulation/    # MOD-19, MOD-13 (ghi vào schema sim/lab)
-│   │       ├── intelligence/  # MOD-11 (Phase 5; gồm khung báo cáo)
-│   │       └── platform/      # MOD-14: Notification Center, feature flags, system limits, maintenance window
-│   │   # jobs runtime, health, metrics, outbox, audit, idempotency nằm trong shared/
-│   ├── prisma/                # schema.prisma, migrations
-│   └── test/                  # integration, concurrency (Testcontainers)
-├── Frontend/
-│   └── src/
-│       ├── app/               # router, providers
-│       ├── portals/           # customer, organizer (gồm studio, twin), staff, finance, ops (gồm analytics, simulation, lab), admin
-│       ├── seat-map/          # renderer Canvas 2D, hit-test, viewport
-│       └── shared/            # api client, ui components, zod schemas
-└── docs/
-```
-
-Mỗi thư mục trong `modules/` là **một bounded context** theo [domain-model §1](../08-system-design/domain-model.md), không phải một module MOD-NN; một context có thể chứa nhiều MOD.
+Cấu trúc đang chạy và trách nhiệm từng lớp xem [README dự án §7](../../README.md). Phần mở rộng xem [domain model](../08-system-design/domain-model.md).
 
 ### 4.1. Quyết định mở: vị trí thư viện allocation
 
 | Phương án | Mô tả | Ưu | Nhược |
 |---|---|---|---|
-| A | `V-TICKET/packages/allocation` (đúng tên mindmap), workspace npm/pnpm | Ranh giới vật lý: không thể import NestJS/Prisma; Frontend có thể dùng để preview gợi ý ghế | Thêm thư mục ngoài `Backend`/`Frontend` → thay đổi cấu trúc repo, cần workspace tooling |
-| B | `V-TICKET/Backend/libs/allocation` (Nest monorepo `libs/`) | Không đổi cấu trúc gốc; build cùng backend | FE không dùng trực tiếp; ranh giới thuần phải giữ bằng lint |
-| C | `V-TICKET/Backend/src/modules/allocation` | Đơn giản nhất | Dễ vô tình import Prisma/Nest, khó tách sau |
+| A | `V-TICKET/packages/allocation` (đúng tên mindmap), workspace npm/pnpm | Ranh giới vật lý: không thể import Express/pg; Frontend có thể dùng để preview gợi ý ghế | Thêm thư mục ngoài `Backend`/`Frontend` → thay đổi cấu trúc repo, cần workspace tooling |
+| B | `V-TICKET/Backend/libs/allocation` | Không đổi cấu trúc gốc; build cùng backend | FE không dùng trực tiếp; ranh giới thuần phải giữ bằng lint |
+| C | `V-TICKET/Backend/src/modules/allocation` | Đơn giản nhất | Dễ vô tình import Express/pg, khó tách sau |
 
-Đề xuất tạm: **B**, kèm luật lint cấm import `@nestjs/*`, `@prisma/*` trong thư viện; chuyển sang A nếu Frontend cần chạy allocation phía client. Chốt trong [ADR-009](../18-decisions/ADR-009-allocation-pure-library.md). Script Python + OR-Tools đặt cùng nơi với benchmark của MOD-13 — chốt cùng quyết định này.
+Đề xuất tạm: **B**, kèm luật lint cấm import `express`, `pg`, `zod` trong thư viện; chuyển sang A nếu Frontend cần chạy allocation phía client. Chốt trong [ADR-009](../18-decisions/ADR-009-allocation-pure-library.md). Script Python + OR-Tools đặt cùng nơi với benchmark của MOD-13 — chốt cùng quyết định này.
 
 ## 5. Quyết định còn mở
 
 | Chủ đề | Phương án | Khi nào chốt |
 |---|---|---|
-| Validation BE | class-validator (tự nhiên với NestJS `ValidationPipe`) vs Zod (dùng chung schema với FE) | Khi khởi tạo Backend |
+| Migration | Chọn công cụ quản lý thay đổi schema, có kiểm thử nâng cấp DB cũ | Trước TASK-031 |
 | Redis có/không | Theo PoC-01 | ADR-008 |
-| Job queue | BullMQ (cần Redis) vs pg-boss (PostgreSQL) | Sau ADR-008 |
+| Job queue | Proposed (ADR-018): không thư viện queue; BullMQ/pg-boss là đường nâng cấp | Khi ADR-018 được duyệt hoặc gặp điều kiện xem lại |
 | Package manager / workspace | npm vs pnpm | Cùng quyết định §4.1 |
 | Test runner FE | Jest vs Vitest | Khi khởi tạo Frontend |
-| Reverse proxy | Caddy vs Nginx | Phase 1 (MOD-14) |
+| Reverse proxy | Accepted (ADR-022): dùng lại nginx frontend; DM-OPEN-08 đã đóng 21/12/2026 theo ADR-022 | Phase 1 (MOD-14) |
 | Object storage local | MinIO (đề xuất) vs dịch vụ S3-compatible khác | Phase 1 (MOD-14) |
 | Kênh push | Web Push thật vs chỉ adapter mô phỏng | Phase 5 (MOD-14) |
 | Đăng nhập Google | IdP Google thật (sandbox OIDC) vs IdP giả lập | Chờ PO quyết định (FEAT-ACC-017) |

@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|
 | SCR-FAE-001 | `/organizer/events/:eventId/sales-phases/:phaseId/access-policy` | Organizer Portal | ORG (xem: OP, AD) | FEAT-FAE-001…008 | API-FAE-001…005, 008 |
 | SCR-FAE-002 | `/ops/simulation/access-policies` | Operations Center | AN (ORG: tab "Mô phỏng" trong SCR-FAE-001, cùng component) | FEAT-FAE-009, 010, 020 | API-FAE-017, 018 |
-| SCR-FAE-003 | `/events/:eventId/lotteries/:drawId` | Customer Portal | G (xem), CU | FEAT-FAE-002, 003 | API-FAE-008, 009, 011 |
+| SCR-FAE-003 | `/events/:eventSlug/lotteries/:drawId` | Customer Portal | G (xem), CU | FEAT-FAE-002, 003 | API-FAE-008, 009, 011 |
 | SCR-FAE-004 | `/me/lotteries` | Customer Portal | CU | FEAT-FAE-002 | API-FAE-010, 011 |
 | SCR-FAE-005 | `/lotteries/:drawId/verify` | Customer Portal (public) | Tất cả | FEAT-FAE-011, 004 | API-FAE-015, 008 |
 | SCR-FAE-006 | `/ops/fairness/policies` | Operations Center | OP (xem: AD, SA) | FEAT-FAE-008, 006 | API-FAE-002, 006, 007 |
@@ -25,7 +25,7 @@
 | SCR-FAE-015 | `/me/appeals` | Customer Portal | CU | FEAT-FAE-018 | API-FAE-039, 040, 048 |
 | SCR-FAE-016 | `/me/access-status` | Customer Portal | CU | FEAT-FAE-017, 012 | API-FAE-037, 038, 026 |
 | SCR-FAE-017 | `/admin/fairness/risk-rules` | Admin Portal | AD, SA (xem: OP) | FEAT-FAE-015, 016 | API-FAE-043, 044, 045 |
-| SCR-FAE-018 | `/events/:eventId/fair-access-rules` | Customer Portal (public) | Tất cả | FEAT-FAE-008, 004, 012, 014 | API-FAE-047 |
+| SCR-FAE-018 | `/events/:eventSlug/fair-access-rules` | Customer Portal (public) | Tất cả | FEAT-FAE-008, 004, 012, 014 | API-FAE-047 |
 | SCR-FAE-019 | `/ops/analytics/fairness/compare` | Operations Center | AN, OP, AD (ORG: tab so sánh trong Organizer Portal, chỉ policy của tổ chức) | FEAT-FAE-020, 010 | API-FAE-046 |
 | SCR-FAE-020 | `/admin/fairness/appeals/escalated` | Admin Portal | AD | FEAT-FAE-018 | API-FAE-041, 042, 036 |
 

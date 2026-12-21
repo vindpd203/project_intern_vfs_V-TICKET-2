@@ -171,7 +171,7 @@ DB role RCV chỉ có INSERT/SELECT (không UPDATE/DELETE). Index `(incident_id,
 | needs_accessibility | boolean | |
 | paid_amount_vnd | bigint | ≥ 0, tổng paid các item bị ảnh hưởng |
 | refund_only | boolean | Không có ứng viên khả thi |
-| resolution_status | varchar(24) | `PENDING`,`OFFERED`,`REISSUED`,`REFUNDED`,`NO_ACTION`,`RESOLUTION_FAILED`; đặc tả v2 thêm `KEPT` (giữ vé khi hoãn), `FULFILLED` (thanh toán muộn được phát hành vé gốc), `CORRECTED` (sai lệch đã khắc phục) |
+| resolution_status | varchar(24) | `PENDING`,`OFFERED`,`REISSUED`,`REFUNDED`,`NO_ACTION`,`RESOLUTION_FAILED`; đặc tả v2 thêm `KEPT` (giữ vé khi hoãn), `FULFILLED` (đơn PAID được phát bù vé gốc), `CORRECTED` (sai lệch đã khắc phục) |
 | resolution_attempts | smallint | ≥ 0 |
 | audit fields + version | | |
 

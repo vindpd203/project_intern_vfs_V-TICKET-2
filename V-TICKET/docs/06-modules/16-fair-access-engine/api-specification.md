@@ -71,10 +71,10 @@
 | Transaction | `access_policies` + `quota_buckets` |
 
 Ví dụ:
+`POST /api/v1/access-policies`
+
 ```json
-POST /api/v1/access-policies
-{
-  "salesPhaseId": "0193f1c2-...",
+{"salesPhaseId": "0193f1c2-...",
   "strategy": "TIME_WINDOW",
   "config": { "windowSeconds": 900 },
   "quotaBuckets": [
@@ -199,11 +199,11 @@ Query `?action=&actorId=&from=&to=&cursor=&limit=`. `200` danh sách `{ at, acto
 | Transaction | `purchase_limit_policies` + outbox `access.rules.published` (khi `publish=true`) + audit |
 
 Ví dụ:
+`PUT /api/v1/events/0193f2aa-.../purchase-limit-policy`
+`If-Match: 2`
+
 ```json
-PUT /api/v1/events/0193f2aa-.../purchase-limit-policy
-If-Match: 2
-{
-  "maxTicketsPerAccountPerPerformance": 4,
+{"maxTicketsPerAccountPerPerformance": 4,
   "maxTicketsPerAccountPerEvent": 6,
   "maxOrdersPerAccountPerEvent": 2,
   "maxActiveHoldsPerAccount": 1,

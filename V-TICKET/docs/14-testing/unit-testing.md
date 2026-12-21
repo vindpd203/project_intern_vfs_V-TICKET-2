@@ -1,7 +1,7 @@
 # Unit Testing — V-TICKET 2.0
 
-> **Dự kiến** — chưa có code/test. Công cụ: Jest (BE); Jest hoặc Vitest (FE, chốt khi khởi tạo — [technology-stack §5](../13-engineering/technology-stack.md)).
-> Unit test chạy **không cần DB, không cần NestJS container, không cần mạng**. Phạm vi tổng thể: [test-strategy](test-strategy.md).
+> **Dự kiến** — xem [test Identity](../../Backend/test/identity/). Công cụ: Jest (BE); Jest hoặc Vitest (FE, chốt khi khởi tạo — [technology-stack §5](../13-engineering/technology-stack.md)).
+> Unit test chạy **không cần DB, không cần HTTP server, không cần mạng**. Phạm vi tổng thể: [test-strategy](test-strategy.md).
 
 ## 1. Phạm vi unit test theo module
 

@@ -93,7 +93,7 @@ flowchart LR
 | Order — Performance | n : 1 | Đơn chỉ chứa ghế của một suất | INV-014 |
 | Order — Payment `SUCCEEDED` | 1 : 0..1 (đơn 0 đồng: 0) | Không ghi trùng thanh toán | INV-004 |
 | Order — Refund | 1 : n | Σ hoàn ≤ Σ đã trả | INV-005 |
-| Performance Seat `SOLD` — Ticket hợp lệ | 1 : 1 | Ghế bán phải có đúng một vé hợp lệ | INV-002 |
+| Performance Seat `SOLD` — Ticket hợp lệ | 1 : 0..1 | Đúng một vé hợp lệ khi hoàn tất phát hành | INV-002 |
 | Ticket — Owner hiện tại | n : 1 | Đúng một chủ sở hữu tại mỗi thời điểm | INV-007 |
 | Ticket — Check-in `ACCEPTED` | 1 : 0..1 | Không dùng vé hai lần (trừ khi bật re-entry) | INV-006 |
 | Incident — Recovery Plan | 1 : n (một plan hiện hành, còn lại `SUPERSEDED`) | Lập lại phương án khi bị từ chối | — |

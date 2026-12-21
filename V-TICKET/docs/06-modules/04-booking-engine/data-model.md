@@ -1,6 +1,6 @@
 # Data Model — MOD-04 Booking Engine
 
-> **Dự kiến (Proposed)** — chưa có migration/Prisma schema. Quy ước: bảng `snake_case` số nhiều, PK UUID (UUIDv7), tiền `BIGINT` VND, `timestamptz` UTC, audit `created_at, created_by, updated_at, updated_by`, `version` cho optimistic lock.
+> **Dự kiến (Proposed)** — chưa có migration có phiên bản. Quy ước: bảng `snake_case` số nhiều, PK UUID (UUIDv7), tiền `BIGINT` VND, `timestamptz` UTC, audit `created_at, created_by, updated_at, updated_by`, `version` cho optimistic lock.
 > Tổng hợp: [ERD.md](../../09-database/ERD.md), [data-dictionary.md](../../09-database/data-dictionary.md), [constraints.md](../../09-database/constraints.md), [indexing-strategy.md](../../09-database/indexing-strategy.md).
 
 ## 1. Ownership
@@ -210,7 +210,7 @@ Unique `(performance_id, map_seat_id)`. Index: `(performance_id, status)`; `(all
 | `user_id` | uuid | Y | FK `users(id)`; CHECK `hold_type <> 'CUSTOMER' OR user_id IS NOT NULL` |
 | `hold_type` | varchar(16) | N | CHECK IN (`CUSTOMER`,`RECOVERY`,`ALLOCATION`) |
 | `status` | varchar(16) | N | CHECK IN (`ACTIVE`,`PAYMENT_PENDING`,`CONVERTED`,`RELEASED`,`EXPIRED`) |
-| `seat_count` | smallint | N | CHECK > 0 — tổng số vé (ghế + số lượng khu đứng) |
+| `seat_count` | smallint | N | CHECK `seat_count BETWEEN 1 AND 6` (giới hạn 6 vé/đơn đã duyệt; chặn ở DB làm lớp cuối, [constraints §5](../../09-database/constraints.md)) — tổng số vé (ghế + số lượng khu đứng) |
 | `expires_at` | timestamptz | N | `now() + ttl` theo giờ DB |
 | `payment_deadline_at` | timestamptz | Y | CHECK `status <> 'PAYMENT_PENDING' OR payment_deadline_at IS NOT NULL` |
 | `payment_id` | uuid | Y | Payment đang xử lý (MOD-08) |
@@ -233,7 +233,7 @@ Partial unique `(user_id, performance_id) WHERE hold_type='CUSTOMER' AND status 
 | `hold_id`, `performance_id` | uuid | N | FK tổ hợp → `seat_holds(id, performance_id)` (INV-014) |
 | `performance_seat_id` | uuid | Y | FK `performance_seats(id)` (null với dòng khu đứng) |
 | `zone_inventory_id` | uuid | Y | FK `performance_zone_inventories(id)`; CHECK `num_nonnulls(performance_seat_id, zone_inventory_id) = 1` |
-| `quantity` | smallint | N | Default 1; CHECK `quantity >= 1`; CHECK `performance_seat_id IS NULL OR quantity = 1` |
+| `quantity` | smallint | N | Default 1. Khi mua, tạo quantity khóa giá và quantity order_items theo [API-PRC-023](../07-dynamic-pricing/api-specification.md), một vé mỗi item. CHECK `quantity >= 1`; CHECK `performance_seat_id IS NULL OR quantity = 1` |
 | `seat_group_key` | varchar(32) | Y | Nhóm `keepTogether` (FEAT-BKG-022) |
 | `is_active` | boolean | N | Default true |
 | `released_at` | timestamptz | Y | |
@@ -358,3 +358,9 @@ Thứ tự khóa chuẩn (tránh deadlock): `orders` → `seat_holds` → `perfo
 | `order_anomalies` | Như `orders` (bằng chứng xử lý khiếu nại) | Archive |
 
 Dữ liệu mô phỏng (MOD-13 LAB, MOD-19 TWN) dùng cùng cấu trúc trong schema `sim`/`lab`, không ghi vào bảng vận hành (INV-012).
+
+### Hợp đồng booking.order.paid cho vé ngồi và vé đứng
+
+BKG gửi mỗi quyền vào cửa thành một item có `orderItemId` riêng. Đúng một trong `performanceSeatId` XOR `zoneInventoryId` có giá trị, cùng suất và đúng hạng của item. Zone giữ theo số lượng q phải chuyển q đơn vị từ held sang sold trong TX xác nhận, xuất q item khác ID. TKT kiểm tra scope, phát theo item, unique vé hợp lệ theo item và thêm unique theo ghế có số. Không unique theo zone. Thiếu cả hai, có cả hai hoặc sai suất thì dừng, đối soát, không đánh dấu xử lý thành công.
+
+**Kiểm thử INV-002/009/014** — một ghế và hai vé cùng zone, giao lại event sau commit. Kỳ vọng ba vé hợp lệ, sold_qty của zone chỉ tăng hai, không có ghế giả.

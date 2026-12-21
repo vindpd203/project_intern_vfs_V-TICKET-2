@@ -76,7 +76,7 @@ flowchart LR
 | Trigger | Merge `main` (staging tự động); `workflow_dispatch` (demo) |
 | Input | Image SHA, danh sách migration chưa áp dụng |
 | Output | Môi trường chạy SHA mới |
-| DB changes | `_prisma_migrations` + DDL |
+| DB changes | lịch sử migration + DDL |
 | Rẽ nhánh | Migration có nhãn `migration:contract` → backup thủ công bắt buộc trước |
 | Failure handling | Migration fail → dừng, app cũ chạy tiếp; smoke fail → rollback image (UC-OPS-004) |
 
@@ -94,7 +94,7 @@ sequenceDiagram
     alt Có migration contract
         GH->>H: Chạy backup thủ công
     end
-    H->>MG: prisma migrate deploy
+    H->>MG: Áp dụng migration theo phiên bản
     MG->>DB: Áp dụng DDL (role vticket_migrator)
     alt Migration lỗi
         MG-->>H: exit 1
@@ -149,7 +149,7 @@ flowchart TD
 
 | Mục | Nội dung |
 |---|---|
-| Trigger | Vòng lặp liên tục trong worker (poll 200 ms, đề xuất) + `LISTEN outbox_new` để đánh thức sớm |
+| Trigger | Vòng lặp liên tục trong process API (Proposed, ADR-018; worker riêng chỉ khi đạt điều kiện tách) (poll mặc định 200 ms, cấu hình được) + `LISTEN outbox_new` để đánh thức sớm |
 | Input | `outbox_messages` có `published_at IS NULL` |
 | DB changes | `outbox_messages.published_at`, `attempts` |
 | Events | Giao lại đúng event đã ghi (ví dụ `booking.hold.created` → WS `seat.status_changed`) |

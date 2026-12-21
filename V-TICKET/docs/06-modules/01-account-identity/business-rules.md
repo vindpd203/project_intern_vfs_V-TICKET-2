@@ -11,7 +11,7 @@
 | BR-ACC-002 | Chính sách mật khẩu | Configurable Policy | Backend + Frontend | FEAT-ACC-001, FEAT-ACC-006 | TC-ACC-002, TC-ACC-003 |
 | BR-ACC-003 | Băm mật khẩu Argon2id, không bao giờ trả về | Technical Constraint | Domain | FEAT-ACC-001, FEAT-ACC-006 | TC-ACC-006 |
 | BR-ACC-004 | Tài khoản chưa xác thực email bị giới hạn | Business Rule | Guard (Permission) | FEAT-ACC-002, FEAT-ACC-004 | TC-ACC-011, TC-ACC-015 |
-| BR-ACC-005 | Token xác thực email 24h, 1 lần, gửi lại ≤ 5/ngày | Configurable Policy | Domain | FEAT-ACC-004 | TC-ACC-016, TC-ACC-018 |
+| BR-ACC-005 | Token xác thực email 24h, 1 lần, tối đa 5 lần cấp trong 24h gồm lần đầu | Configurable Policy | Domain | FEAT-ACC-004 | TC-ACC-016, TC-ACC-018 |
 | BR-ACC-006 | Khóa tạm khi đăng nhập sai | Configurable Policy | Domain | FEAT-ACC-002 | TC-ACC-009 |
 | BR-ACC-007 | Chống dò tài khoản (anti-enumeration) | Technical Constraint | API | FEAT-ACC-001, FEAT-ACC-002, FEAT-ACC-005 | TC-ACC-004, TC-ACC-008, TC-ACC-019 |
 | BR-ACC-008 | Thời hạn access/refresh token & phiên | Configurable Policy | Auth service | FEAT-ACC-002, FEAT-ACC-007 | TC-ACC-007, TC-ACC-026 |
@@ -108,8 +108,8 @@
 ### BR-ACC-005 — Token xác thực email
 | Mục | Nội dung |
 |---|---|
-| Description | `auth.email_verify_ttl_hours`=24; token 32 byte ngẫu nhiên, lưu SHA-256; dùng 1 lần; gửi lại tối đa `auth.email_verify_resend_per_day`=5, token mới vô hiệu token cũ |
-| Expected Result | Hết hạn → 410 `ACC_TOKEN_EXPIRED`; vượt số lần gửi lại → 202 nhưng không gửi |
+| Description | `auth.email_verify_ttl_hours`=24; token 32 byte ngẫu nhiên, lưu SHA-256; dùng 1 lần; giới hạn `auth.email_verify_resend_per_day`=5 lần cấp EMAIL_VERIFY trên mỗi user trong cửa sổ trượt 24 giờ, gồm lần đăng ký. Đếm cả token cũ đã dùng hoặc thay thế có `created_at > now() − 24h`. Token mới vô hiệu token cũ |
+| Expected Result | Token đã dùng, bị thay hoặc lạ → 400 `ACC_TOKEN_INVALID`. Token còn mở đã hết hạn → 410 `ACC_TOKEN_EXPIRED`. Gửi lại với đầu vào hợp lệ → 202 kể cả vượt quota, email lạ hoặc tài khoản không chờ xác minh. Ba trường hợp sau không cấp token hoặc gửi thư |
 | Enforcement | Domain |
 
 ### BR-ACC-006 — Khóa tạm khi đăng nhập sai
@@ -274,7 +274,7 @@
 ### BR-ACC-029 — Rate limit
 | Mục | Nội dung |
 |---|---|
-| Description | Đăng nhập 10 req/phút/IP và 5 req/phút/email; đăng ký 5 req/giờ/IP; quên mật khẩu 3 req/giờ/email; refresh 30 req/phút/session. Vượt → 429 `ACC_RATE_LIMITED` + `Retry-After` (riêng quên mật khẩu trả 202) |
+| Description | Đăng nhập 10 req/phút/IP và 5 req/phút/email; đăng ký 5 req/giờ/IP; quên mật khẩu 3 req/giờ/email; refresh 30 req/phút/session. Vượt → 429 `ACC_RATE_LIMITED` + `Retry-After` (riêng quên mật khẩu trả 202). Gửi lại thư xác minh (API-ACC-003) dùng quota theo tài khoản của BR-ACC-005, luôn trả 202, không dùng 429 cho quota này |
 | Reason | Bảo vệ hệ thống khi 200.000 người truy cập lúc mở bán (mục tiêu nghiên cứu, chưa kiểm chứng) |
 | Enforcement | Middleware (bộ đếm in-memory/PostgreSQL; Redis nếu PoC-01 chấp thuận) |
 
@@ -477,6 +477,9 @@
 | Enforcement | Domain + DB CHECK `decided_by <> requested_by` trên `approval_steps` + UNIQUE |
 
 ### BR-ACC-054 — Hai cấp cho nghiệp vụ rủi ro cao
+
+> **NEEDS_DECISION · MT-19**. Với PRICE_TABLE, PRICING_POLICY, REFUND_BATCH và SETTLEMENT, các vai trò mặc định dưới đây mới là phương án. Trước khi kích hoạt, PO và module sở hữu phải giải quyết [bước thiếu quyền](../../05-roles-permissions/role-overview.md#7-engine-phê-duyệt-và-registry-đối-tượng). Giữ nguyên ràng buộc số cấp, scope, SoD và các quyền đã công bố. Nếu chưa có policy ACTIVE, áp dụng BR-ACC-052.
+
 | Mục | Nội dung |
 |---|---|
 | Description | Policy mặc định (**đề xuất**, module sở hữu chốt): `ORGANIZATION_VERIFICATION` 1 cấp (Admin/SA); `EVENT_REVIEW` 1 cấp (Admin); `EVENT_CANCELLATION` 1 cấp (Admin/SA không thuộc tổ chức của sự kiện); `ROLE_ASSIGNMENT`, `ROLE_PERMISSION_CHANGE` 1 cấp (SA khác, step-up); `PRICE_TABLE`, `PRICING_POLICY` 1 cấp (Organizer khác người tạo; `PRICING_POLICY` thêm cấp 2 Admin khi trần điều chỉnh > 2000 bp — MOD-07); `SEAT_MAP_CHANGE` 2 cấp (Organizer của sự kiện → Operator đánh giá tác động phục hồi); `REFUND_BATCH` 2 cấp (Organizer → Accountant); `SETTLEMENT` 2 cấp (Accountant → Admin); `RECOVERY_PLAN` 1 cấp (Organizer), 2 cấp (+ Accountant) khi chi phí bồi hoàn ≥ `recovery.compensation_approval_threshold_vnd` (SOD-02), áp dụng cả cho nâng hạng miễn phí (giá trị chênh lệch ≥ cùng ngưỡng). Các loại còn lại trong registry (BR-ACC-052) dùng số cấp/người duyệt do module sở hữu đặc tả. Loại đánh dấu `high_risk=true` (REFUND_BATCH, SETTLEMENT, SEAT_MAP_CHANGE) không thể cấu hình xuống 1 cấp |

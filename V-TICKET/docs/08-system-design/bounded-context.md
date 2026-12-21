@@ -2,7 +2,7 @@
 
 > Danh sách bounded context và ánh xạ module **khớp đúng** [domain-model.md §1](domain-model.md#1-bounded-context-và-module).
 > File này bổ sung **quan hệ giữa các context** (context map). Trạng thái: **Proposed** — ranh giới sẽ được
-> kiểm chứng khi tách module NestJS ([ADR-001](../18-decisions/ADR-001-modular-monolith.md), Accepted).
+> kiểm chứng khi tách module Express ([ADR-001](../18-decisions/ADR-001-modular-monolith.md), Accepted).
 
 ## 1. Phân loại subdomain
 
@@ -20,6 +20,33 @@
 | Intelligence | MOD-11 | Supporting | Phase 5; khung báo cáo dùng chung |
 | Identity | MOD-01 | Generic | Xác thực, RBAC có scope, engine phê duyệt chung |
 | Platform | MOD-14 | Generic | Không chứa luật nghiệp vụ; Notification Center, feature flag, giới hạn hệ thống, bảo trì |
+
+### 1a. Kiểm chứng Phase 3 (21/12/2026)
+
+**Ánh xạ context ↔ thư mục code.** 12 context ứng với 12 thư mục `Backend/src/modules/<folder>/`. Chỉ `identity` có code.
+
+| Context | Thư mục | Loại theo bảng §1 | Loại theo ưu tiên triển khai | Ghi chú |
+|---|---|---|---|---|
+| Inventory & Booking | `booking` | Core | **Core**: MOD-04, MOD-05 (Phase 2) | MOD-16 ở Phase 4. Đề xuất làm WRM sau khi giữ ghế BKG đã chạy |
+| Allocation | `allocation` | Core | **Core**: lõi MOD-06. Roadmap đặt ở Phase 3, lõi thuần có thể làm song song (PoC-04) | Chiều sâu kỹ thuật thật của dự án nằm ở đây và ở BKG |
+| Recovery | `recovery` | Core | Hoãn (Phase 4–5) | Core về nghiên cứu, không phải về MVP |
+| Simulation | `simulation` | Core | Hoãn (Phase 5) | Như trên |
+| Catalog | `catalog` | Supporting | Supporting | |
+| Venue & Layout | `venue-layout` | Supporting | Supporting | |
+| Pricing | `pricing` | Supporting | Supporting: chỉ giá tĩnh + khóa giá | |
+| Payment | `payment` | Supporting | Supporting: provider mô phỏng | |
+| Ticketing | `ticketing` | Supporting | Supporting: chỉ MOD-09 phát vé, check-in | MOD-10 hoãn |
+| Intelligence | `intelligence` | Supporting | Hoãn | |
+| Identity | `identity` | Generic | Generic (đã có code) | Đang ôm cả engine phê duyệt, xem bên dưới |
+| Platform | `platform` | Generic | Generic: health, migration, scheduler | |
+
+**Điểm lệch đã phát hiện và cách xử lý:**
+
+| Điểm lệch | Bằng chứng | Xử lý |
+|---|---|---|
+| "Allocation là thư viện thuần, không sở hữu trạng thái" nhưng SSA/GSO/FRG/REC sở hữu khoảng 20 bảng (log, cấu hình, lô) | [domain-model §1, §2](domain-model.md#2-thực-thể-chính-và-module-sở-hữu) | Tách hai phần trong cùng thư mục `allocation`: **lõi thuần** (hàm, không DB, ADR-009) và **adapter module** sở hữu bảng log/cấu hình (đường ghi duy nhất qua `AllocationHistoryPort`, DD-06). Context map chỉ dùng quan hệ Conformist cho lõi thuần |
+| Identity vừa là xác thực/RBAC vừa là engine phê duyệt cho khoảng 15 module | §3 dòng "Identity (engine phê duyệt)" | Giữ chủ sở hữu MOD-01 theo ADR-014 (Accepted). Code đặt ở thư mục con riêng trong `identity`, cửa vào riêng `ApprovalService`. Xem xét tách context khi engine phê duyệt cần đổi độc lập với xác thực |
+| Recovery gộp MOD-12 (phục hồi giao dịch) với MOD-20 (đọc event log, audit) | §1 | Chấp nhận vì cùng Phase 4–5. MOD-20 chỉ đọc, ghi bù trừ qua module sở hữu |
 
 ## 2. Context map
 
@@ -111,8 +138,8 @@ Shared kernel **không** chứa thực thể nghiệp vụ (không chia sẻ `or
 
 ## 5. Quy tắc ranh giới (thực thi khi code)
 
-1. Module chỉ import **public API** (`*.service.ts` được export qua module NestJS) của module khác — không import repository/entity Prisma của module khác. Đề xuất kiểm tra bằng lint rule ràng buộc import (ví dụ dependency-cruiser) — quyết định mở.
+1. Module chỉ import **public API** (export qua `index.ts`) của module khác — không import repository/dòng SQL của module khác. Đề xuất kiểm tra bằng lint rule ràng buộc import (ví dụ dependency-cruiser) — quyết định mở.
 2. Không JOIN SQL xuyên context trên đường ghi. Báo cáo (MOD-11 `ReportDataProvider`) và analytics đọc view chỉ-đọc do module sở hữu dữ liệu cung cấp.
-3. Allocation library không phụ thuộc NestJS, Prisma, hay thời gian hệ thống (seed và `now` truyền vào).
+3. Allocation library không phụ thuộc Express, pg, hay thời gian hệ thống (seed và `now` truyền vào).
 4. Simulation chỉ ghi vào `sim.*`, Performance Lab chỉ ghi vào `lab.*` (INV-012).
 5. Bảng của chức năng dùng chung (`approval_*`, `notification_*`, `support_*`, `report_*`, `audit_logs`) chỉ do module sở hữu ghi; module nghiệp vụ chỉ giữ khóa tham chiếu (`approval_request_id`, `support_case_id`).

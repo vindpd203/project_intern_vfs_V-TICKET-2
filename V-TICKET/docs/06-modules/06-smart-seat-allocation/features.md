@@ -150,7 +150,7 @@ Tổng: 32 gạch đầu dòng — Đã có 7, Mở rộng 7, Mới 18, Thuộc 
 | Trường | Nội dung |
 |---|---|
 | Tên chức năng | Tìm khối k ghế liền nhau khả thi |
-| Mô tả | Trên mỗi **đoạn hàng** (row segment: ghế cùng hàng, cùng section, sắp theo `order_index`, cắt tại lối đi/vật cản), trượt cửa sổ k ghế; cửa sổ khả thi khi cả k ghế eligible (AVAILABLE, thuộc T), tổng giá ≤ B, số ghế accessible ≥ a — kiểm tra O(1) bằng prefix sum |
+| Mô tả | Trên mỗi **đoạn hàng** (row segment: ghế cùng hàng, cùng section, sắp theo `sort_index`, cắt tại lối đi/vật cản), trượt cửa sổ k ghế; cửa sổ khả thi khi cả k ghế eligible (AVAILABLE, thuộc T), tổng giá ≤ B, số ghế accessible ≥ a — kiểm tra O(1) bằng prefix sum |
 | Mục đích | Giải bài toán "nhóm không có ghế liền nhau" (PoC-04) |
 | Actor | Hệ thống (phục vụ Customer, GSO, RCV, TWN) |
 | Điều kiện trước | Snapshot tồn kho tuổi ≤ `allocation.snapshot_max_age_ms`; hình học seat map version đã nạp |
@@ -158,7 +158,7 @@ Tổng: 32 gạch đầu dòng — Đã có 7, Mở rộng 7, Mới 18, Thuộc 
 | Input | Snapshot, k, T, B, a |
 | Output | Tập cửa sổ `{segmentId, startIndex, seatIds, totalPrice, accessibleCount}` |
 | Business Rules | BR-SSA-006, BR-SSA-007, BR-SSA-022 |
-| Main Flow | 1. Lấy đoạn hàng thuộc T → 2. Dựng mảng eligible/price/accessible → 3. Prefix sums E, P, C → 4. Với i ∈ [0, L−k]: khả thi nếu E[i+k]−E[i]=k ∧ P[i+k]−P[i] ≤ B ∧ C[i+k]−C[i] ≥ a ([algorithms.md §5](algorithms.md#5-thuật-toán-cải-tiến-sliding-window--prefix-sum)) |
+| Main Flow | 1. Lấy đoạn hàng thuộc T → 2. Dựng mảng eligible/price/accessible → 3. Tổng cửa sổ E, P, C: baseline B1′ cộng/trừ dần khi trượt; prefix sum chỉ dùng ở biến thể I1 khi p95 đo được > 50 ms (ADR-009 Proposed) → 4. Với i ∈ [0, L−k]: khả thi nếu tổng cửa sổ E = k ∧ P ≤ B ∧ C ≥ a ([algorithms.md §5](algorithms.md#5-thuật-toán-cải-tiến-sliding-window--prefix-sum)) |
 | Alternative Flow | A1. Không có cửa sổ liền & `allowSplit=true` → các dạng tách của FEAT-SSA-016 (BR-SSA-006, BR-SSA-031). A2. Đoạn hàng ngắn hơn k → bỏ qua |
 | Exception Flow | E1. Snapshot không nạp được → 503 `SSA_SNAPSHOT_UNAVAILABLE`. E2. Vượt `allocation.ssa_timeout_ms` → dừng quét, trả kết quả tốt nhất đã có (`PARTIAL`, BR-SSA-014) |
 | Validation | Ghế không được vượt lối đi; chỉ ghế `AVAILABLE` là eligible — `HELD`, `PAYMENT_PENDING`, `SOLD`, `BLOCKED` (mọi `block_reason`), `MAINTENANCE`, `RESERVED`, `RECOVERY_HOLD` đều non-eligible (BR-SSA-007) |
@@ -250,7 +250,7 @@ Tổng: 32 gạch đầu dòng — Đã có 7, Mở rộng 7, Mới 18, Thuộc 
 | Trường | Nội dung |
 |---|---|
 | Tên chức năng | Phát hiện và hạn chế ghế lẻ (orphan seat) |
-| Mô tả | Ghế lẻ = đoạn AVAILABLE liên tiếp dài 1 ghế trong một đoạn hàng. `orphanDelta(b)` = số ghế lẻ sau khi lấy b − trước khi lấy (∈ [−1, 2], kiểm tra O(1) bằng 2 ghế mỗi bên). Ba chế độ policy: `PENALIZE` (mặc định — giảm s_frag), `AVOID` (loại khối tạo ghế lẻ nếu còn khối không tạo ghế lẻ có S ≥ S_best − `allocation.orphan_avoid_tolerance`), `ALLOW` (s_frag = 1) |
+| Mô tả | Theo [algorithms §7](algorithms.md), orphanDelta = số ghế lẻ sau trừ trước trên run đủ điều kiện theo k_min MOD-17, mặc định 2. Ba chế độ policy: `PENALIZE` (mặc định — giảm s_frag), `AVOID` (loại khối tạo ghế lẻ nếu còn khối không tạo ghế lẻ có S ≥ S_best − `allocation.orphan_avoid_tolerance`), `ALLOW` (s_frag = 1) |
 | Mục đích | Giảm ghế khó bán, tăng lấp đầy (chỉ số Orphan seat rate). **Mở rộng v2 (Đánh giá mức độ phân mảnh):** Δ dùng để tính s_frag lấy từ cổng đánh giá tác động phân mảnh của MOD-17 FRG (`FragmentationImpactPort.evaluate`, FEAT-FRG-006) — định nghĩa ghế lẻ thuộc MOD-17 theo [spec-v2-mapping §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2); hàm O(1) `orphanDelta` của SSA là đường nhanh/dự phòng và phải cho cùng kết quả (BR-SSA-032) |
 | Actor | Hệ thống; Organizer chọn chế độ |
 | Điều kiện trước | Snapshot có trạng thái hàng xóm của khối |

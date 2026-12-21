@@ -32,7 +32,7 @@
 | Thao tác | Frontend | Backend (API) | Business (domain) | Database |
 |---|---|---|---|---|
 | Nạp tiền | Khoảng số tiền, định dạng | Schema, env cho `scenario`, rate limit 10/giờ | Hạn mức số dư, ví `ACTIVE` | CHECK `balance_cached >= 0`; unique idempotency |
-| Thanh toán | Ẩn nút khi hold < 10 s | Strict schema (cấm amount/thẻ), Idempotency-Key | Đơn `PENDING_PAYMENT`, hold ≥ 10 s, attempt ≤ 3, đủ số dư | Partial unique `SUCCEEDED`/`PENDING` theo `order_id`; CHECK amount > 0 |
+| Thanh toán | Ẩn nút khi hold < 15 s (Proposed, ADR-017) | Strict schema (cấm amount/thẻ), Idempotency-Key | Đơn `PENDING_PAYMENT`, hold ≥ 15 s (kiểm ở checkout MOD-04), attempt ≤ 3, đủ số dư | Partial unique `SUCCEEDED`/`PENDING` theo `order_id`; CHECK amount > 0 |
 | Callback | — | HMAC, timestamp, `eventId` dedupe | providerRef khớp attempt; amount khớp | Unique `(provider, provider_ref)` |
 | Yêu cầu hoàn | Chọn vé, hiển thị window | Schema | Window, vé chưa check-in, INV-005, 1 yêu cầu mở | CHECK `refunded_amount <= amount`; unique `refund_items(order_item_id) WHERE active` |
 | Duyệt hoàn | Ẩn nút khi là người tạo | Permission + scope | SOD-01, kiểm tra lại INV-005, trạng thái vé | CHECK `approved_by <> created_by` |

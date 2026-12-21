@@ -92,7 +92,7 @@ Fixture được **sinh bằng thuật toán tất định từ seed** (không l
 | Tổng hợp | Trung vị của các lần chạy + IQR; khoảng tin cậy 95% bằng bootstrap (10.000 lần lấy mẫu lại) |
 | Độ ổn định | Hệ số biến thiên (CV) > 10% ⇒ đánh dấu "không ổn định", tìm nguyên nhân trước khi kết luận |
 | So sánh thuật toán | Chạy cặp cùng seed; kiểm định Wilcoxon signed-rank; báo cáo **độ lớn hiệu ứng** (chênh lệch trung vị, %) chứ không chỉ p-value |
-| Chất lượng nghiệm | Optimality gap so với CP-SAT trên instance mà CP-SAT chứng minh tối ưu; nếu chỉ có biên, ghi "gap ≤ x so với biên" |
+| Chất lượng nghiệm | Optimality gap không âm theo chiều tối ưu: cực tiểu $(Z_H - Z^*)/\lvert Z^*\rvert$, cực đại $(Z^* - Z_H)/\lvert Z^*\rvert$ ([algorithm-overview.md §4](algorithm-overview.md#4-chỉ-số-dùng-chung)); chỉ tính so với CP-SAT trên instance CP-SAT chứng minh tối ưu; $Z^* = 0$ báo gap tuyệt đối; nếu chỉ có cận (timeout), ghi "gap ≤ x so với cận", không ghi là optimal |
 | Ngoại lai | Giữ nguyên trong dữ liệu thô; chỉ loại khi có lý do ghi nhận (ví dụ máy bị throttle) |
 
 ## 6. Hạn chế benchmark trên một máy (R07)

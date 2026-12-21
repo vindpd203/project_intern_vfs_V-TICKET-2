@@ -1,6 +1,6 @@
 # ERD — V-TICKET 2.0
 
-> Sơ đồ thực thể–quan hệ **dự kiến** (chưa có database). Sinh bằng script từ khối `erDiagram` trong `06-modules/*/data-model.md` (đồng bộ đặc tả v2, 20/12/2026): mỗi bounded context có một mục, mỗi module một sơ đồ gồm **mọi bảng module sở hữu** (187 bảng module, khớp [data-dictionary.md](data-dictionary.md)). Mỗi thực thể chỉ hiển thị **tối đa 7 thuộc tính khóa** (PK, FK, UK, trạng thái/loại) để sơ đồ đọc được — danh sách cột đủ ở file module.
+> Sơ đồ thực thể–quan hệ **dự kiến** (schema Identity đã có, ERD mô tả thiết kế đích). Sinh bằng script từ khối `erDiagram` trong `06-modules/*/data-model.md` (đồng bộ đặc tả v2, 20/12/2026): mỗi bounded context có một mục, mỗi module một sơ đồ gồm **mọi bảng module sở hữu** (187 bảng module, khớp [data-dictionary.md](data-dictionary.md)). Mỗi thực thể chỉ hiển thị **tối đa 7 thuộc tính khóa** (PK, FK, UK, trạng thái/loại) để sơ đồ đọc được — danh sách cột đủ ở file module.
 > Thực thể **không có khối thuộc tính** trong một sơ đồ là bảng của module/bounded context khác (chỉ để thể hiện tham chiếu). Kiểu quan hệ vật lý (FK) hay logic (ID) giữa context: [relationships.md](relationships.md). Bảng Shared Kernel không vẽ (mọi module đều ghi) — xem [data-dictionary §3](data-dictionary.md#3-shared-kernel-schema-kernel).
 
 ## 1. Tổng quan lõi (Core overview)
@@ -26,13 +26,15 @@ erDiagram
     ORDERS ||--|{ ORDER_ITEMS : contains
     ORDERS ||--o{ PAYMENTS : paid_by
     PAYMENTS ||--o{ REFUNDS : refunded_by
-    ORDER_ITEMS ||--o| TICKETS : issues
+    ORDER_ITEMS ||--o{ TICKETS : issuance_history
     TICKETS ||--o{ CHECKINS : checked_by
     TICKETS ||--o{ TICKET_OWNERSHIPS : owned_through
     PERFORMANCES ||--o{ INCIDENTS : affected_by
     INCIDENTS ||--o{ RECOVERY_PLANS : resolved_by
     RECOVERY_PLANS ||--o{ RECOVERY_OFFERS : offers
 ```
+
+Một item có nhiều phiên bản vé trong lịch sử, tối đa một vé hiệu lực. Hai trường định danh tồn kho loại trừ nhau theo [ràng buộc](constraints.md).
 
 Khác biệt so với [domain-model §4](../08-system-design/domain-model.md#4-quan-hệ-cốt-lõi): bổ sung `SEAT_HOLDS ||--o| ORDERS` (MOD-04: `orders.hold_id` unique), `PAYMENTS → REFUNDS` (MOD-08) và nhánh Recovery (MOD-12). Các cạnh `PAYMENTS`, `TICKETS`, `INCIDENTS` → bảng BKG/EVT là **tham chiếu logic theo ID**, không phải FK vật lý (xem [relationships.md §3](relationships.md#3-tham-chiếu-logic-theo-id-giữa-bounded-context)).
 
@@ -833,7 +835,7 @@ erDiagram
     PRICE_TABLES ||--o{ PRICE_RULES : "has"
     PRICE_TABLES ||--o{ PRICE_HISTORY : "records"
     PRICE_HISTORY ||--o{ PRICE_LOCKS : "snapshot_of"
-    SEAT_HOLD_ITEMS ||--o| PRICE_LOCKS : "locked_by"
+    SEAT_HOLD_ITEMS ||--o{ PRICE_LOCKS : "locked_by"
     ORDER_ITEMS ||--o| PRICE_LOCKS : "snapshot_for"
     PERFORMANCES ||--o{ PRICING_POLICIES : "governed_by"
     PRICING_POLICIES ||--o{ PRICE_ADJUSTMENTS : "proposes"
@@ -861,8 +863,11 @@ erDiagram
     }
     PRICE_LOCKS {
         uuid id PK
+        uuid performance_seat_id
+        uuid zone_inventory_id
         uuid seat_hold_id FK
         uuid seat_hold_item_id FK
+        smallint unit_index
         uuid price_history_id FK
         varchar status
     }
@@ -949,6 +954,7 @@ erDiagram
     REFUNDS {
         uuid id PK
         uuid payment_id FK
+        uuid surplus_attempt_id FK
         uuid batch_id FK
         string status
     }
@@ -1031,6 +1037,9 @@ erDiagram
     TICKETS {
         uuid id PK
         uuid replaces_ticket_id FK
+        uuid order_item_id
+        uuid performance_seat_id
+        uuid zone_inventory_id
         string status
     }
     TICKET_OWNERSHIPS {

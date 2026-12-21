@@ -22,14 +22,14 @@ Cho một suất diễn với tập ghế và trạng thái tại thời điểm
 | acc_s | 1 nếu `seat_type` của ghế (MOD-03) thỏa loại nhu cầu tiếp cận: `WHEELCHAIR` → {WHEELCHAIR}; `EASY_ACCESS` → {WHEELCHAIR, EASY_ACCESS} |
 | v_s | 1 nếu ghế không có thuộc tính tầm nhìn hạn chế trong sơ đồ MOD-03, ngược lại `partial_view_factor` (0.5) |
 | z_s, d_s | Khu vực (section) của ghế; khoảng cách tới tiêu điểm F quy đổi mét |
-| Seg | Đoạn hàng: dãy ghế cùng section, cùng hàng, sắp theo `order_index`, cắt tại lối đi/vật cản. Ghế thứ j của đoạn: Seg[j] |
+| Seg | Đoạn hàng: đường đi cực đại của đồ thị kề 𝒜 trong một hàng, sắp theo `sort_index` của MOD-03, cắt tại `row.breaks`, gap > bước ghế, lối đi/vật cản ([định nghĩa hình thức](../../11-algorithms/seat-selection.md#25-định-nghĩa-hình-thức-phase-3)). Nhãn ghế liên tiếp không chứng minh kề. Ghế thứ j của đoạn: Seg[j] |
 | elig_s | 1 nếu σ_s = AVAILABLE ∧ t_s ∈ T ∧ (Z = ∅ ∨ z_s ∈ Z) ∧ (b₁ = null ∨ π_s ≤ b₁) ∧ (D = null ∨ d_s ≤ D) ∧ (chế độ loại ghế tầm nhìn hạn chế ⇒ v_s = 1) |
-| b | Khối ứng viên: cửa sổ Seg[i..i+k−1] (liền) hoặc cặp cửa sổ ở 2 hàng liền kề (tách) |
+| b | Khối liền hoặc hợp các cửa sổ rời nhau thuộc một dạng tách cho phép (§5.3). Mọi ID duy nhất, cùng performance và version |
 | P(b) | Σ_{s∈b} π_s |
 
 ### 2.2. Bài toán
 
-maximize S(b) trên b ∈ 𝓑, trả top-K theo thứ tự (S giảm dần, tie-break BR-SSA-013), trong đó 𝓑 là tập khối khả thi.
+Trả top-K sau lọc cứng, ưu tiên giá hoặc khoảng cách theo chế độ, còn lại tối đa S. Áp dụng AVOID và xử lý hòa trong pool theo §5.5.
 
 ### 2.3. Ràng buộc
 
@@ -59,11 +59,11 @@ col(w) = chỉ số cột chuẩn hóa của ghế đầu cửa sổ, suy từ t
 | Distance | s_dist(b) | trung bình_{s∈b} [1 − (d_s − d_min)/(d_max − d_min)], d_s = ‖p_s − F‖ | d_min, d_max trên toàn 𝒮 của version; d_max = d_min ⇒ 1. Static (FEAT-SSA-005) |
 | Viewing Angle | s_angle(b) | trung bình_{s∈b} [max(0, cos θ_s) · v_s], cos θ_s = n·(p_s − F)/‖p_s − F‖ | v_s = `partial_view_factor` (0.5) nếu ghế tầm nhìn hạn chế, ngược lại 1; p_s = F ⇒ 1. Static (FEAT-SSA-006) |
 | Adjacency | s_adj(b) | 1 nếu liền; 0.5 nếu tách `TWO_ROWS` hoặc `SAME_ROW_AISLE`; 0.25 nếu `MULTI_ROW`; 0 nếu rời rạc (chỉ xảy ra với API-SSA-002) | BR-SSA-031 |
-| Price | s_price(b) | B ≠ null: 1 − P(b)/B. B = null: 1 − (P(b) − k·π_min)/(k·π_max − k·π_min), π_min/π_max = giá thấp/cao nhất trong T; π_max = π_min ⇒ 1 | Rẻ hơn = tốt hơn với khách; doanh thu là mục tiêu của MOD-15, không phải SSA |
+| Price | s_price(b) | B>0: clamp(1−P(b)/B,0,1). B=0: 1 khi P=0, ngược lại 0 (chỉ đánh giá, gợi ý đã lọc). B=null: 1−(P−k·π_min)/(k·(π_max−π_min)), bằng giá trả 1 | VND nguyên. π_min và π_max trên T cùng snapshot. Điểm cao ưu tiên tiết kiệm |
 | Fragmentation | s_frag(b) | 1 − clamp(Δ(b), 0, 2)/2, Δ = tác động ghế lẻ từ MOD-17 FRG hoặc `orphanDelta` cục bộ (§7) | `ALLOW` ⇒ 1 |
-| Accessibility | s_acc(b) | a > 0 ⇒ 0.5 + 0.5·(tỉ lệ ghế không phải ghế tiếp cận trong b có `seat_type`=`COMPANION`) (ràng buộc cứng đã thỏa). a = 0 ⇒ 1 − min(dₐ(b), D_a)/D_a, dₐ = số ghế từ đầu gần nhất của khối tới biên đoạn hàng giáp lối đi, D_a = 5 | Khối sát lối đi dễ ra vào hơn; cờ `preferAisle` tăng trọng số thành phần này |
+| Accessibility | s_acc(b) | a>0: m = số ghế có acc_s=0 và c = số COMPANION trong m. Nếu m=0 trả 1, nếu không trả 0.5+0.5·c/m. a=0: 1−min(dₐ,5)/5 | dₐ tính bằng số ghế từ đầu gần nhất trong các cửa sổ đến lối đi cùng đoạn, không có lối đi dùng 5 |
 
-Điểm khối dùng **trung bình** (không dùng min) cho dist/angle để không thưởng/phạt quá mức một ghế đơn lẻ; prefix sum làm trung bình O(1).
+Điểm khối dùng **trung bình** (không dùng min) cho dist/angle để không thưởng/phạt quá mức một ghế đơn lẻ; trung bình trên cửa sổ tính O(1) (cộng/trừ dần khi trượt trong B1′; prefix sum chỉ khi nâng cấp I1, §5.1).
 
 ### 3.2. Trọng số mặc định (mặc định nền tảng)
 
@@ -106,7 +106,7 @@ Mỗi chế độ của mục 6.2 đặc tả v2 = (trọng số, ràng buộc c
 
 ### 3.4. Tiêu chí suy biến
 
-Nếu tiêu chí i không tính được (thiếu tiêu điểm → dist, angle; sân khấu 360° → angle): w_i := 0 và các trọng số còn lại chia cho Σ còn lại (giữ Σ = 1), ghi `degradedCriteria` (EC-SSA-009).
+Thiếu tiêu điểm thì bỏ dist và angle, bỏ bộ lọc D có thông báo theo AC-SSA-037. Sân khấu 360° bỏ angle. Sau khi áp cờ, đặt trọng số tiêu chí bị bỏ bằng 0 và chia trọng số còn lại cho tổng còn lại. Nếu tổng bằng 0, dùng BALANCED mặc định trên tiêu chí còn tính được và chuẩn hóa lại. Ghi degradedCriteria và appliedWeights. Nếu thiếu khoảng cách thì CLOSEST_TO_STAGE dùng SCORE và khai báo suy giảm.
 
 ### 3.5. Hợp đồng dùng chung
 
@@ -118,7 +118,9 @@ Nếu tiêu chí i không tính được (thiếu tiêu điểm → dist, angle;
 | MOD-17 FRG | Cung cấp `FragmentationImpactPort.evaluate` (FEAT-FRG-006) cho s_frag (§7); SSA không gọi cho mọi cửa sổ, chỉ cho top-K' |
 | MOD-19 TWN | Toàn bộ thư viện, PRNG seed của kịch bản |
 
-Mọi thay đổi công thức §3 là thay đổi breaking cho các module trên → cần ADR và tăng `scoringVersion` (lưu trong `policy_snapshot`). Đồng bộ đặc tả v2 nâng `scoringVersion` lên **2**: s_adj phân bậc theo dạng tách, s_acc thưởng ghế `COMPANION`, bảng chế độ §3.3. Lời gọi thư viện mặc định (`splitShapes=[TWO_ROWS]`, a = 0) cho cùng điểm như `scoringVersion` 1.
+Dự thảo v3 gồm: s_price kẹp [0,1] và nhánh B=0/null; s_acc=1 khi m=0; Δ dùng chung h(t) với FRG; DualHeap quét toàn lượt cho AVOID; gom hòa theo mốc 1e−9 rồi `tieBreakKey` FRG. Đã đối chiếu vét cạn trên 27 lượt kịch bản giấy ([seat-selection §13](../../11-algorithms/seat-selection.md#13-kịch-bản-giấy-đối-chiếu-vét-cạn-phase-3)), chưa có số đo. Hai điểm mở trước khi đóng băng v3: (1) s_frag kẹp Δ<0 nên lấp ghế lẻ không được thưởng (SC-01, SC-11b); (2) a=0 không bị phạt khi chiếm `WHEELCHAIR`/`COMPANION`, lệch với `gso.release_accessible_to_general` của MOD-15 (SC-08b).
+
+Phiên bản hiện tại theo đặc tả v2 là **scoringVersion=2**, lưu trong policy_snapshot (s_adj theo dạng tách, s_acc thưởng COMPANION, 8 chế độ). Các quy ước bổ sung về biên, Δ và thứ tự xếp hạng là **đề xuất scoringVersion=3 cần duyệt và lập ADR trước khi thay kết quả**. Không diễn giải lại log v2 hay trộn hai phiên bản trong cùng lần so sánh.
 
 ### 3.6. Cờ ưu tiên (preference flags)
 
@@ -158,9 +160,10 @@ function suggestNaive(snapshot, req, W):
 
 ### 5.1. Ý tưởng
 
-- Mỗi đoạn hàng dựng prefix sum: E (eligible), Pp (giá), C (accessible), D (s_dist), A (s_angle). Mọi tổng trên cửa sổ = hiệu hai prefix ⇒ O(1).
+- **Baseline và nâng cấp**: thuật toán MVP là B1′ (quét cửa sổ trực tiếp theo đoạn kề + DualHeap + Δ ghế lẻ O(1); [ADR-009](../../18-decisions/ADR-009-allocation-pure-library.md) đang Proposed, TASK-013/054). Prefix sum (I1) chỉ là nâng cấp, chỉ áp dụng nếu p95 đo được của thư viện trên bộ XL (50.000 ghế) > 50 ms ([benchmark-plan](benchmark-plan.md)); chưa đo thì chưa chốt. Pseudocode §5.2 viết theo biến thể I1; B1′ cho cùng kết quả, chỉ thay các hiệu prefix bằng tổng cửa sổ cập nhật dần.
+- Biến thể I1: mỗi đoạn hàng dựng prefix sum: E (eligible), Pp (giá), C (accessible), D (s_dist), A (s_angle). Mọi tổng trên cửa sổ = hiệu hai prefix ⇒ O(1).
 - Gặp ghế không eligible tại j ⇒ nhảy i tới j + 1 (không xét các cửa sổ chứa j).
-- Giữ top-K' bằng **min-heap** kích thước K' = K + pool đa dạng hóa (≤ 20), không sắp xếp toàn bộ.
+- Hai heap giới hạn giữ riêng ứng viên an toàn cho AVOID (§5.5). Mọi offer kiểm tra lại ràng buộc trên hợp khối, loại trùng theo tập ID và cập nhật maxAll, maxSafe trước khi cắt. Kiểm tra deadline trong vòng lặp cửa sổ, tách và gợi ý nới điều kiện, dừng ngay khi hết giờ và đặt partial=true.
 - Quét đoạn hàng theo thứ tự giảm dần của cận trên static score của đoạn ⇒ khi hết thời gian, kết quả PARTIAL đã nghiêng về vùng tốt.
 - Static score (D, A) tính một lần cho mỗi seat map version (BR-SSA-022).
 
@@ -168,9 +171,9 @@ function suggestNaive(snapshot, req, W):
 
 ```
 function suggest(snapshot, req, policy, opts):
-  W      = resolveWeights(req.profile, policy)          # §3.3, §3.4
+  W = resolveWeights(req.selectionMode, req.flags, policy) # §3.3, §3.4, §3.6
   K      = min(req.maxOptions ?? policy.maxOptions, policy.maxOptions)
-  heap   = MinHeap(capacity = K + POOL)
+  heap = DualHeap(capacityEach = min(20,K + POOL), key = modeKey(req))
   hints  = HintTracker()                                 # minBudget, maxRun, ...
   for seg in snapshot.segmentsOrderedByUpperBound(req.tiers):
     if clock.elapsed() > opts.timeoutMs: partial = true; break
@@ -181,9 +184,9 @@ function suggest(snapshot, req, policy, opts):
       bad = lastIneligibleIn(seg, i, i + k - 1)          # O(1) với mảng "ineligible gần nhất bên trái"
       if bad != none: i = bad + 1; continue
       price = Pp[i+k] - Pp[i]
+      if C[i+k] - C[i] < req.a: i += 1; continue
       hints.observePrice(price)
       if req.budget != null and price > req.budget: i += 1; continue
-      if C[i+k] - C[i] < req.a: i += 1; continue
       delta = orphanDelta(seg, i, k)                     # §7, O(1)
       s = W.dist  * (D[i+k]-D[i]) / k
         + W.angle * (A[i+k]-A[i]) / k
@@ -193,11 +196,10 @@ function suggest(snapshot, req, policy, opts):
         + W.acc   * accScore(seg, i, k, req.a)
       heap.offer(Block(seg, i, k, price, delta), s)      # O(log K')
       i += 1
-  if heap.isEmpty() and req.allowSplit and k >= 2 and not partial:
-    splitFallback(snapshot, req, W, heap)                # §5.3
-  ranked = applyOrphanPolicy(heap.drainSorted(), policy) # BR-SSA-011
-  ranked = diversify(ranked, opts.epsilon, seed(req))    # BR-SSA-025, PRNG có seed
-  return Result(top(ranked, K), partial, hints.build())  # tie-break BR-SSA-013
+  if not partial and modeAllowsSplit and req.allowSplit and k >= 2 and (heap.empty or not req.preferTogether):
+    for shape in req.splitShapes: generateSplit(shape,snapshot,req,W,heap)  # cùng deadline và hai heap
+  pool = heap.chooseByPolicy(policy)       # §5.5, kiểm tra maxSafe trên toàn lượt quét
+  return Result(top(rankPool(pool, req, opts), K), partial, hints.build())
 ```
 
 ### 5.3. Fallback tách nhóm
@@ -205,15 +207,15 @@ function suggest(snapshot, req, policy, opts):
 Ba dạng (`splitShape`, BR-SSA-006, BR-SSA-031). API khách hàng dùng `[TWO_ROWS, SAME_ROW_AISLE]`, thêm `MULTI_ROW` khi chế độ `GROUP`; lời gọi thư viện mặc định chỉ `[TWO_ROWS]`. Mã giả dưới là dạng `TWO_ROWS` (bản trước); hai dạng mới ở cuối mục.
 
 ```
-function splitFallback(snapshot, req, W, heap):
+function splitFallback(snapshot, req, W, heap):  # generateSplit(TWO_ROWS)
   for (rowA, rowB) in adjacentRowPairsSameSection(snapshot):
     for k1 in 1 .. k-1:
       k2 = k - k1
-      windowsA = feasibleWindows(rowA, k1)               # dùng lại §5.2 không kiểm tra ngân sách tổng
-      indexB   = feasibleWindowsByColumn(rowB, k2)        # map cột → cửa sổ
+      windowsA = eligibleWindows(rowA, k1)  # điều kiện từng ghế, chưa kiểm tra B và a
+      indexB = indexAllByColumn(eligibleWindows(rowB,k2)) # mỗi cột chứa danh sách
       for wA in windowsA:
-        for wB in indexB.lookup(col(wA) - 2 .. col(wA) + 2):   # ≤ 5 tra cứu
-          if price(wA)+price(wB) <= B and acc(wA)+acc(wB) >= a:
+        for wB in indexB.lookup(col(wA) - 2 .. col(wA) + 2):   # ≤ 5 cột, duyệt mọi cửa sổ mỗi cột
+          if budgetOk(wA,wB) and acc(wA)+acc(wB) >= a:
             heap.offer(SplitBlock(wA, wB), scoreSplit(...))    # s_adj = 0.5
 ```
 
@@ -223,13 +225,13 @@ function sameRowAisleSplit(snapshot, req, W, heap):     # SAME_ROW_AISLE, s_adj 
     for k1 in 1 .. k-1:
       wL = window(segL, segL.length - k1, k1)          # k1 ghế cuối đoạn trái (sát lối đi)
       wR = window(segR, 0, k - k1)                     # k-k1 ghế đầu đoạn phải (sát lối đi)
-      if feasible(wL) and feasible(wR) and budgetOk(wL, wR) and accOk(wL, wR):
+      if eligibleWindow(wL) and eligibleWindow(wR) and budgetOk(wL, wR) and accOk(wL, wR):
         heap.offer(SplitBlock(wL, wR, SAME_ROW_AISLE), scoreSplit(...))
 
 function multiRowSplit(snapshot, req, W, heap):         # MULTI_ROW, chỉ GROUP, k >= 3, s_adj = 0.25
   for (r1, r2, r3) in adjacentRowTriplesSameSection(snapshot):
     for (k1, k2, k3) in compositions(k, 3):            # k ≤ 6 ⇒ ≤ 10 bộ (k1,k2,k3), mỗi phần ≥ 1
-      for w1 in feasibleWindows(r1, k1):
+      for w1 in eligibleWindows(r1, k1):
         for w2 in indexR2[k2].lookup(col(w1) - 2 .. col(w1) + 2):
           for w3 in indexR3[k3].lookup(col(w2) - 2 .. col(w2) + 2):
             if budgetOk(w1, w2, w3) and accOk(w1, w2, w3):
@@ -250,7 +252,9 @@ Với `preferTogether=false`, các hàm tách chạy cả khi heap đã có kh�
 
 ### 5.5. Đa dạng hóa
 
-Gọi S* = điểm cao nhất. Tập 𝓔 = {b : S(b) ≥ S* − ε}. Nếu \|𝓔\| > 1: hoán vị 𝓔 bằng Fisher–Yates với PRNG seed = hash(userId, performanceId, ⌊t/60s⌋) rồi nối phần còn lại theo thứ tự. ε = 0 ⇒ không đổi (mặc định cho lời gọi nội bộ).
+**Đề xuất v3 cho BR-SSA-013/025 và BR-FRG-023.** Trên toàn lượt quét, giữ hai heap K′≤20 (mọi khối, khối Δ≤0), hai cực đại S độc lập với heap. Khi AVOID có khối an toàn và maxSafe ≥ maxAll − tolerance, dùng heap an toàn, còn lại dùng heap chung. Chỉ đặt orphanUnavoidable=true khi AVOID đã quét hết, có kết quả và không có khối an toàn. Mỗi heap lấy K′ tốt nhất theo khóa chế độ (§3.3), hòa theo giá rồi khu, hàng, ghế đầu và dãy ID theo trật tự hình học. Dùng S đầy đủ khi cắt, không so sánh từng cặp theo ε vì không bắc cầu.
+
+Trong pool đã chọn, chia nhóm cùng giá với PRICE_ASC hoặc cùng khoảng cách với DISTANCE_ASC. Trong từng nhóm sắp S giảm dần, lấy điểm đầu làm mốc gom các khối chênh <1e−9, lặp lại với phần còn lại. Riêng nhóm đầu SCORE mở rộng tới S ≥ S_best−ε khi ε>0. Trong mỗi nhóm hòa áp [tieBreakKey BR-FRG-023](../17-predictive-seat-fragmentation/business-rules.md) trước, rồi giá, thứ tự khu/hàng/ghế và dãy ID. Chỉ trong nhóm đầu SCORE có ε>0, hoán vị Fisher–Yates các khối **cùng khóa FRG** sau khi sắp tất định. Dùng PRNG seed = hash(userId, performanceId, floor(snapshotAt/60s)), lưu seed và phiên bản PRNG để tái lập. ε=0 tắt hoán vị. Không đảo thứ tự giá/khoảng cách chính. Phạm vi phá hòa là pool giới hạn.
 
 ### 5.6. Phương án thay thế (FEAT-SSA-017)
 
@@ -289,22 +293,21 @@ O(k) theo khóa chính. Kiểm tra lại thu hẹp nhưng không xóa khoảng t
 
 ## 7. Ghế lẻ (orphan seat)
 
-**Định nghĩa** (thuộc MOD-17 FRG theo [spec-v2-mapping §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2); SSA cài đặt bản O(1) tương đương): ghế lẻ = run (dãy liên tiếp tối đa) ghế AVAILABLE dài đúng 1 trong một đoạn hàng. Mọi ghế khác `AVAILABLE` (7 trạng thái còn lại) và biên đoạn hàng (lối đi, tường) là ranh giới. Xét theo trạng thái, **không** lọc theo hạng vé của request.
+Hàm thuần dùng chung với [FRG §2](../17-predictive-seat-fragmentation/algorithms.md) trên cùng snapshot và algorithmVersion. Tách run AVAILABLE theo hình học, không theo hạng khách. Loại khu đứng, STRUCTURAL_SINGLE, WHEELCHAIR và COMPANION khỏi phân tích phân mảnh (BR-FRG-005), coi vị trí bị loại là biên, vẫn kiểm tra tiếp cận độc lập. k_min ∈ {2,3,4} mặc định 2.
 
-**orphanDelta(seg, i, k)** — O(1) nhờ mảng `runLeft[j]` (số ghế AVAILABLE liên tiếp kết thúc tại j) và `runRight[j]`:
-
+```text
+h(t) = t if 0 < t < k_min else 0
+orphanDelta(block):
+  delta = 0
+  for each affected eligible run R (count once):
+    pieces = contiguous residual runs of R after removing block
+    delta += sum(h(length(p)) for p in pieces) - h(length(R))
+  return delta   # deltaOrphanSeats, số ghế, có dấu
 ```
-l = (i-1 >= 0)          ? runLeft[i-1]  : 0      # ghế trống còn lại bên trái khối
-r = (i+k < seg.length)  ? runRight[i+k] : 0      # ghế trống còn lại bên phải khối
-R = l + k + r                                    # độ dài run chứa khối trước khi lấy
-before = (R == 1) ? 1 : 0
-after  = (l == 1 ? 1 : 0) + (r == 1 ? 1 : 0)
-return after - before                            # ∈ {-1, 0, 1, 2}
-```
 
-Khối tách: tổng Δ các cửa sổ ∈ [−2, 4] với `TWO_ROWS`/`SAME_ROW_AISLE` (với `SAME_ROW_AISLE` hai cửa sổ sát lối đi nên chỉ còn biên phía ngoài), ∈ [−3, 6] với `MULTI_ROW`. `countOrphans(snapshot)` = Σ_seg số run dài 1, O(N) — dùng bởi MOD-15 (f_orph); hàm đếm chính thức thuộc MOD-17 FRG, `countOrphans` của SSA: Deprecated (ADR-014) → hàm đếm ghế lẻ của MOD-17, SSA chuyển tiếp (delegate) trong giai đoạn chuyển đổi để không phá hợp đồng với MOD-15.
+Với một cửa sổ, l và r lấy từ runLeft và runRight ở hai biên. Δ=h(l)+h(r)−h(l+k+r), O(1) sau tiền xử lý. Khối tách cộng mỗi run một lần, tối đa k run khi có ghế bị loại. Giới hạn bảo thủ với k≤6 là −18..36. orphanPiecesCreated đếm **đoạn dư** ngắn mới cho khóa hòa. Lấy hai ghế đầu hàng bốn ghế với k_min=3 cho Δ=+2, một đoạn dư. Lấp run một ghế thường tại k_min=2 cho Δ=−1, không có đoạn dư. Ví dụ hàng 10 ghế với nhóm 2 và 3 (trước/sau, số run, khả năng nhận nhóm 1–6): [seat-selection §13.1](../../11-algorithms/seat-selection.md#131-ví-dụ-ghế-lẻ-trên-hàng-10-ghế-trống-k_min--2).
 
-**Tác động phân mảnh từ MOD-17 (BR-SSA-032):** sau vòng quét, với ≤ K' khối trong heap, SSA gọi `FragmentationImpactPort.evaluate(rowStates, candidateSeatIds, policy)` (FEAT-FRG-006) để lấy Δ chính thức; nếu cổng lỗi/quá `allocation.frg_timeout_ms` → giữ Δ cục bộ, đánh dấu `fragmentationSource=LOCAL`. Nếu Δ của MOD-17 khác Δ cục bộ, điểm và thứ hạng được tính lại trên heap (≤ 20 khối).
+Sau khi chọn pool, adapter SSA đối chiếu tối đa K′ kết quả qua FragmentationImpactPort với ngân sách chung min(thời gian còn lại, allocation.frg_timeout_ms). Nếu lỗi, lệch phiên bản, Δ hoặc khóa hòa, dùng kết quả hàm thuần trên cùng snapshot cho cả pool, ghi LOCAL và metric ssa_frg_fallback_total. Nếu khớp ghi FRG. Không chấm lại riêng một phần sau khi cắt. countOrphans chuyển tiếp detectOrphans của FRG cho MOD-15.
 
 ## 8. Trade-offs
 
@@ -350,3 +353,5 @@ Khách cần 4 vé, B = 5.000.000đ, chế độ `BALANCED`. Đặc tả đưa b
 - Ba cột giá và s_price là phép tính trực tiếp từ công thức §3.1; cột điểm là **số minh họa của đặc tả**, không phải đầu ra đã chạy của thuật toán hay số đo. Trong hệ thống, `displayScore` = round(100·S) (BR-SSA-035).
 - Với `BALANCED`, đóng góp của giá vào S chỉ là w_price·s_price (0.15 × 0.04 = 0.006 cho A, 0.042 cho C); A dẫn đầu khi các tiêu chí vị trí (dist, angle) của hàng A vượt hàng C đủ lớn. Với `CHEAPEST`, thứ tự sẽ là C, B, A (`PRICE_ASC`).
 - Mỗi phương án ở đây là khối liền 4 ghế cùng hàng (`splitShape=NONE`, s_adj = 1), đều thỏa ngân sách; khách tự chọn (FEAT-SSA-010).
+
+Bộ 13 kịch bản giấy có đối chiếu vét cạn (một ghế, hai liền, nhóm 5, thiếu chỗ, lối đi, gap, nhiều vùng giá, tầm nhìn, tiếp cận, hòa, đổi trạng thái, gần hết, không nghiệm, dung sai AVOID) nằm duy nhất tại [seat-selection §13](../../11-algorithms/seat-selection.md#13-kịch-bản-giấy-đối-chiếu-vét-cạn-phase-3).

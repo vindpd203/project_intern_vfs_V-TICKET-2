@@ -290,7 +290,7 @@ FEAT-AIM-010 (phân nhóm khách) và FEAT-AIM-011 (dự báo bỏ hàng đợi)
 | API dự kiến | API-AIM-017, API-AIM-018 (API-AIM-015 không còn nhận cảnh báo — xem phần mở rộng) |
 | Dependencies | MOD-04 BKG, MOD-05 WRM, MOD-08 PAY (events), MOD-14 OPS |
 | Priority | Phase 5 — lõi |
-| Mở rộng (đặc tả v2 — 11.4 "hành vi mua vé bất thường") | Chấm điểm chuyển vào module `ml` của NestJS (`AnomalyScoringService`), chạy mỗi 5 phút trên cửa sổ trượt 15 phút đọc `domain_events` (chỉ đọc); mô hình Isolation Forest do pipeline huấn luyện trên dữ liệu bút danh và xuất dạng JSON (cây) để chấm điểm trong process, giống cách FEAT-AIM-011 dùng hệ số logistic. Nhờ vậy cảnh báo mang `subject_user_id` thật cho Operator mà Analyst vẫn chỉ thấy bút danh (BR-AIM-043). Pipeline Python chỉ còn dùng cho huấn luyện và backtest. Loại cảnh báo: `ABNORMAL_PURCHASE`; các loại khác ở FEAT-AIM-020 |
+| Mở rộng (đặc tả v2 — 11.4 "hành vi mua vé bất thường") | Chấm điểm chuyển vào module `ml` của Express (`AnomalyScoringService`), chạy mỗi 5 phút trên cửa sổ trượt 15 phút đọc `domain_events` (chỉ đọc); mô hình Isolation Forest do pipeline huấn luyện trên dữ liệu bút danh và xuất dạng JSON (cây) để chấm điểm trong process, giống cách FEAT-AIM-011 dùng hệ số logistic. Nhờ vậy cảnh báo mang `subject_user_id` thật cho Operator mà Analyst vẫn chỉ thấy bút danh (BR-AIM-043). Pipeline Python chỉ còn dùng cho huấn luyện và backtest. Loại cảnh báo: `ABNORMAL_PURCHASE`; các loại khác ở FEAT-AIM-020 |
 | Acceptance Criteria | AC-AIM-011, AC-AIM-012, AC-AIM-034 |
 | Implementation Status | ⬜ Not Started (Planned) |
 
@@ -358,7 +358,7 @@ FEAT-AIM-010 (phân nhóm khách) và FEAT-AIM-011 (dự báo bỏ hàng đợi)
 | Input | `roomId` |
 | Output | `{waitingCount, expectedAbandon10m, p10, p90, calibratedEtaMinutes, modelVersionId}` |
 | Business Rules | BR-AIM-026, 001 |
-| Main Flow | 1. NestJS đọc hệ số mô hình (JSON) của version PRODUCTION khi `ml.model.promoted` → 2. Mỗi phút tính p_i cho các lượt WAITING (feature: vị trí, thời gian đã chờ, tốc độ tiến, thiết bị, độ hot sự kiện) → 3. Σp_i, khoảng qua Poisson-binomial xấp xỉ chuẩn → 4. Lưu tổng hợp |
+| Main Flow | 1. Express đọc hệ số mô hình (JSON) của version PRODUCTION khi `ml.model.promoted` → 2. Mỗi phút tính p_i cho các lượt WAITING (feature: vị trí, thời gian đã chờ, tốc độ tiến, thiết bị, độ hot sự kiện) → 3. Σp_i, khoảng qua Poisson-binomial xấp xỉ chuẩn → 4. Lưu tổng hợp |
 | Alternative Flow | A1 Không có mô hình → trả `reason=MODEL_UNAVAILABLE` |
 | Exception Flow | E1 Phòng > 200.000 lượt (mục tiêu nghiên cứu khi mở bán) → lấy mẫu 10% và nhân tỷ lệ, ghi cờ `SAMPLED` |
 | Validation | `roomId` tồn tại và trong scope |

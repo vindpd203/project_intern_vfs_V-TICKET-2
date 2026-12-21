@@ -2,8 +2,94 @@
 
 > Danh mục pattern, chi phí và quy trình chọn pattern: báo cáo [Day 1 §5.3–5.7](../../../report/Day1_18_12_2026.md).
 > File này chỉ định **pattern nào dùng ở đâu trong V-TICKET, vì sao**, và **chỗ không dùng**.
-> Trạng thái: **đề xuất thiết kế** — chưa có code. Câu hỏi đầu tiên luôn là: *"Giải pháp đơn giản nhất có đủ không?"*
+> Trạng thái: **đề xuất thiết kế**. Câu hỏi đầu tiên luôn là: *"Giải pháp đơn giản nhất có đủ không?"*
 > Cập nhật 20/12/2026 (lần 2) theo đặc tả v2: 8 trạng thái ghế, engine phê duyệt chung (MOD-01), Strategy + rule engine cho định giá động (MOD-07), Event Sourcing có giới hạn cho MOD-20, Specification cho điều kiện tư cách.
+
+## 0. Phân loại Phase 3 (21/12/2026)
+
+Bảng này quyết định **khi nào** áp dụng. §1–§12 mô tả **cách** áp dụng. Khi hai nơi lệch nhau, theo bảng này.
+
+| Pattern | Phân loại | Nơi dùng | Lý do |
+|---|---|---|---|
+| State (dạng **bảng chuyển trạng thái**, không phải mỗi trạng thái một class) | **APPLY NOW** (Phase 2) | `performance_seats`, `seat_holds`, `orders`, `payments`, `refunds`, `tickets` | Chuyển sai trạng thái gây bán trùng, hoàn trùng. Bảng test được toàn bộ cặp trạng thái × hành động |
+| Adapter | **APPLY NOW** | `PaymentGateway` + `SimulatedPaymentAdapter` (Phase 2). Đã có mẫu: `PasswordHasher` → `Argon2PasswordHasher`, `Mailer` → `ConsoleMailer` | Cô lập provider mô phỏng; test thay được kịch bản lỗi/timeout |
+| Strategy (dạng **kiểu hàm**) | **APPLY NOW** cho lõi allocation | `AllocationStrategy`: baseline brute force và greedy phải cùng hợp đồng ngay từ PoC-04 | Có hai hiện thực ngay từ đầu để benchmark. Recovery, giá động, phân phối công bằng: APPLY WHEN NEEDED (Phase 4–5) |
+| Observer qua outbox | **APPLY NOW** từ luồng `booking.order.paid` → TKT (Phase 2) | Kernel `outbox_messages` + relay in-process | Phát vé không được mất khi process chết sau commit. Email của MOD-01 tạm gửi trực tiếp sau commit (shortcut đã ghi trong code) |
+| Facade (checkout) | **NOT RECOMMENDED** dưới dạng lớp riêng | Use case `ConfirmCheckout` của BKG đã là điểm vào duy nhất | Thêm lớp `CheckoutFacade` không tạo giá trị. Xem §7 bản đã sửa |
+| Chain of Responsibility (validation) | **NOT RECOMMENDED** tự dựng | Chuỗi middleware Express (xác thực → quyền → scope → idempotency) và schema Zod đã là chuỗi xử lý | Một framework chain riêng chỉ lặp lại thứ Express có sẵn. Guard nghiệp vụ nằm trong use case |
+| Command | **APPLY WHEN NEEDED** | Undo/redo Seat Map Studio phía frontend, khi làm FEAT-MAP-017 | Backend không dùng command bus (§12) |
+| Factory | Đã có dạng **hàm factory**, không thêm | `createIdentityModule(deps)`, `createUseCases(deps)` ([index.ts](../../Backend/src/modules/identity/index.ts)) | Abstract Factory: NOT RECOMMENDED. Composition root ở `main.ts` đã đủ |
+| Builder | **APPLY WHEN NEEDED**, chỉ trong test | Dựng suất diễn nhiều ghế cho test và benchmark | Không dùng trong code sản phẩm |
+| Decorator | **APPLY WHEN NEEDED** | Retry, timeout, metrics quanh `PaymentGateway` khi có metrics | Chưa có hạ tầng metrics để cần |
+
+### Trước / sau cho các mục APPLY NOW
+
+**State, dạng bảng.** Trước: nhánh `if` rải trong use case, dễ quên một trạng thái.
+
+```ts
+// trước
+if (order.status === 'PENDING_PAYMENT' || order.status === 'PAID') order.status = 'REFUNDED';
+```
+
+Sau: một bảng trong `booking/domain/`, mọi chuyển đổi đi qua một hàm. DB vẫn chặn lần cuối bằng `UPDATE … WHERE status = :from`.
+
+```ts
+// sau
+const ORDER_TRANSITIONS = {
+  pay:       { from: ['PENDING_PAYMENT'], to: 'PAID' },
+  refundAll: { from: ['PAID', 'PARTIALLY_REFUNDED'], to: 'REFUNDED' },
+} as const;
+export function nextOrderStatus(current: OrderStatus, action: OrderAction): OrderStatus {
+  const t = ORDER_TRANSITIONS[action];
+  if (!t.from.includes(current)) throw new DomainError('BKG_INVALID_STATE_TRANSITION', 409, …);
+  return t.to;
+}
+```
+
+**Adapter.** Trước: use case gọi thẳng provider.
+
+```ts
+// trước
+const res = await fetch(`${SIM_URL}/charge`, { body: JSON.stringify({ amount }) });
+```
+
+Sau: port ở `payment/application/ports`, adapter ở `payment/infrastructure`, dựng ở `main.ts` như `Argon2PasswordHasher`.
+
+```ts
+// sau
+export interface PaymentGateway {
+  charge(paymentId: string, amountVnd: bigint, idempotencyKey: string): Promise<ChargeResult>;
+  refund(refundId: string, amountVnd: bigint, idempotencyKey: string): Promise<RefundResult>;
+}
+// main.ts: createPaymentModule({ gateway: new SimulatedPaymentAdapter(scenarioConfig), … })
+```
+
+**Strategy, dạng kiểu hàm.** Trước: `switch (mode)` trong use case giữ ghế. Sau: lõi thuần trả hàm cùng kiểu, caller truyền snapshot vào.
+
+```ts
+// sau
+export type AllocationStrategy = (snapshot: SeatSnapshot, req: AllocationRequest, seed: number) => AllocationResult;
+export const strategies: Record<AllocationMode, AllocationStrategy> = { BRUTE_FORCE: bruteForce, GREEDY: greedy };
+// contract test chung: chạy mọi strategy trên cùng bộ input, kiểm không trả ghế ngoài input, không trả ghế không AVAILABLE
+```
+
+**Observer qua outbox.** Trước: gọi thẳng module khác sau commit. Process chết giữa hai lệnh thì mất vé.
+
+```ts
+// trước
+await tx.commit(); await ticketing.issueFor(orderId);
+```
+
+Sau: ghi event cùng transaction. Relay gọi handler idempotent của TKT.
+
+```ts
+// sau
+await uow.transaction(async (r) => {
+  await r.orders.markPaid(orderId);
+  await r.outbox.add('booking.order.paid', { orderId });
+});
+// relay: TKT.onOrderPaid(event) bỏ qua nếu event_id đã có trong processed_events
+```
 
 ## 1. Tổng hợp
 
@@ -14,9 +100,9 @@
 | 3 | Command (+ Composite cho thao tác hàng loạt) | Undo/redo trong Seat Map Studio (FEAT-MAP-017) | MAP (FE) | Thao tác thiết kế sơ đồ cần hoàn tác, đồng bộ theo revision với server | Bắt buộc với Studio |
 | 4 | Observer / Domain Events | `booking.order.paid` → phát vé, thông báo, analytics | Toàn hệ thống | Một thay đổi báo nhiều context mà không gọi chéo | Bắt buộc |
 | 5 | Adapter | Cổng thanh toán mô phỏng | PAY | Cô lập định dạng provider khỏi domain | Bắt buộc |
-| 6 | Facade | Checkout | BKG | Client không phải điều phối hold, giá, đơn, thanh toán | Khuyến nghị |
+| 6 | Facade | Checkout | BKG | Client không phải điều phối hold, giá, đơn | Không tạo lớp riêng, dùng use case `ConfirmCheckout` (§0, §7) |
 | 7 | Transactional Outbox + Saga | Checkout, thanh toán trễ, đã trả tiền chưa có vé, chuyển nhượng có phí, hoàn tiền hàng loạt, thực thi Recovery, giao dịch bù trừ | BKG, PAY, TKT, RCV, TTM | Nhất quán giữa ghi DB và phát sự kiện; bù trừ khi bước sau lỗi | Bắt buộc (ADR-007) |
-| 8 | Repository (qua Prisma) | Aggregate có invariant | BKG, PAY, TKT, RCV | Domain test được không cần DB | Có chọn lọc |
+| 8 | Repository (qua pg) | Aggregate có invariant | BKG, PAY, TKT, RCV | Domain test được không cần DB | Có chọn lọc |
 | 9 | Decorator | Retry/timeout/metrics quanh `PaymentGateway`, đo latency allocation | PAY, SSA | Thêm hành vi không sửa adapter | Khi cần |
 | 10 | Builder (test data) | Dựng `performance` 50.000 ghế cho test/simulation | LAB, TWN | Fixture nhiều tham số | Chỉ trong test |
 | 11 | Specification | Điều kiện tư cách: promotion/voucher, đợt mở bán (presale, member), quyền mua thành viên, giới hạn mua | PRC, WRM, FAE | Điều kiện kết hợp (AND/OR/NOT) dùng lại ở nhiều nơi, giải thích được lý do từ chối | Khuyến nghị |
@@ -82,14 +168,15 @@ Provider thật (ngoài phạm vi dự án) chỉ cần adapter mới; domain Pa
 
 ## 7. Facade — Checkout
 
-`CheckoutFacade` (application của Booking) cung cấp cho controller một lời gọi `checkout(holdId, voucherCode, idempotencyKey)`:
+> **Sửa Phase 3 (21/12/2026):** bản trước để Facade gọi Payment tạo payment và chuyển hold sang `PAYMENT_PENDING` ngay lúc checkout. Như vậy có cạnh BKG → PAY sync, cùng với PAY → BKG tạo thành chu trình, vi phạm [L-01](../06-modules/module-dependencies.md). Nó cũng lệch API-BKG-029. Không tạo lớp `CheckoutFacade` riêng (§0).
 
-1. Kiểm hold `ACTIVE`, thuộc người gọi, còn hạn.
-2. Gọi Pricing `quote()` — tính lại tiền phía server (INV-010).
-3. Tạo `order` `PENDING_PAYMENT`, hold → `PAYMENT_PENDING` (cùng transaction).
-4. Gọi Payment khởi tạo `payment` `PENDING`.
+Use case `ConfirmCheckout` của BKG (API-BKG-029) là điểm vào duy nhất cho controller:
 
-Facade **không** chứa luật nghiệp vụ của Pricing hay Payment — chỉ điều phối. Luồng: [WF-GEN-012](../07-workflows/wf12-order-voucher.md).
+1. Kiểm hold `ACTIVE`, thuộc người gọi, còn đủ thời gian.
+2. Gọi Pricing khóa giá trong cùng TX (INV-010). Lỗi khóa giá thì rollback, không dùng giá cũ.
+3. Tạo hoặc xác nhận `order` `PENDING_PAYMENT`. Trả `nextAction: PAYMENT` (đơn 0 đồng: chuyển `PAID` luôn).
+
+Sau đó client gọi PAY (API-PAY-004). PAY đọc đơn qua public API của BKG và gọi `beginPayment` (API-BKG-022) (hold → `PAYMENT_PENDING`), rồi mới tạo `payment` `PENDING`. BKG không gọi PAY. Use case **không** chứa luật của Pricing hay Payment, chỉ điều phối. Luồng: [WF-GEN-012](../07-workflows/wf12-order-voucher.md).
 
 ## 8. Transactional Outbox + Saga
 
@@ -105,11 +192,11 @@ Facade **không** chứa luật nghiệp vụ của Pricing hay Payment — ch�
 - Orchestration (một use case điều phối) cho saga trong cùng monolith; choreography qua event chỉ cho bước hậu kỳ (phát vé, thông báo).
 - Mỗi bước có trạng thái lưu DB — worker chết giữa chừng vẫn tiếp tục được ([failure-simulation](../14-testing/failure-simulation.md)).
 
-## 9. Repository qua Prisma
+## 9. Repository qua pg
 
 - **Dùng** cho aggregate có invariant: `SeatInventoryRepository.tryHold(performanceId, seatIds, holdId, tx)` trả số dòng cập nhật — đúng bằng số ghế yêu cầu thì thành công, ngược lại rollback.
-- **Không** bọc Prisma bằng repository generic `findAll/findById/save` cho mọi bảng — Prisma Client đã là query API có type.
-- Repository trả domain object hoặc DTO đọc; không trả object Prisma ra ngoài context.
+- Chỉ định nghĩa thao tác mà use case cần trên port của aggregate. Không tạo repository CRUD chung cho mọi bảng.
+- Repository trả domain object hoặc DTO đọc; không trả dòng SQL ra ngoài context.
 
 ## 10. Specification — điều kiện tư cách
 
@@ -134,7 +221,7 @@ Facade **không** chứa luật nghiệp vụ của Pricing hay Payment — ch�
 
 | Không dùng | Ở đâu | Lý do |
 |---|---|---|
-| Abstract Factory, Service Factory | Mọi nơi (Phase 1–5) | NestJS DI đã giải quyết khởi tạo |
+| Abstract Factory, Service Factory | Mọi nơi (Phase 1–5) | Composition root đã giải quyết khởi tạo |
 | CQRS tách DB đọc/ghi | Phase 1–4 | Một PostgreSQL đủ; đọc nặng (sơ đồ ghế đã publish) giải bằng cache khi có số đo |
 | Event Sourcing toàn phần | Booking, Payment | `domain_events` là log append-only để truy vết/replay (MOD-20, §11), **không** phải nguồn tái tạo trạng thái vận hành; nguồn sự thật vẫn là bảng (ADR-002) |
 | Command bus / Mediator | Backend | Controller gọi use case trực tiếp là đủ |

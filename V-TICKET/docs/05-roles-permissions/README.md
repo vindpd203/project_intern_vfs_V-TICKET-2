@@ -9,7 +9,7 @@
 
 | File | Nội dung | Đọc khi |
 |---|---|---|
-| [role-overview.md](role-overview.md) | **Nguồn gốc**: 10 role + alias R01–R10 + portal, scoped RBAC + ràng buộc tài nguyên `GATE`/`SEAT_MAP`, quy ước giá trị ma trận, permission code, Least Privilege, SOD-01..09, giới hạn Admin/Super Admin, break-glass, engine phê duyệt và registry 20 loại đối tượng | Luôn đọc đầu tiên |
+| [role-overview.md](role-overview.md) | **Nguồn gốc**: 10 role + alias R01–R10 + portal, scoped RBAC + ràng buộc tài nguyên `GATE`/`SEAT_MAP`, quy ước giá trị ma trận, permission code, Least Privilege, SOD-01..09, giới hạn Admin/Super Admin, break-glass, engine phê duyệt và registry 21 loại đối tượng | Luôn đọc đầu tiên |
 | [permission-matrix.md](permission-matrix.md) | Ma trận tổng hợp 473 `PERM-<CODE>-NNN` × 10 role (8 Deprecated), thống kê theo module/nhóm/phase/role, **bảng xử lý mâu thuẫn** (MT-01..19), Super Admin không phải superset của Admin | Cần biết "role X có được làm Y không" |
 | [access-control.md](access-control.md) | Cơ chế thực thi: guard, tập quyền hiệu lực, scope resolution, kiểm tra cấp đối tượng, cache quyền, deny-by-default, phê duyệt qua engine MOD-01 + SoD, audit | Thiết kế/triển khai guard, viết test phân quyền |
 | [data-ownership.md](data-ownership.md) | Mỗi bảng trong domain model (gồm 82 bảng mới của đặc tả v2) → module sở hữu, role chủ dữ liệu, ai đọc/ghi (theo PERM), mức PII, con trỏ lưu giữ | Thiết kế bảng, API đọc chéo module, xử lý yêu cầu xóa dữ liệu |
@@ -87,8 +87,8 @@ Nhận xét Least Privilege:
 | ROLE-OPEN-04 | Nơi lưu cache tập quyền | In-process LRU 60 giây (đề xuất MOD-01) / Redis | ADR-008, PoC-01 |
 | ROLE-OPEN-05 | Biểu diễn CUSTOMER ngầm định trong ma trận | Chuẩn hóa `Deny¹` | MT-02 |
 | ROLE-OPEN-06 | Ngữ cảnh tổ chức khi một người thuộc nhiều tổ chức | Bộ chọn tổ chức ở portal (chỉ lọc danh sách, không dùng để cấp quyền) | [organization-access §6](organization-access.md#6-người-dùng-thuộc-nhiều-tổ-chức) |
-| ROLE-OPEN-07 | Loại phê duyệt `PROMOTION_BUDGET` chưa có trong registry BR-ACC-052 | Bổ sung vào registry MOD-01 hoặc đổi tên ở MOD-02 | MT-12 |
-| ROLE-OPEN-08 | Người duyệt mặc định (BR-ACC-054) không có permission duyệt của module (PRICE_TABLE/PRICING_POLICY, REFUND_BATCH, SETTLEMENT) | Sửa policy mặc định ở MOD-01 hoặc thêm role vào PERM duyệt ở MOD-07/MOD-08 | MT-19, [role-overview §7](role-overview.md#7-engine-phê-duyệt-và-registry-đối-tượng) |
+| ROLE-OPEN-07 | **Đã đóng** · `PROMOTION_BUDGET` thuộc BR-ACC-052 | OR gửi, AC khác người gửi xét theo PERM-EVT-036 | MT-12 |
+| ROLE-OPEN-08 | Người duyệt mặc định (BR-ACC-054) không có permission duyệt của module (PRICE_TABLE/PRICING_POLICY, REFUND_BATCH, SETTLEMENT) | Sửa policy mặc định ở MOD-01 hoặc thêm role vào PERM duyệt ở MOD-07/MOD-08 (**NEEDS_DECISION · OD-REM-04**; tạm thời áp dụng BR-ACC-052: chưa có policy ACTIVE thì không gửi duyệt được) | MT-19, [role-overview §7](role-overview.md#7-engine-phê-duyệt-và-registry-đối-tượng) |
 
 ## 7. Quy tắc đồng bộ
 
@@ -102,3 +102,23 @@ Nhận xét Least Privilege:
 - [Authorization Security](../15-security/authorization-security.md) · [Audit Logging](../15-security/audit-logging.md) · [Data Protection](../15-security/data-protection.md)
 - [Module-Role Matrix](../06-modules/module-role-matrix.md) · [Domain Model](../08-system-design/domain-model.md)
 - [docs/README.md](../README.md) — quy ước mã định danh
+
+## 8. Tra quyền theo thao tác trước khi nối giao diện
+
+Dùng [bảng tác nhân và mã role](role-overview.md#1-danh-sách-role), [ma trận module × role](../06-modules/module-role-matrix.md), [quyền từng role](permission-matrix.md), [chủ dữ liệu](data-ownership.md) và [ma trận phê duyệt](role-overview.md#7-engine-phê-duyệt-và-registry-đối-tượng). Chỉ tên role ở §1 của role-overview là tên chuẩn. Nhân viên soát vé là STAFF. Hỗ trợ khách hàng là nhóm thao tác theo case. Worker, nhà cung cấp mô phỏng và người quản trị hạ tầng không phải role RBAC mới.
+
+Với từng PERM, mở liên kết module tại đầu nhóm trong permission-matrix, tra **cùng ID** trong bảng hoặc mục chi tiết của `roles-permissions.md` để lấy resource, action, scope, điều kiện, hạn chế, phê duyệt và audit. Các ô Deny không cấp quyền. Không seed mã Deprecated. Permission cho phép gọi thao tác, còn module ghi dữ liệu theo [domain-model §2](../08-system-design/domain-model.md).
+
+| Thao tác trên giao diện | Điều kiện backend, ngoài kiểm trạng thái và invariant | Ca phải từ chối |
+|---|---|---|
+| Tạo và gửi sự kiện | OR trong tổ chức ACTIVE, PERM-EVT-002 và quyền gửi riêng EVT-005 | OR tổ chức A tạo cho B |
+| Duyệt sự kiện | EVT-006 cho AD/SA ngoài tổ chức, cần thêm policy EVENT_REVIEW giao bước, ACC-052, đúng phiên bản | Thành viên tổ chức tự duyệt bằng role platform |
+| Quản lý địa điểm và lịch | OR hoặc VM theo EVT-014, EVT-033 và địa điểm được gán | VM ngoài venue |
+| Sửa sơ đồ | OR/VM, MAP-003, DRAFT đúng revision, xét giới hạn SEAT_MAP | Sửa trực tiếp bản đã công bố |
+| Sửa bảng giá | OR trong scope theo PRC-003, duyệt riêng theo MT-19 | Sửa kiêm duyệt |
+| Xem doanh thu | OR/AC theo PAY-029, AN có điều kiện chỉ xem tổng hợp | Suy quyền tải dữ liệu chi tiết từ dashboard |
+| Hoàn tiền | OR/AC/OP/AD theo PAY-009 chỉ tạo yêu cầu thủ công, AC khác người tạo duyệt theo PAY-010. PAY xử lý trong hạn mức INV-005 | Người tạo dùng assignment khác để duyệt |
+| Xác minh và soát vé | ST được giao đúng suất, đúng cổng nếu giới hạn, TKT-011/012, check-in đúng cửa sổ | Sai cổng hoặc hết phân công |
+| Mời và gán nhân viên | OR theo ACC-019/021, gán cho member ACTIVE trong tổ chức, không tự gán | Tự nâng quyền, gán role platform |
+
+Chọn portal hoặc đổi tổ chức chỉ lọc UI. Backend phải khớp permission và scope trên **cùng assignment** của user, kiểm [thu hồi và cache](access-control.md) ở mỗi request. OR tại A và ST tại B không có quyền tạo sự kiện tại B. Quyền platform chỉ dùng trong phạm vi từng permission. Thử cả truy cập URL trực tiếp, phản hồi ngoài scope 404, thiếu quyền trong scope 403, sai phân công STAFF 403. Sau khi thu hồi, làm mới thao tác khả dụng trên UI, không buộc người dùng mất các assignment còn hiệu lực.

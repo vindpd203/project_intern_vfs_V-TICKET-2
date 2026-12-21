@@ -1,6 +1,6 @@
 # Authentication Security — V-TICKET 2.0
 
-> Bảo mật xác thực cho MOD-01 Account & Identity. **Đề xuất** — chưa triển khai. Quyết định token: [ADR-011](../18-decisions/ADR-011-jwt-refresh-rotation.md) (Proposed).
+> Bảo mật xác thực cho MOD-01 Account & Identity. Đã triển khai một phần [xác thực và phiên](../06-modules/01-account-identity/api-specification.md), chưa nghiệm thu toàn bộ kiểm soát. Quyết định token: [ADR-011](../18-decisions/ADR-011-jwt-refresh-rotation.md) (Proposed).
 > Luồng nghiệp vụ: [WF01 — đăng ký tài khoản (WF-GEN-001)](../07-workflows/wf01-account-registration.md). Toàn bộ thuộc **Phase 1** (FEAT-ACC-001..029). API: [10-api/authentication.md](../10-api/authentication.md).
 
 ## 1. Mật khẩu
@@ -18,7 +18,7 @@
 
 | Thành phần | Đề xuất |
 |---|---|
-| Access token | JWT, TTL ~15 phút; claim `sub` (user id), `sid` (session id), `iss`, `aud`, `iat`, `exp`, `jti`. **Không** nhúng danh sách permission: guard nạp role assignment theo `sub` (cache ngắn, xóa cache khi `identity.role.assigned`) để thu hồi quyền có hiệu lực ngay |
+| Access token | JWT, TTL ~15 phút; claim `sub` (user id), `sid` (session id), `ver`, `amr`, `iss`, `aud`, `iat`, `exp`, `jti`. **Không** nhúng danh sách permission: guard nạp role assignment theo `sub` (cache ngắn, xóa cache khi `identity.role.assigned`) theo [cơ chế vô hiệu và cửa sổ cache](../05-roles-permissions/access-control.md) |
 | Ký | Thuật toán cố định trong cấu hình server (whitelist), từ chối `alg: none` và thuật toán khác; khóa ký trong secret store, hỗ trợ xoay khóa bằng `kid` |
 | Lưu ở FE | Access token chỉ trong bộ nhớ (không `localStorage`) |
 | Refresh token | Chuỗi opaque ngẫu nhiên ≥ 256 bit; lưu **hash** trong `refresh_tokens` kèm `family_id`, `session_id`, `device_id`, `expires_at`, `rotated_at`, `revoked_at` |

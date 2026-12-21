@@ -14,7 +14,7 @@
 | SCR-PRC-005 | `/organizer/events/:eventId/promotions/:promotionId` | — | — | **Deprecated (ADR-014) → MOD-02 §2.7** | — |
 | SCR-PRC-006 | `/finance/approvals/pricing/:approvalRequestId` (panel trong hộp duyệt của MOD-01) | Finance Portal | AC; AD (bước 2) | FEAT-PRC-005, 026 | API-PRC-002, 027, 034 |
 | SCR-PRC-007 | `/checkout/:holdId` (panel "Giá và ưu đãi") | Customer Portal | CU | FEAT-PRC-006, 008, 013, 014, 021 | API-PRC-010 |
-| SCR-PRC-008 | `/events/:eventId/performances/:performanceId/prices` | Customer Portal (công khai) | Tất cả | FEAT-PRC-001, 007, 009, 011, 012, 015, 016 | API-PRC-008, 009 |
+| SCR-PRC-008 | `/events/:eventSlug/performances/:performanceId/prices` | Customer Portal (công khai) | Tất cả | FEAT-PRC-001, 007, 009, 011, 012, 015, 016 | API-PRC-008, 009 |
 | SCR-PRC-009 | `/me/vouchers` | — | — | **Deprecated (ADR-014) → MOD-02 §2.7** | — |
 | SCR-PRC-010 | `/ops/pricing` | Operations Center | OP | FEAT-PRC-002…004, 017 | API-PRC-008, 011, 012, 031 |
 | SCR-PRC-011 | `/admin/promotions` | — | — | **Deprecated (ADR-014) → MOD-02 §2.7** | — |

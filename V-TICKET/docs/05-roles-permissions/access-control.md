@@ -96,7 +96,7 @@ API `GET /me/permissions` (API-ACC-042) trả tập này cho frontend để ẩn
 | `Conditional` | Gọi hàm `condition_key` do module định nghĩa (ví dụ "người duyệt ≠ người tạo", "chỉ `SECTION_CLOSURE`") sau khi đã qua scope | 403 mã riêng của module (ví dụ `TTM_SOD_VIOLATION`) |
 | `Approval Required` | Cho phép **tạo yêu cầu** ở trạng thái chờ duyệt (module tạo `approval_requests` cùng transaction); hành động chỉ có hiệu lực khi engine MOD-01 phát `identity.approval.approved` (mục 8) | — (trả 202 + trạng thái `PENDING_APPROVAL`) |
 
-Quy tắc thống nhất (đã xử lý MT-11, [permission-matrix §4](permission-matrix.md#4-xử-lý-mâu-thuẫn-mt-01mt-11)): **đối tượng ngoài scope → 404** với mọi role (Own, Organization, Venue) để không lộ sự tồn tại và chống dò ID; **403** chỉ khi đối tượng nằm trong scope (role nhìn thấy được) nhưng role thiếu permission hoặc điều kiện cho hành động đó. Ô `Assigned` trả 403 vì assignment hết hạn/sai cổng là thiếu quyền của chính Staff — vé được khách xuất trình nên không có rủi ro dò tồn tại. Các module đã đồng bộ quy tắc này (MOD-04, 06, 07, 10, 11, 12, 13, 14, 17, 18).
+Quy tắc thống nhất (đã xử lý MT-11, [permission-matrix §4](permission-matrix.md#4-xử-lý-mâu-thuẫn)): **đối tượng ngoài scope → 404** với mọi role (Own, Organization, Venue) để không lộ sự tồn tại và chống dò ID; **403** chỉ khi đối tượng nằm trong scope (role nhìn thấy được) nhưng role thiếu permission hoặc điều kiện cho hành động đó. Ô `Assigned` trả 403 vì assignment hết hạn/sai cổng là thiếu quyền của chính Staff — vé được khách xuất trình nên không có rủi ro dò tồn tại. Các module đã đồng bộ quy tắc này (MOD-04, 06, 07, 10, 11, 12, 13, 14, 17, 18).
 
 ### 4.2. Chuỗi suy ra tổ chức của tài nguyên
 
@@ -206,7 +206,7 @@ Từ đặc tả v2, mọi cặp "khởi tạo → phê duyệt" đi qua **engin
 | Gán ADMIN/SUPER_ADMIN; đổi role → permission | `ROLE_ASSIGNMENT`, `ROLE_PERMISSION_CHANGE` | PERM-ACC-023, PERM-ACC-032 — SUPER_ADMIN | PERM-ACC-024, PERM-ACC-052 — SUPER_ADMIN khác | ≠ người yêu cầu, ≠ người nhận | SOD-04 |
 | Giao dịch bù trừ | `TTM_COMPENSATION` | PERM-TTM-012 — ACCOUNTANT, OPERATOR | PERM-TTM-013 — ACCOUNTANT (tài chính), ADMIN (phi tài chính), SUPER_ADMIN | Người duyệt ∉ {người tạo, người thực thi} | SOD-06 |
 | Bảng giá / chính sách định giá | `PRICE_TABLE`, `PRICING_POLICY` | PERM-PRC-004, PERM-PRC-022 — ORGANIZER | PERM-PRC-005 — ACCOUNTANT; PERM-PRC-023 — ACCOUNTANT, ADMIN (bước 2 khi > 2000 bp) | ≠ người gửi | SOD-08, SOD-09 |
-| Khuyến mãi ngân sách lớn | `PROMOTION_BUDGET` (chưa đăng ký — MT-12) | PERM-EVT-035 — ORGANIZER | PERM-EVT-036 — ACCOUNTANT | ≠ người gửi | SOD-08 |
+| Khuyến mãi ngân sách lớn | `PROMOTION_BUDGET` (BR-ACC-052) | PERM-EVT-035 — ORGANIZER | PERM-EVT-036 — ACCOUNTANT | ≠ người gửi | SOD-08 |
 | Vé mời vượt ngưỡng | `INVITATION_ISSUANCE` | PERM-BKG-019 — ORGANIZER | PERM-ACC-052 theo policy | ≠ người phát hành | SOD-08 |
 | Ngoại lệ check-in | `CHECKIN_EXCEPTION` | PERM-TKT-023 — STAFF | PERM-TKT-024 — ORGANIZER, OPERATOR | ≠ Staff gửi | SOD-05, SOD-08 |
 | Promotion mô hình ML | `ML_MODEL_VERSION` | PERM-AIM-006 — ANALYST | PERM-AIM-007 — ADMIN, SUPER_ADMIN | ≠ người đề xuất ≠ người huấn luyện | SOD-08 |

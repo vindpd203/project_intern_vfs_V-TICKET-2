@@ -35,7 +35,7 @@ Sinh bằng PRNG có seed cố định, lưu seed trong báo cáo; dữ liệu t
 |---|---|---|
 | `draw_execute_ms` (p50/p95 qua 10 lần) | ms | Timer trong job |
 | `draw_peak_rss_mb` | MB | `process.memoryUsage()` |
-| `db_write_ms` | ms | Log Prisma/pg |
+| `db_write_ms` | ms | Log pg |
 | `ordering_key_latency` p50/p95/p99 | ms | k6 + histogram |
 | `quota_reserve_tps`, `quota_reserve_p95_ms`, `rejected_total`, `overcommit_count` (phải = 0) | | k6 + truy vấn kiểm tra sau chạy |
 | `determinism_mismatch` (phải = 0) | lần | So sánh `resultHash` |
@@ -64,3 +64,9 @@ Sinh bằng PRNG có seed cố định, lưu seed trong báo cáo; dữ liệu t
 2. Warm-up 1 lần, đo 10 lần, báo cáo median và p95; loại bỏ không được phép trừ khi ghi lý do.
 3. Lưu dataset seed, commit hash, script trong `lab.test_runs`; kết quả trong `lab.benchmark_results`.
 4. Kết quả chưa có cho tới khi chạy; PROGRESS.md chỉ cập nhật khi có bằng chứng.
+
+## Kiểm tra trước khi công bố kết quả
+
+Phát lại cùng tập lượt đến bằng FIFO và chính sách đề xuất. Báo thời gian chờ theo nhóm, số người hợp lệ bị từ chối và trường hợp không bao giờ được cấp lượt.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

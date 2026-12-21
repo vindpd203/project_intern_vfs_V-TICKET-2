@@ -14,7 +14,7 @@
 | `PUBLISHED` | Công khai; chưa có suất nào đang bán | — |
 | `ON_SALE` | ≥ 1 suất đang bán (tổng hợp, BR-EVT-031) | — |
 | `SALES_PAUSED` | Tạm dừng bán **cấp sự kiện** (BR-EVT-054) | — |
-| `SALES_CLOSED` | Không còn suất đang/sắp bán | — |
+| `SALES_CLOSED` | Không còn suất đang bán hoặc tạm dừng bán | — |
 | `IN_PROGRESS` | Suất đầu tiên đã bắt đầu (BR-EVT-032) | — |
 | `COMPLETED` | Mọi suất COMPLETED/CANCELLED | — |
 | `POSTPONED` | Tạm hoãn | — |
@@ -36,6 +36,7 @@ stateDiagram-v2
     SALES_PAUSED --> ON_SALE : event_resume
     ON_SALE --> SALES_CLOSED : no_performance_selling
     SALES_PAUSED --> SALES_CLOSED : no_performance_selling
+    SALES_CLOSED --> ON_SALE : another_performance_opens
     ON_SALE --> IN_PROGRESS : first_performance_started
     SALES_PAUSED --> IN_PROGRESS : first_performance_started
     SALES_CLOSED --> IN_PROGRESS : first_performance_started
@@ -68,12 +69,12 @@ stateDiagram-v2
 | PENDING_REVIEW | APPROVED | Hệ thống (nhận `identity.approval.approved`) | `subjectVersion` = version; SOD-03 do engine MOD-01 kiểm tra | `event_reviews`; `catalog.event.approved` |
 | PENDING_REVIEW | REJECTED | Hệ thống (nhận `identity.approval.rejected`) | Lý do ≥ 20 ký tự (BR-EVT-020) | `event_reviews`; `catalog.event.rejected` (canonical từ đặc tả v2) |
 | REJECTED | DRAFT | Organizer | Lần sửa đầu tiên | — |
-| APPROVED | DRAFT | Organizer | Thay đổi trọng yếu (BR-EVT-004) | Cảnh báo cần duyệt lại. **Tinh chỉnh của module**, chưa có trong domain-model §3.1 |
+| APPROVED | DRAFT | Organizer | Thay đổi trọng yếu (BR-EVT-004) | Cảnh báo cần duyệt lại. D20, domain-model §3.1 |
 | APPROVED | PUBLISHED | Organizer / job hẹn giờ | BR-EVT-014 | `published_at`; `catalog.event.published` |
-| PUBLISHED | ON_SALE | Hệ thống | ≥ 1 suất ON_SALE (BR-EVT-031) | `catalog.sales_state_changed` (`level=EVENT`) |
+| PUBLISHED, SALES_CLOSED | ON_SALE | Hệ thống | ≥ 1 suất ON_SALE (BR-EVT-031) | `catalog.sales_state_changed` (`level=EVENT`) |
 | ON_SALE | SALES_PAUSED | Organizer / Operator | BR-EVT-054; lý do | Suất ON_SALE → SALES_PAUSED (`EVENT_PAUSE`) |
 | SALES_PAUSED | ON_SALE | Organizer / Operator | BR-EVT-054 | Chỉ suất `EVENT_PAUSE` mở lại |
-| ON_SALE, SALES_PAUSED | SALES_CLOSED | Hệ thống | Không còn suất ON_SALE/SALES_PAUSED và không còn suất SCHEDULED có đợt tương lai (BR-EVT-031 — cách hiểu của module) | — |
+| ON_SALE, SALES_PAUSED | SALES_CLOSED | Hệ thống | Không còn suất ON_SALE/SALES_PAUSED (BR-EVT-031, D20) | — |
 | ON_SALE, SALES_PAUSED, SALES_CLOSED | IN_PROGRESS | Hệ thống | Suất đầu tiên IN_PROGRESS (BR-EVT-032) | — |
 | IN_PROGRESS | COMPLETED | Job / Organizer | Mọi suất COMPLETED/CANCELLED (BR-EVT-030 (c)) | `catalog.event.completed` |
 | COMPLETED | ARCHIVED | Job (sau `event.archive_after_days` = 30) / Organizer | BR-EVT-033 | `archived_at`; `catalog.event.archived` |
@@ -84,7 +85,7 @@ stateDiagram-v2
 | REFUND_PROCESSING | ARCHIVED | Job | `refundProgress.pending = 0`, refund lỗi đã xử lý thủ công | `catalog.event.archived` |
 | CANCELLED | ARCHIVED | Job / Organizer | Không có đơn PAID (BR-EVT-033) | `catalog.event.archived` |
 
-**Không hợp lệ (ví dụ):** IN_PROGRESS → CANCELLED (sự cố khi đang diễn ra đi qua MOD-12, hủy từng suất còn lại); PUBLISHED → APPROVED/DRAFT ("gỡ công khai" không hỗ trợ — dùng hoãn hoặc hủy); SALES_CLOSED → ON_SALE; COMPLETED → CANCELLED (hoàn tiền sau sự kiện thuộc tranh chấp MOD-08/12); ARCHIVED → bất kỳ.
+**Không hợp lệ (ví dụ):** IN_PROGRESS → CANCELLED (sự cố khi đang diễn ra đi qua MOD-12, hủy từng suất còn lại); PUBLISHED → APPROVED/DRAFT ("gỡ công khai" không hỗ trợ — dùng hoãn hoặc hủy); COMPLETED → CANCELLED (hoàn tiền sau sự kiện thuộc tranh chấp MOD-08/12); ARCHIVED → bất kỳ.
 **Recovery:** từ chối nhầm → Organizer nộp lại; hủy là không đảo ngược — sai sót xử lý bằng sự kiện mới + bồi hoàn theo quy trình MOD-08/MOD-12; tra cứu lịch sử qua MOD-20.
 
 ## 2. Performance (`performances.status`)

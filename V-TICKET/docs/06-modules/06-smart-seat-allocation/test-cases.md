@@ -33,7 +33,7 @@
 | TC-SSA-025 | Integration | Cùng điểm giữa SSA và module gọi | Snapshot F1 | So `scoreBlock` qua API-SSA-002 với lời gọi trực tiếp (như MOD-15/18) | Điểm và breakdown bằng nhau | AC-SSA-017, BR-SSA-008 | ⬜ Planned |
 | TC-SSA-026 | Positive (unit) | orphanDelta theo mẫu | Hàng `_ X _ _ _ X` (X = không khả dụng) | Tính Δ cho các khối k=2 | Khối giữ lại ghế đơn → Δ = +1; khối lấp ghế đơn → Δ ≤ 0 | AC-SSA-018, BR-SSA-011 | ⬜ Planned |
 | TC-SSA-027 | Business rule | PENALIZE | Hai khối cùng static score, một khối Δ=+1 | Gợi ý | Khối Δ=0 xếp trên | AC-SSA-018, BR-SSA-011 | ⬜ Planned |
-| TC-SSA-028 | Business rule | AVOID có dung sai | Khối tốt nhất Δ=+1, khối khác Δ=0 kém 0.03 (< 0.05) | `orphanPolicy=AVOID` | Khối Δ=+1 bị loại | AC-SSA-019, BR-SSA-011 | ⬜ Planned |
+| TC-SSA-028 | Business rule | AVOID có dung sai | Khối tốt nhất Δ=+1, khối khác Δ=0 kém 0.03 (< 0.05). Biến thể toàn lượt quét: 20 khối S=0,90 Δ=1 và khối thứ 21 S=0,87 Δ=0, K=1, ε=0 | `orphanPolicy=AVOID` | Khối Δ=+1 bị loại; biến thể trả khối thứ 21 dù heap đầy | AC-SSA-019, BR-SSA-011 | ⬜ Planned |
 | TC-SSA-029 | Business rule | ALLOW | Như TC-SSA-027 | `orphanPolicy=ALLOW` | s_frag = 1 cho mọi khối | AC-SSA-018, BR-SSA-011 | ⬜ Planned |
 | TC-SSA-030 | Boundary | k=1 lấp ghế lẻ | Hàng `X _ X` | k=1 | Δ = −1, s_frag = 1 | AC-SSA-018, EC-SSA-018 | ⬜ Planned |
 | TC-SSA-031 | Boundary | maxOptions | Policy maxOptions=5 | request maxOptions=5 rồi 6 | 5 phương án; 6 → 422 `SSA_INVALID_REQUEST` | AC-SSA-020, BR-SSA-012 | ⬜ Planned |
@@ -99,10 +99,13 @@
 | TC-SSA-091 | Business rule | Rate limit kiểm tra lại | — | 21 lần API-SSA-013 trong 60 giây | Lần 21 → 429 + `Retry-After` | AC-SSA-049, BR-SSA-034 | ⬜ Planned |
 | TC-SSA-092 | Positive | Bảng so sánh theo ví dụ đặc tả v2 | Fixture 3 phương án 4 ghế: A12–A15 = 4.800.000, B20–B23 = 4.400.000, C08–C11 = 3.600.000; `budgetVnd`=5.000.000 | API-SSA-004 | Nhãn A/B/C; giá mỗi vé 1.200.000/1.100.000/900.000; còn lại 200.000/600.000/1.400.000; `displayScore` = round(100·S) (không kiểm tra giá trị 95/91/84 của đặc tả vì là số minh họa) | AC-SSA-050, BR-SSA-035 | ⬜ Planned |
 | TC-SSA-093 | Positive | Mã lý do nhất quán | F1 | Gợi ý k=2 | Mọi `reasonCodes` thuộc danh mục; `LEAVES_ORPHAN` ⇔ `orphanDelta` > 0; `SPLIT_*` ⇔ `splitShape` tương ứng | AC-SSA-051, BR-SSA-035 | ⬜ Planned |
-| TC-SSA-094 | Integration | Δ từ MOD-17 khớp cục bộ | Cổng MOD-17 thật (Testcontainers), 100 snapshot ngẫu nhiên | So Δ của cổng với `orphanDelta` cục bộ cho top-K' | Bằng nhau 100%; `fragmentationSource=FRG` | AC-SSA-052, BR-SSA-032 | ⬜ Planned |
-| TC-SSA-095 | Recovery | Cổng MOD-17 lỗi | Stub cổng ném lỗi / trễ 100 ms | Gợi ý | 200, `fragmentationSource=LOCAL`, metric `ssa_frg_fallback_total` tăng | AC-SSA-052, EC-SSA-025 | ⬜ Planned |
+| TC-SSA-094 | Integration | Δ từ MOD-17 khớp cục bộ | Cổng MOD-17 thật (Testcontainers), 100 snapshot ngẫu nhiên, lặp với k_min=2,3,4 (ma trận ở phụ lục) | So Δ của cổng với `orphanDelta` cục bộ cho top-K' | Bằng nhau 100%; `fragmentationSource=FRG` | AC-SSA-052, BR-SSA-032 | ⬜ Planned |
+| TC-SSA-095 | Recovery | Cổng MOD-17 lỗi | Stub cổng ném lỗi, trễ 100 ms hoặc lệch Δ ở khối thứ hai | Gợi ý | 200, `fragmentationSource=LOCAL` toàn pool, metric `ssa_frg_fallback_total` tăng đúng 1/request, thứ tự khớp TC-FRG-025 | AC-SSA-052, EC-SSA-025 | ⬜ Planned |
 | TC-SSA-096 | Business rule | Loại nhu cầu tiếp cận | Hàng có ghế `WHEELCHAIR`, `EASY_ACCESS`, `COMPANION` | a=1, `WHEELCHAIR` rồi `EASY_ACCESS` | `WHEELCHAIR`: chỉ khối chứa ghế `WHEELCHAIR`; `EASY_ACCESS`: chấp nhận cả hai loại; khối có `COMPANION` cạnh ghế tiếp cận có s_acc cao hơn | AC-SSA-053, BR-SSA-005 | ⬜ Planned |
 | TC-SSA-097 | Business rule | Loại trạng thái mới khỏi gợi ý | F1, ghế `PAYMENT_PENDING`, `MAINTENANCE`, `RESERVED`, `RECOVERY_HOLD` xen giữa hàng | Gợi ý k=2..6 | Không phương án nào chứa các ghế đó; chúng là ranh giới khi đếm ghế lẻ | AC-SSA-011, BR-SSA-007 | ⬜ Planned |
+| TC-SSA-098 | Business rule | Kịch bản giấy SC-01…SC-13 | Fixture [seat-selection §13](../../11-algorithms/seat-selection.md#13-kịch-bản-giấy-đối-chiếu-vét-cạn-phase-3) | Chạy `suggest` và B0 trên từng ca | Tập ứng viên, thứ tự, S (1e−9), Δ, `orphanUnavoidable`, `NO_RESULT` và hint đúng như bảng | AC-SSA-004, AC-SSA-010, BR-SSA-002, 005, 011, 013 | ⬜ Planned |
+| TC-SSA-099 | Boundary | Kề không suy từ nhãn | Hàng 8 ghế nhãn A1…A8: (a) `row.breaks` sau A4; (b) không break nhưng A4→A5 cách 2 m | k=3 | Không phương án nào chứa A4 và A5 cùng lúc; đúng 4 cửa sổ | AC-SSA-010, BR-SSA-006 | ⬜ Planned |
+| TC-SSA-100 | Property-based | Quét cửa sổ khớp vét cạn | 10.000 hàng ngẫu nhiên ≤ 12 ghế, trạng thái, break, giá, ghế tiếp cận, k=1..6, seed cố định | So `suggest` với B0 (Δ đếm lại toàn bộ) | Trùng 100% tập top-K′ và thứ tự | BR-SSA-008, 011, 013 | ⬜ Planned |
 
 ## Thống kê theo loại
 
@@ -110,11 +113,18 @@
 |---|---|
 | Positive | 001, 002, 011, 013, 018, 021, 022, 026, 032, 040, 045, 049, 050, 056, 058, 066, 072, 081, 084, 092, 093 |
 | Negative | 003, 008, 009, 012, 014, 020, 033, 042, 046, 057, 065, 067, 069, 077, 078, 079, 080 |
-| Boundary | 004, 005, 006, 007, 015, 019, 030, 031, 062, 071, 085 |
+| Boundary | 004, 005, 006, 007, 015, 019, 030, 031, 062, 071, 085, 099 |
 | Permission | 043, 044, 055, 063, 086, 089 |
-| Business rule | 010, 016, 017, 023, 027, 028, 029, 034, 036, 037, 038, 048, 060, 061, 068, 070, 073, 074, 075, 076, 082, 088, 091, 096, 097 |
+| Business rule | 010, 016, 017, 023, 027, 028, 029, 034, 036, 037, 038, 048, 060, 061, 068, 070, 073, 074, 075, 076, 082, 088, 091, 096, 097, 098 |
 | Integration | 025, 039, 041, 059, 064, 083, 087, 094 |
 | Concurrency | 047, 051, 090 |
 | Recovery | 035, 052, 095 |
 | Performance | 053, 054 |
-| Property-based | 024 |
+| Property-based | 024, 100 |
+
+## Mở rộng fixture hồi quy, chưa chạy triển khai
+
+- TC-SSA-025/096: B=500.000, P=400.000 cho 0,2 kể cả khi giá nhỏ nhất 300.000. B=P=0 cho 1. Kiểm tra a=k=1,2 cho s_acc=1 hữu hạn (v3). Dùng [năm ví dụ tính tay](../../11-algorithms/seat-selection.md) để kiểm tra score, NO_RESULT, recheck.
+- TC-SSA-028/073: K=1, K′=20, SCORE, ε=0. Hai mươi khối S=0,90 Δ=1 và khối thứ 21 S=0,87 Δ=0, AVOID dung sai 0,05 phải trả khối 21 kể cả đảo thứ tự đầu vào. Với BALANCED khối liền 0,70 và tách 0,85, chỉ trả tách khi allowSplit=true và preferTogether=false. FAMILY luôn liền.
+- TC-SSA-094/095/054: đối chiếu LOCAL, FRG và đếm lại toàn snapshot k_min=2,3,4, có ghế đơn cấu trúc, xe lăn, COMPANION, khối tách và ghế đơn được lấp. Cùng ngân sách bước và seed phải cho cùng Δ, AVOID và thứ tự. Trong ε, khóa FRG tốt hơn đứng trước dù seed đổi. CHEAPEST không đảo giá.
+- TC-SSA-055 mở rộng nội bộ DD-06: gửi hai lần mỗi nguồn SSA, GSO_BATCH, REC, RCV, chỉ có một request và một kết quả/rank. Đổi nội dung hoặc nguồn cùng ID phải rollback, không tăng rank. Kiểm tra biên import, không có repository SSA ngoài module.

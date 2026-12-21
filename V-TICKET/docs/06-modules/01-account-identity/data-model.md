@@ -1,6 +1,6 @@
 # Data Model — MOD-01 ACC
 
-> Trạng thái: **Đề xuất** — chưa có migration/Prisma schema. Bảng chính theo [domain-model.md §2](../../08-system-design/domain-model.md) — spec v2 bổ sung cho ACC: `user_profiles`, `notification_preferences`, `login_history`, `organization_invitations`, `approval_policies`, `approval_requests`, `approval_steps`. Bảng **bổ trợ nội bộ module** (không có trong domain-model, chỉ ACC đọc/ghi): `verification_tokens`, `role_assignment_requests`, `break_glass_grants`, và (spec v2) `otp_challenges`, `external_identities`, `account_closure_requests`, `organization_ownership_transfers`, `account_violations`, `role_permission_changes`.
+> Trạng thái: **Đề xuất** — [migration hiện tại](../../../Backend/db/migrations/) chỉ bao gồm phần Identity đã triển khai, chưa có migration versioned. Bảng chính theo [domain-model.md §2](../../08-system-design/domain-model.md) — spec v2 bổ sung cho ACC: `user_profiles`, `notification_preferences`, `login_history`, `organization_invitations`, `approval_policies`, `approval_requests`, `approval_steps`. Bảng **bổ trợ nội bộ module** (không có trong domain-model, chỉ ACC đọc/ghi): `verification_tokens`, `role_assignment_requests`, `break_glass_grants`, và (spec v2) `otp_challenges`, `external_identities`, `account_closure_requests`, `organization_ownership_transfers`, `account_violations`, `role_permission_changes`.
 > Quy ước: UUID PK (UUIDv7), `timestamptz` UTC, audit fields `created_at, created_by, updated_at, updated_by`; `version` cho optimistic lock khi có sửa đồng thời.
 
 ## 1. ER Diagram

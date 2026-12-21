@@ -50,7 +50,7 @@
 | DB changes | `payments`, `payment_attempts`, `journal_entries`, `ledger_postings`, `wallets`, `ledger_accounts` (escrow), `outbox_messages`; MOD-04 ghi `seat_holds.status` qua service interface của MOD-04 |
 | Events | `payment.payment.succeeded` / `payment.payment.failed` |
 | Output | Payment `SUCCEEDED` → đơn `PAID` (MOD-04) → vé `ISSUED` (MOD-09) |
-| Mở rộng (đặc tả v2) | Ghế chuyển `HELD → PAYMENT_PENDING` khi PAY gọi `markPaymentPending`, `PAYMENT_PENDING → SOLD` khi MOD-04 nhận `payment.payment.succeeded`, `PAYMENT_PENDING → HELD` qua `releasePaymentPending` khi thất bại còn TTL. Đơn tổng 0 ₫ không đi qua PAY — MOD-04 chuyển `PAID` không có payment (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)). Callback trùng bị chặn bởi `provider_webhook_events` (BR-PAY-055). Liên module: [WF13 (WF-GEN-013)](../../07-workflows/wf13-payment-ticket-issuance.md), [WF14 (WF-GEN-014)](../../07-workflows/wf14-late-payment-after-hold-expiry.md). |
+| Mở rộng (đặc tả v2) | Ghế chuyển `HELD → PAYMENT_PENDING` khi PAY gọi `beginPayment` (API-BKG-022), `PAYMENT_PENDING → SOLD` khi MOD-04 nhận `payment.payment.succeeded`, `PAYMENT_PENDING → HELD` qua event `payment.payment.cancelled`/`failed` (BKG trả hold) khi thất bại còn TTL. Đơn tổng 0 ₫ không đi qua PAY — MOD-04 chuyển `PAID` không có payment (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)). Callback trùng bị chặn bởi `provider_webhook_events` (BR-PAY-055). Liên module: [WF13 (WF-GEN-013)](../../07-workflows/wf13-payment-ticket-issuance.md), [WF14 (WF-GEN-014)](../../07-workflows/wf14-late-payment-after-hold-expiry.md). |
 
 ```mermaid
 sequenceDiagram
@@ -62,16 +62,17 @@ sequenceDiagram
     participant DB as PostgreSQL
     C->>P: POST payments (Idempotency-Key)
     P->>DB: kiểm tra idempotency_records
-    P->>B: getPayableOrder(orderId)
+    P->>B: đọc đơn qua query port BKG
     B-->>P: totalAmount, holdExpiresAt
-    P->>B: markPaymentPending(holdId) yêu cầu còn ít nhất 10 giây
+    P->>DB: TX riêng INSERT payment PENDING (paymentId)
+    P->>B: beginPayment(orderId, paymentId) - BKG khóa rồi kiểm decision_at < expires_at
     B-->>P: OK hold PAYMENT_PENDING
-    P->>DB: INSERT payment PENDING và attempt 1
+    P->>DB: INSERT attempt 1
     alt method WALLET
         P->>DB: TX khóa wallet, entry Nợ 2010 Có 2020, payment SUCCEEDED, outbox
         P-->>C: 200 SUCCEEDED
     else method SIM_CARD
-        P->>S: createCharge(amount, attemptRef)
+        P->>S: createCharge(amount, attemptRef) - ngoài mọi TX DB
         S-->>P: PROCESSING providerRef
         P-->>C: 202 PENDING
         S->>P: callback ký HMAC SUCCEEDED
@@ -85,9 +86,9 @@ sequenceDiagram
 | Nhánh | Xử lý |
 |---|---|
 | Thay thế — retry cùng key | Trả response đã lưu (không gọi provider lần 2) |
-| Thất bại — attempt `FAILED` còn TTL | Hold về `ACTIVE`, khách thử lại (≤ 3 attempt), event `payment.payment.failed` chỉ khi hết attempt |
-| Thất bại — ví thiếu | 402, payment `FAILED`, hold về `ACTIVE` |
-| Hết hạn — hold < 10 s | 409 `PAY_HOLD_TOO_CLOSE_TO_EXPIRY`, không tạo payment |
+| Thất bại — attempt `FAILED` còn TTL | **Proposed (ADR-017):** hold giữ `PAYMENT_PENDING` qua mọi attempt của cùng payment; khách thử lại (≤ 3 attempt) không gọi lại `beginPayment`. Chỉ khi hết attempt PAY phát `payment.payment.failed` → BKG trả hold (H4: về `ACTIVE` nếu còn TTL, không thì hết hạn) |
+| Thất bại — ví thiếu | 402; **Proposed (ADR-017):** attempt `FAILED`, hold vẫn `PAYMENT_PENDING` (khách nạp ví rồi thử lại, hoặc hủy). Nếu payment kết thúc `FAILED` (hết attempt) hoặc `CANCELLED` thì phát `payment.payment.failed`/`cancelled` → BKG trả hold |
+| Hết hạn — hold sát hạn | Biên thời gian kiểm ở checkout của MOD-04 (còn ≥ 15 s, `order.min_remaining_seconds`, [BKG validations](../04-booking-engine/validations.md)); `beginPayment` chỉ kiểm `decision_at < expires_at` sau khi khóa → nếu sai (`BKG_HOLD_EXPIRED`) PAY trả 409 `PAY_ORDER_NOT_PAYABLE`, payment `PENDING` vừa tạo chuyển `CANCELLED` (reconciler BKG cũng dọn nếu sót) |
 | Sát hạn — callback trong grace 120 s | Hợp lệ, MOD-04 chuyển `PAID` |
 | Sau grace | WF-PAY-003 |
 | Hủy — khách hủy đơn khi `PENDING` | `booking.order.cancelled` → PAY gọi `adapter.cancel`; chỉ `CANCELLED` khi provider xác nhận |
@@ -105,8 +106,8 @@ sequenceDiagram
     S->>P: callback SUCCEEDED (muộn)
     P->>P: TX payment SUCCEEDED, entry Nợ 1010 Có 2020, outbox
     P-->>B: payment.payment.succeeded
-    B->>B: order không ở PENDING_PAYMENT nên không chuyển PAID
-    B->>P: refundLatePayment(paymentId)
+    B->>B: Đơn EXPIRED, ghi inbox và command vào outbox cùng TX
+    B-->>P: Relay sau commit giao RefundLatePayment theo paymentId
     P->>P: refund LATE_PAYMENT REQUESTED rồi APPROVED, entry Nợ 2020 Có 2040
     P->>S: refund(providerRef)
     S-->>P: SUCCEEDED
@@ -116,8 +117,8 @@ sequenceDiagram
 
 | Mục | Nội dung |
 |---|---|
-| Recovery | Nếu MOD-04 không gọi `refundLatePayment` (lỗi consumer), đối soát phát hiện `ORPHAN_PAYMENT` sau 15 phút và tự tạo refund (BR-PAY-010) |
-| Idempotency | `refundLatePayment` idempotent theo `paymentId` (unique `refunds(payment_id) WHERE reason='LATE_PAYMENT'`) |
+| Recovery | Nếu relay chậm, sau 15 phút PAY đối soát ORPHAN_PAYMENT, xác nhận đơn EXPIRED/CANCELLED trước khi tạo refund theo cùng khóa (BR-PAY-010) |
+| Idempotency | `RefundLatePayment` idempotent theo `paymentId` (unique `refunds(payment_id) WHERE reason='LATE_PAYMENT'`) |
 
 ## WF-PAY-004 — Hoàn tiền lẻ
 
@@ -132,8 +133,10 @@ flowchart TD
     F -- "Từ chối" --> R["REJECTED"]
     F -- "Duyệt" --> D
     D --> G["Entry Nợ 2020 Có 2040 và event payment.refund.approved"]
-    G --> H["MOD-09 thu hồi vé, MOD-04 cập nhật đơn"]
-    G --> I["PROCESSING"]
+    G --> H{"Đủ xác nhận TKT từng item theo WF16 hoặc hoàn không gắn quyền vé?"}
+    H -- "Không" --> X["Chặn chi và đối soát"]
+    H -- "Có" --> I["PROCESSING"]
+    M --> Y["BKG cập nhật đơn và tồn đúng item sau thành công"]
     I --> J{"Phương thức gốc"}
     J -- "WALLET" --> K["Entry Nợ 2040 Có 2010"]
     J -- "SIM_CARD" --> L["adapter.refund rồi Nợ 2040 Có 1010"]
@@ -286,7 +289,7 @@ sequenceDiagram
 | Trigger | API-PAY-004 với `confirm=false` → API-PAY-041 (xác nhận) / API-PAY-042 (hủy) / job |
 | Feature / BR | FEAT-PAY-014, FEAT-PAY-017; BR-PAY-037, BR-PAY-038, BR-PAY-039 |
 | DB changes | `payments` (`confirmed_at`, `expires_at`, `cancel_reason`), `wallet_holds`, `journal_entries`, `ledger_postings`, `payment_receipts`, `outbox_messages` |
-| Events | `payment.payment.succeeded`, `payment.payment.cancelled` (module-internal), `payment.receipt.issued` (module-internal) |
+| Events | `payment.payment.succeeded`, `payment.payment.cancelled` (MOD-04 tiêu thụ để trả hold — Proposed, ADR-017), `payment.receipt.issued` (module-internal) |
 
 ```mermaid
 sequenceDiagram
@@ -296,9 +299,10 @@ sequenceDiagram
     participant B as MOD-04 Booking
     participant DB as PostgreSQL
     C->>P: POST payments confirm=false
-    P->>B: markPaymentPending(holdId)
+    P->>DB: TX riêng INSERT payment PENDING (paymentId)
+    P->>B: beginPayment(orderId, paymentId)
     B-->>P: ghế PAYMENT_PENDING
-    P->>DB: TX payment PENDING, wallet_hold ACTIVE, entry WALLET_HOLD Nợ 2010 Có 2011
+    P->>DB: TX wallet_hold ACTIVE, entry WALLET_HOLD Nợ 2010 Có 2011
     P-->>C: paymentId, expiresAt
     alt khách xác nhận trước expiresAt
         C->>P: POST confirm
@@ -306,7 +310,7 @@ sequenceDiagram
         P-->>B: payment.payment.succeeded
     else khách hủy hoặc job hết hạn
         P->>DB: TX hold RELEASED hoặc EXPIRED, entry WALLET_HOLD_RELEASE, payment CANCELLED
-        P->>B: releasePaymentPending(holdId)
+        P-->>B: event payment.payment.cancelled hoặc failed, BKG trả hold
     end
 ```
 
@@ -330,17 +334,17 @@ flowchart TD
     A["Job quét đơn PAID quá payment.orphan_detect_minutes"] --> B{"Mọi item đã có vé?"}
     B -- "Có" --> Z["Bỏ qua"]
     B -- "Không" --> C["orphan_status DETECTED và outbox payment.payment.orphaned"]
-    C --> D{"Nhận đủ ticket.ticket.issued trước hạn?"}
+    C --> D{"Khóa theo item và kiểm TKT, đã đủ vé hợp lệ?"}
     D -- "Có" --> E["RESOLVED_TICKETED"]
-    D -- "Không, quá payment.orphan_resolution_minutes" --> F["Refund TICKET_NOT_ISSUED tự duyệt cho item thiếu vé"]
+    D -- "Chưa, đến hạn hoặc xử lý sớm hợp lệ" --> F["Duyệt hoàn TICKET_NOT_ISSUED cho item còn thiếu, chặn phát"]
     C --> G["Operator hoặc Accountant chọn REFUND"]
-    G --> F
-    F --> H["RESOLVED_COMPENSATED và thông báo qua MOD-14"]
+    G --> D
+    F --> H["Chỉ khi hoàn thành công và đủ kết quả mọi item, RESOLVED_COMPENSATED và thông báo"]
 ```
 
 | Nhánh | Xử lý |
 |---|---|
-| Vé phát hành muộn sau khi đã bù đắp | MOD-09 thu hồi vé muộn (yêu cầu gửi MOD-09); PAY không thu lại tiền |
+| Tranh chấp phát và hoàn | Kiểm lại theo item trong TX. Vé hợp lệ đã commit thì không duyệt hoàn thiếu vé. Nếu APPROVED commit trước thì chặn phát. Dữ liệu cũ vi phạm phải chuyển đối soát. |
 | Một phần item thiếu vé | Refund chỉ cho item thiếu |
 
 ## WF-PAY-012 — Thanh quyết toán với Organizer (đặc tả v2)
@@ -430,5 +434,9 @@ flowchart TD
     G --> H{"Kết quả identity.approval"}
     H -- "approved" --> F
     H -- "rejected" --> R["REJECTED, thông báo"]
-    F --> S["SUCCEEDED, MOD-09 thu hồi vé, MOD-04 trả ghế"]
+    F --> V{"TKT đã xác nhận thu hồi đủ item?"}
+    V -- "Không" --> W["Chặn chi, đối soát"]
+    V -- "Có" --> P["Chi theo refundId"]
+    P -- "SUCCEEDED" --> S["BKG cập nhật tồn theo policy WF16"]
+    P -- "Timeout" --> Q["Tra provider trước retry"]
 ```

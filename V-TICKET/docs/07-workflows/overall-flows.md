@@ -2,7 +2,7 @@
 
 > Ba luồng tổng thể của đặc tả v2 ([product-specification-v2.md §VII](../04-requirements/product-specification-v2.md)): khách hàng mua vé, ban tổ chức, xử lý sự cố thay đổi chỗ ngồi.
 > Mỗi bước được gắn với workflow `WF-GEN-0NN` mô tả chi tiết. Sơ đồ giữ cấu trúc của đặc tả; nhãn workflow được thêm vào từng bước.
-> Trạng thái: **⬜ Not Started (Planned)** — chưa có code.
+> Trạng thái: đặc tả mục tiêu. MOD-01 đã có một phần.
 
 ## 1. Luồng khách hàng mua vé
 

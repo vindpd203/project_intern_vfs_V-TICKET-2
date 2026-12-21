@@ -123,3 +123,9 @@ Upstream: shared kernel (event store, audit), BKG, PAY, TKT, RCV (projector + AP
 | [technical-design.md](technical-design.md) | Thiết kế đề xuất |
 
 **File không tạo:** `algorithms.md`, `complexity-analysis.md`, `benchmark-plan.md` — TTM không có thuật toán tối ưu chuyên biệt (MOD-20 không nằm trong danh sách module thuật toán tại [06-modules/README.md](../README.md)). Độ phức tạp của replay/reconstruction, bước lỗi, phạm vi ảnh hưởng và đối chiếu (đều tuyến tính hoặc theo index) được nêu trong [technical-design.md §10](technical-design.md); đặc tả v2 không thêm thuật toán tối ưu nên vẫn không tạo các file này; đo hiệu năng replay thuộc kế hoạch chung của MOD-13 LAB.
+
+### Nghiệm thu lát cắt đầu tiên
+
+Từ TC-TTM-001/002, đảo occurred_at nhưng giữ sequence. Đối chiếu timeline và log theo correlationId sau khi che PII. Khi thiếu đoạn lịch sử, hiển thị khoảng trống. Replay đọc không được tự ghi lại bút toán hoặc phát hành vé.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

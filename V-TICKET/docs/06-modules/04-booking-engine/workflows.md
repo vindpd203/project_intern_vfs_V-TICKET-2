@@ -152,7 +152,7 @@ flowchart TD
 | Input | `orderId`, `paymentId`, `amount` |
 | Output | Đơn PAID; hoặc hold ACTIVE lại; hoặc EXPIRED + hoàn tiền |
 | DB changes | Như WF-BKG-001 (thành công) / WF-BKG-003 (hết hạn) |
-| Events | `booking.order.paid`, `booking.hold.converted` / `booking.order.expired`; thanh toán muộn → port `refundLatePayment(paymentId)` của MOD-08 → `payment.refund.requested` |
+| Events | `booking.order.paid`, `booking.hold.converted` / `booking.order.expired`; thanh toán muộn → ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY → `payment.refund.requested` |
 | Failure handling | Consumer idempotent theo `paymentId`; amount lệch `total_amount` → không chuyển đổi, alert, coi như late payment |
 
 ```mermaid
@@ -166,7 +166,7 @@ flowchart TD
     R -->|"FAILED, hết TTL"| EXP["Hold EXPIRED, đơn EXPIRED"]
     R -->|"Không phản hồi tới deadline"| SW["Sweeper: WF-BKG-003"]
     SW --> LATE{"SUCCEEDED đến sau khi EXPIRED?"}
-    LATE -->|Có| REF["Gọi port refundLatePayment của MOD-08, hoàn tiền tự động, thông báo khách"]
+    LATE -->|Có| REF["ghi outbox, sau commit giao command RefundLatePayment cho PAY, hoàn tiền tự động, thông báo khách"]
     LATE -->|Không| END1["Kết thúc"]
 ```
 
@@ -491,3 +491,5 @@ flowchart TD
     G --> H["Client cũ subscribe với epoch cũ"]
     H --> I["seat.snapshot_required EPOCH_CHANGED, tải snapshot"]
 ```
+
+**Ngoại lệ WF-BKG-008 và WF-BKG-014.** R5 áp dụng cả đơn không có payment hợp lệ do tổng bằng 0. Áp dụng [nhánh A của WF15](../../07-workflows/wf15-paid-without-ticket.md), bỏ qua refund và đối soát payment.

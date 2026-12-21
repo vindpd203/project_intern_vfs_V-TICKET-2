@@ -8,7 +8,7 @@
 
 | SCR | Tên | Route | Portal | Roles | API |
 |---|---|---|---|---|---|
-| SCR-GSO-001 | Yêu cầu "Chỗ tốt nhất" | `/events/{eventId}/performances/{performanceId}/best-available` | Customer Portal | CUSTOMER | API-GSO-001 |
+| SCR-GSO-001 | Yêu cầu "Chỗ tốt nhất" | `/events/:eventSlug/performances/:performanceId/best-available` | Customer Portal | CUSTOMER | API-GSO-001 |
 | SCR-GSO-002 | Kết quả phân bổ của tôi | `/me/allocations/{itemId}` | Customer Portal | CUSTOMER | API-GSO-002, 003, 004, 005 |
 | SCR-GSO-003 | Danh sách batch phân bổ | `/organizer/events/{eventId}/allocation-batches` | Organizer Portal | ORGANIZER | API-GSO-006, 011 |
 | SCR-GSO-004 | Cấu hình batch | `/organizer/events/{eventId}/allocation-batches/{batchId}/settings` | Organizer Portal | ORGANIZER | API-GSO-007, 008, 023 |

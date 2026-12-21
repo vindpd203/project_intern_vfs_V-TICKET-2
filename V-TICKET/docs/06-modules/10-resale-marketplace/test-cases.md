@@ -9,12 +9,12 @@
 | TC-RSL-001 | Positive | Tạo listing hợp lệ | Vé `ISSUED` của U1, resale bật | POST listing giá 1.050.000 | 201, listing `ACTIVE`, `priceCapVnd`=1.100.000, `estimatedPayoutVnd`=997.500 | FEAT-RSL-001, BR-RSL-001, AC-RSL-001 | I | |
 | TC-RSL-002 | Integration | Tạo listing khóa vé và phát event | Như TC-RSL-001 | Tạo listing; đọc `tickets`, `outbox_messages` | Vé `LOCKED/RESALE`, `lock_ref`=listingId; outbox có `resale.listing.created` | FEAT-RSL-004, AC-RSL-001 | I | |
 | TC-RSL-003 | Business rule | Resale bị tắt | `resale.enabled=false` | Tạo listing | 409 `RSL_RESALE_DISABLED` | BR-RSL-027, AC-RSL-031 | I | |
-| TC-RSL-004 | Negative | Vé không đủ điều kiện | Biến thể: vé `CHECKED_IN`; vé `REVOKED`; đơn có refund `PENDING_APPROVAL`; vé của U2 | Tạo listing bởi U1 | 409 `RSL_TICKET_NOT_ELIGIBLE` (3 biến thể đầu); 404 `RSL_TICKET_NOT_FOUND` (vé người khác) | BR-RSL-001, 002, EC-RSL-015, AC-RSL-002 | I | |
+| TC-RSL-004 | Negative | Vé không đủ điều kiện | Biến thể: vé `CHECKED_IN`; vé `REVOKED`; đơn có refund `PENDING_APPROVAL`; vé của U2 | Tạo listing bởi U1 | 409 `RSL_TICKET_NOT_ELIGIBLE` (3 biến thể đầu); 404 `RSL_TICKET_NOT_FOUND` (vé người khác) | BR-RSL-001, BR-RSL-002, EC-RSL-015, AC-RSL-002 | I | |
 | TC-RSL-005 | Negative | Vé đang niêm yết | Listing `ACTIVE` cho vé | Tạo listing lần 2 | 409 `RSL_TICKET_ALREADY_LISTED`, 1 listing duy nhất | BR-RSL-007, AC-RSL-008 | I | |
 | TC-RSL-006 | Negative | Giá vượt trần | — | Giá 1.200.000 | 422 `RSL_PRICE_ABOVE_CAP`, `priceCapVnd`=1.100.000 | BR-RSL-004, AC-RSL-003 | U, I | |
-| TC-RSL-007 | Boundary | Biên giá | — | Giá 1.100.000; 1.100.001; 10.000; 9.999 | 201; 422 ABOVE_CAP; 201; 422 BELOW_MIN | BR-RSL-004, 006, AC-RSL-003 | U | |
+| TC-RSL-007 | Boundary | Biên giá | — | Giá 1.100.000; 1.100.001; 10.000; 9.999 | 201; 422 ABOVE_CAP; 201; 422 BELOW_MIN | BR-RSL-004, BR-RSL-006, AC-RSL-003 | U | |
 | TC-RSL-008 | Boundary | Biên cutoff | Suất 20:00, cutoff 120 | Tạo lúc 17:59:59 và 18:00:00 (đồng hồ giả lập) | 201; 409 `RSL_LISTING_CUTOFF_PASSED` | BR-RSL-003, AC-RSL-004 | U, I | |
-| TC-RSL-009 | Recovery (job) | Cutoff hết hạn listing | 3 listing `ACTIVE`, `expires_at` đã qua | Chạy job cutoff | 3 listing `EXPIRED`, vé `ISSUED` | BR-RSL-003, 007, AC-RSL-008 | I | |
+| TC-RSL-009 | Recovery (job) | Cutoff hết hạn listing | 3 listing `ACTIVE`, `expires_at` đã qua | Chạy job cutoff | 3 listing `EXPIRED`, vé `ISSUED` | BR-RSL-003, BR-RSL-007, AC-RSL-008 | I | |
 | TC-RSL-010 | Positive | Người bán hủy listing | Listing `ACTIVE` | POST cancel | 200 `CANCELLED`, vé `ISSUED`, outbox `resale.listing.cancelled` | FEAT-RSL-010, AC-RSL-008, 018 | I | |
 | TC-RSL-011 | Permission | Người khác hủy listing | Listing của U1 | U2 POST cancel | 404 `RSL_LISTING_NOT_FOUND`, listing không đổi | PERM-RSL-002, AC-RSL-018 | I | |
 | TC-RSL-012 | Positive | Tìm kiếm lọc, sắp xếp, phân trang | 30 listing, 3 khu | GET khu A, giá ≤ 1.050.000, `price_asc`, limit 10 | Chỉ `ACTIVE` khu A thỏa giá, tăng dần, `nextCursor` đúng | FEAT-RSL-002, AC-RSL-005 | I | |
@@ -30,12 +30,12 @@
 | TC-RSL-022 | Boundary | Thanh toán đến sau hết hạn | Giao dịch `EXPIRED` | Phát `payment.payment.succeeded` | Không SWAP; refund tạo; ledger cân bằng; vé vẫn của seller | EC-RSL-002, AC-RSL-012 | I | |
 | TC-RSL-023 | Integration | Thu tiền vào escrow | Giao dịch `PAYMENT_PENDING` | PAY mô phỏng SUCCESS | Giao dịch `ESCROWED`; entry Nợ CLEARING 1.050.000 / Có ESCROW 1.050.000 | FEAT-RSL-005, BR-RSL-012, AC-RSL-013 | I | |
 | TC-RSL-024 | Business rule | Cân bằng sổ cái | Sau 20 giao dịch đủ loại (settle, refund, partial) | Truy vấn tổng Nợ/Có theo entry | Mọi entry cân bằng; số dư ESCROW = Σ giao dịch chưa kết thúc tiền | BR-RSL-017, AC-RSL-013 | I | |
-| TC-RSL-025 | Idempotency | Gửi lại thanh toán | Giao dịch đã gọi pay với key K | Gửi lại key K cùng payload; key K khác payload | Cùng response, 1 payment; 422 `GEN_IDEMPOTENCY_KEY_REUSED` | BR-RSL-018, 031, EC-RSL-013, AC-RSL-014 | I | |
+| TC-RSL-025 | Idempotency | Gửi lại thanh toán | Giao dịch đã gọi pay với key K | Gửi lại key K cùng payload; key K khác payload | Cùng response, 1 payment; 422 `GEN_IDEMPOTENCY_KEY_REUSED` | BR-RSL-018, BR-RSL-031, EC-RSL-013, AC-RSL-014 | I | |
 | TC-RSL-026 | Positive | Hoán đổi vé | Giao dịch `ESCROWED` | Chạy bước SWAP | Vé cũ `VOIDED`, vé mới `ISSUED` owner U2, `ticket_ownerships` +1, giao dịch `TRANSFERRED`, listing `SOLD`, outbox `resale.listing.sold` | FEAT-RSL-007, 008, 009, AC-RSL-015 | I | |
 | TC-RSL-027 | Concurrency / Invariant | Lỗi giữa transaction TKT | Giao dịch `ESCROWED`; tiêm lỗi sau khi void, trước khi insert | Chạy SWAP | Rollback: vé cũ vẫn `LOCKED`, không có vé mới; đúng 1 vé hợp lệ cho ghế; retry sau thành công | BR-RSL-014, AC-RSL-015 | I | |
 | TC-RSL-028 | Integration | Check-in sau hoán đổi | Sau TC-RSL-026 | Staff quét QR cũ rồi QR mới | Cũ: `REJECTED_VOIDED`; mới: `ACCEPTED` | BR-RSL-015, AC-RSL-016 | I, E | |
 | TC-RSL-029 | Positive | Giải ngân | Giao dịch `TRANSFERRED` P=1.100.000, release đã qua | Chạy job settle | F=55.000; payout=1.045.000; ESCROW giảm 1.100.000; `SETTLED` | BR-RSL-013, AC-RSL-017 | U, I | |
-| TC-RSL-030 | Boundary | Làm tròn phí và thời điểm giải ngân | P=10.001; release_at = T | Chạy job tại T−1 s và T | T−1 s: không giải ngân; T: F=500, payout=9.501 | BR-RSL-013, 019, AC-RSL-017 | U, I | |
+| TC-RSL-030 | Boundary | Làm tròn phí và thời điểm giải ngân | P=10.001; release_at = T | Chạy job tại T−1 s và T | T−1 s: không giải ngân; T: F=500, payout=9.501 | BR-RSL-013, BR-RSL-019, AC-RSL-017 | U, I | |
 | TC-RSL-031 | Positive | Sửa giá listing | Listing `ACTIVE` version 1 | PATCH 1.000.000, If-Match 1 | 200, version 2; If-Match 1 lần nữa → 409 `RSL_VERSION_CONFLICT` | FEAT-RSL-001, AC-RSL-007 | I | |
 | TC-RSL-032 | Negative | Hủy listing đang reserved | Listing `RESERVED` | Seller cancel | 409 `RSL_LISTING_NOT_CANCELLABLE` | EC-RSL-003, AC-RSL-018 | I | |
 | TC-RSL-033 | Positive | Người mua hủy trước thanh toán | Giao dịch `PAYMENT_PENDING` | POST cancel | Giao dịch `CANCELLED`, listing `ACTIVE` | FEAT-RSL-010, AC-RSL-019 | I | |
@@ -48,7 +48,7 @@
 | TC-RSL-040 | Negative | Hoàn vượt số đã thu | P=1.000.000, đã hoàn 300.000 | Resolve `PARTIAL_REFUND` 800.000 | 422 `RSL_REFUND_EXCEEDS_CAPTURED` | BR-RSL-023, AC-RSL-024 | U, I | |
 | TC-RSL-041 | Recovery | TKT lỗi sau khi thu tiền | Giao dịch `ESCROWED`; TKT stub luôn lỗi | Chạy saga đến hết retry | `COMPENSATING → REFUNDED`; buyer nhận 100% qua ledger; listing `ACTIVE` | BR-RSL-016, EC-RSL-010, AC-RSL-025 | I | |
 | TC-RSL-042 | Recovery | Vé bị thu hồi giữa reserve và SWAP | Giao dịch `ESCROWED`; phát `ticket.ticket.revoked` | Chạy SWAP | TKT từ chối; bù trừ hoàn tiền; listing `CANCELLED` (`TICKET_REVOKED`) | BR-RSL-016, EC-RSL-004, AC-RSL-025 | I | |
-| TC-RSL-043 | Recovery | Lỗi giải ngân tạm thời | PAY stub lỗi 2 lần rồi thành công | Chạy job settle nhiều lần | `retry_count`=2; đúng 1 entry settle (key `rsl:{txId}:settle`) | BR-RSL-016, 034, EC-RSL-011, AC-RSL-026 | I | |
+| TC-RSL-043 | Recovery | Lỗi giải ngân tạm thời | PAY stub lỗi 2 lần rồi thành công | Chạy job settle nhiều lần | `retry_count`=2; đúng 1 entry settle (key `rsl:{txId}:settle`) | BR-RSL-016, BR-RSL-034, EC-RSL-011, AC-RSL-026 | I | |
 | TC-RSL-044 | Recovery | Hết retry → Operator | PAY stub luôn lỗi | Chạy job 5 lần; Operator RETRY_STEP sau khi gỡ lỗi; thử COMPENSATE | `stuck=true` + `resale.saga.stuck`; RETRY → `SETTLED`; COMPENSATE → 409 `RSL_RECOVERY_ACTION_NOT_ALLOWED` | FEAT-RSL-012, AC-RSL-026 | I | |
 | TC-RSL-045 | Recovery | Worker chết giữa saga | Giao dịch `ESCROWED`, capture đã ghi | Kill process trước SWAP và sau khi TKT commit nhưng trước khi RSL ghi `TRANSFERRED`; khởi động lại | Hoàn tất `TRANSFERRED`; đúng 1 vé mới, 1 entry capture | EC-RSL-009, AC-RSL-027 | I | |
 | TC-RSL-046 | Permission | Admin không vượt invariant | Admin, Super Admin | PATCH listing của U1; tìm route force-transfer; sửa `journal_entries` qua API | 403; không có route (404); không có API sửa ledger | BR-RSL-029, AC-RSL-028 | I | |
@@ -97,3 +97,11 @@
 | Recovery | 009, 021, 041, 042, 043, 044, 045, 067 |
 | Performance | 049, 050 |
 | Idempotency | 025, 065, 071 |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-035 | SEC-020 | Đăng bán tại trần rồi vượt trần và chuyển nhượng vé đã khóa | Chấp nhận giá hợp lệ, từ chối vượt trần và vé không đủ điều kiện | Planned |

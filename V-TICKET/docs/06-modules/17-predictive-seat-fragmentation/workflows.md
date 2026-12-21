@@ -60,18 +60,21 @@ sequenceDiagram
     participant BKG as MOD-04 BKG
     C->>SSA: Yêu cầu k ghế liền nhau
     SSA->>BKG: Đọc trạng thái hàng ứng viên (read-only)
-    loop Mỗi ứng viên
+    SSA->>SSA: Tính Δ cục bộ khi quét và chọn pool theo AVOID
+    loop Đối chiếu tối đa K′ khối trong ngân sách chung
         SSA->>FRG: evaluateImpact(rowState, candidate, policy)
-        FRG-->>SSA: fragmentationCriterion, orphanPiecesCreated, deltaU
+        FRG-->>SSA: deltaOrphanSeats, orphanPiecesCreated, dữ liệu khóa hòa
     end
-    SSA-->>C: Ứng viên tốt nhất (chưa giữ ghế)
+    SSA-->>C: Phương án đã xếp hạng (chưa giữ ghế)
+    C->>SSA: Kiểm tra lại API-SSA-013
+    SSA-->>C: ALL_AVAILABLE (nhánh còn ghế)
     C->>BKG: Tạo hold (Idempotency-Key)
 ```
 
 | Nhánh | Hành vi |
 |---|---|
-| Thành công | SSA nhân `fragmentationCriterion` với trọng số Fragmentation của nó |
-| Ngân sách thời gian vượt | SSA ngừng gọi FRG cho ứng viên còn lại, dùng giá trị trung tính (do SSA chốt — OD-FRG-05), log `fragmentationDegraded` (EC-FRG-013) |
+| Thành công | SSA dùng `deltaOrphanSeats` làm Δ trong s_frag theo [SSA §7](../06-smart-seat-allocation/algorithms.md). `orphanPiecesCreated` phục vụ khóa hòa. Ghi `fragmentationSource=FRG` khi cả pool khớp |
+| Ngân sách đối chiếu vượt | Dừng gọi cổng, dùng `orphanDelta` và khóa hòa cục bộ cho toàn pool. Ghi `fragmentationSource=LOCAL` và tăng `ssa_frg_fallback_total` một lần cho request (EC-FRG-013) |
 | Ứng viên không hợp lệ | `FRG_CANDIDATE_INVALID` → SSA loại ứng viên |
 | DB changes | Không có |
 

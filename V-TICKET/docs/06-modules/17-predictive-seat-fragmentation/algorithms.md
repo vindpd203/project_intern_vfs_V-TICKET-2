@@ -17,7 +17,7 @@ Kỹ thuật theo đặc tả v2 (mục "Dự báo phân mảnh": Interval Analy
 | a(i, i+1) ∈ {0,1} | 1 nếu hai ghế kề nhau thật (không lối đi, không gap, cùng section, cùng tier khi `split_by_tier`) |
 | x_s ∈ {E, T, X} | E = trống đủ điều kiện (`AVAILABLE`, hoặc `HELD` khi `held_as_taken=false`); T = đã chiếm (`SOLD`, `PAYMENT_PENDING`, `RECOVERY_HOLD`, `HELD`); X = không bán được/loại trừ (`BLOCKED`, `MAINTENANCE`, `RESERVED`, GA) — BR-FRG-003 |
 | Segment g = [i..j] | Khoảng tối đa với x = E ∀ ghế và a = 1 giữa các ghế liên tiếp; L(g) = j − i + 1 |
-| Orphan | L(g) < k_min (`fragmentation.k_min`, mặc định 2 — chuẩn chung), không `STRUCTURAL_SINGLE`, không chỗ xe lăn |
+| Orphan | L(g) < k_min (`fragmentation.k_min`, mặc định 2 — chuẩn chung), không `STRUCTURAL_SINGLE`, không chỗ xe lăn hay COMPANION |
 | N_sell | Ghế bán được (định nghĩa chung tại [algorithm-overview.md](../../11-algorithms/algorithm-overview.md)) — mẫu số của orphan rate |
 | p_k, k = 1..K | Xác suất một đơn có k vé; K = `order.max_tickets` = 6 |
 | λ ∈ [0,1] | Hệ số cầu: xác suất cụm nhận thêm một lượt mua phù hợp ở mỗi bước |
@@ -60,7 +60,7 @@ risk(s ∈ g) = U(L(g)) / L(g) = 1 − E(L)/L
 
 ### 2.4. Tác động của một lượt đặt (FEAT-FRG-006)
 
-Ứng viên (block) b gồm k = |C| ghế trong segment độ dài L, để lại phần dư trái L_ℓ và phải L_r. Tiêu chí cơ bản **theo định nghĩa của SSA** ([seat-selection.md](../../11-algorithms/seat-selection.md) §2): FRG chỉ cung cấp hàm tính, không định nghĩa lại.
+Ứng viên (block) b gồm k = |C| ghế trong segment độ dài L, để lại phần dư trái L_ℓ và phải L_r. Tiêu chí cơ bản **theo định nghĩa của SSA** ([SSA algorithms §7](../06-smart-seat-allocation/algorithms.md#7-ghế-lẻ-orphan-seat)): FRG chỉ cung cấp hàm tính, không định nghĩa lại.
 
 ```
 orphanPiecesCreated Δ⁺_orph(b) = [1 ≤ L_ℓ ≤ k_min − 1] + [1 ≤ L_r ≤ k_min − 1]       ∈ {0,1,2}
@@ -70,7 +70,9 @@ fragmentationCriterion (cơ bản) = 1 − Δ⁺_orph(b) / 2
 deltaOrphanSeats               = Σ ghế orphan sau − Σ ghế orphan trước (trên segment bị ảnh hưởng)
 ```
 
-ΔU đo hao hụt kỳ vọng so với đặt sát mép (= 0 khi đặt sát mép). Cách chuẩn hóa ΔU thành tiêu chí do MOD-06 chốt (OD-FRG-05). Ứng viên trải 2 hàng: FRG trả giá trị từng hàng, SSA quyết định cách gộp. Ví dụ hàng 5 ghế trống, k_min = 2, C = 4 ghế đầu: L_r = 1 → Δ⁺ = 1 → criterion = 0.5; C lấp kín cụm 3 ghế (`S...S`): Δ⁺ = 0, ΔU = 0 → criterion = 1.
+Trong công thức trên, h(t)=t nếu 0<t<k_min, còn lại 0. Tính riêng trên từng run sau khi áp BR-FRG-005. fragmentationCriterion là chỉ số phân tích đoạn, SSA lấy deltaOrphanSeats để tính s_frag theo [SSA §7](../06-smart-seat-allocation/algorithms.md).
+
+ΔU đo hao hụt kỳ vọng so với đặt sát mép (= 0 khi đặt sát mép). ΔU tùy chọn dùng cho khóa hòa. Với khối tách, cộng Δ đúng một lần cho mỗi run bị ảnh hưởng. Ví dụ hàng 5 ghế trống, k_min = 2, C = 4 ghế đầu: L_r = 1 → Δ⁺ = 1 → criterion = 0.5; C lấp kín cụm 3 ghế (`S...S`): Δ⁺ = 0, ΔU = 0 → criterion = 1.
 
 ### 2.5. Sinh đề xuất (FEAT-FRG-008)
 
@@ -113,7 +115,7 @@ Với phương án b (k ghế) trên segment g, sau khi đặt còn các khoản
 ```
 metricsAfter(b) = metrics(segments − {g} ∪ {L_ℓ, L_r} \ {0})
 tieBreakKey(b)  = ( orphanPiecesCreated(b),               // nhỏ hơn tốt hơn
-                   −servableGroupsAfter[k*](b),           // lớn hơn tốt hơn
+                   −servableGroupsAfter(b, k*),           // lớn hơn tốt hơn
                    −longestRunAfter(b),                   // dài hơn tốt hơn
                    segmentCountAfter(b),                  // ít hơn tốt hơn
                    ΔU(b) nếu có bảng E(L) )               // nhỏ hơn tốt hơn
@@ -185,7 +187,7 @@ Với mỗi chỉ số m trong `summary` (và mỗi khu vực khi cùng seat map
 | Orphan | Kiểm tra từng ghế trống có 2 hàng xóm chiếm | Suy trực tiếp từ segment L ≤ m | Đồng nhất định nghĩa, xử lý m > 1 |
 | Khả năng bán | Xấp xỉ tĩnh waste(L) (lý thuyết chung §3.2) | DP V(L) chung + hệ số cầu λ (bảng E, P_full tới L_max) | Phản ánh cầu có hạn |
 | Mô hình cầu | λ = 1 | λ từ tốc độ bán / AIM (Phase 5) | Cụm khó bán hơn khi cầu yếu |
-| Δ tác động | Tính lại toàn bộ snapshot trước/sau — O(N) | Cục bộ trên segment chứa C — O(L_g + |C|) | SSA gọi cho mọi ứng viên |
+| Δ tác động | Tính lại toàn bộ snapshot trước/sau — O(N) | Cục bộ trên segment chứa C — O(L_g + |C|) | Hàm thuần cho mọi ứng viên, adapter đối chiếu tối đa K′ |
 | Đối chiếu | — | Monte Carlo (lý thuyết chung §3.3) trên TWN, cùng seed | Kiểm chứng giả định "đặt sát mép" và λ |
 | Chọn giữa phương án tương đương | Chỉ dùng criterion cơ bản (A và B hòa) | `tieBreakKey` từ điển (§2.8) | Phân biệt đúng ví dụ A/B của đặc tả |
 | Phương án thay thế | Thử mọi cửa sổ k ghế trong section, tính lại toàn bộ chỉ số cho mỗi cửa sổ — O(N_section²) | Chỉ xét segment L ≥ k, cập nhật chỉ số cục bộ O(K) mỗi cửa sổ — O(N_section·K) | Đủ nhanh cho vòng tương tác khách (cần đo, TC-FRG-072) |
@@ -220,8 +222,10 @@ function evaluateImpact(row, adj, C, kMin, E?, price?):
     assert 1 <= |C| <= K and all state[c] == E and distinct(C)
     g = segmentContaining(row, adj, C)              // quét trái/phải từ C
     Ll = C.first - g.start; Lr = g.end - C.last     // C liền nhau trong một hàng
+    h(t) = t if 0 < t < kMin else 0
+    # Chỉ run đủ điều kiện BR-FRG-005, gọi riêng cho từng run bị ảnh hưởng
     pieces = [Ll in 1..kMin-1] + [Lr in 1..kMin-1]
-    res = {orphanPiecesCreated: pieces, criterion: 1 - pieces / 2, deltaOrphanSeats: orphanSeats(Ll, Lr) - orphanSeats(g.L)}
+    res = {orphanPiecesCreated: pieces, criterion: 1 - pieces / 2, deltaOrphanSeats: h(Ll) + h(Lr) - h(g.L)}
     if E present:
         res.dU = (Ll - E[Ll]) + (Lr - E[Lr]) - (g.L - |C| - E[g.L - |C|])
         res.dELR = floor(avgPrice(g) * res.dU)

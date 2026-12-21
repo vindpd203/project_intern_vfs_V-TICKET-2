@@ -31,10 +31,10 @@
   - Canvas 2D cho sơ đồ ghế (ADR-006 Accepted)
   - TanStack Query, Zustand, Zod
 - Backend
-  - NestJS + TypeScript
+  - Node.js + Express + TypeScript, `pg`, Zod (ADR-015 Accepted)
   - REST + WebSocket
 - Data
-  - PostgreSQL + Prisma
+  - PostgreSQL (driver `pg`, không ORM)
   - Redis chờ PoC-01 (ADR-008 Proposed)
 - Thuật toán
   - Thư viện allocation TypeScript (vị trí chưa chốt, ADR-009 Proposed)
@@ -245,7 +245,7 @@
 ## Testing
 ### Test pyramid
 - Unit — domain, allocation, simulator, FE logic
-- Integration — NestJS + PostgreSQL Testcontainers
+- Integration — Express + PostgreSQL thật (CI: service container, D-VS-12)
 - Concurrency — nhiều kết nối thật
 - Performance k6 / Failure simulation
 - E2E Playwright — hành trình chính
@@ -284,7 +284,7 @@
 - Metrics: hold, queue, outbox lag
 - Phase 5: tracing, alert rules, dashboards, runbook
 ### Backup và khôi phục
-- demo: RPO ≤ 15 phút, RTO ≤ 2 giờ (đề xuất, phải đo qua drill)
+- demo: RPO ≤ 15 phút, RTO ≤ 1 giờ theo NFR-014 (đề xuất, phải đo qua drill)
 - staging: RPO ≤ 24 giờ, RTO ≤ 4 giờ (đề xuất)
 - perf-lab, local, test: seed lại
 ### Hạ tầng

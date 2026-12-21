@@ -19,7 +19,7 @@
 
 | Thành phần | Mô tả | Trạng thái |
 |---|---|---|
-| Modular Monolith, module `payment` | Module NestJS riêng, chỉ public service interface + event | [Đã chốt] ADR-001 |
+| Modular Monolith, module `payment` | Module TypeScript riêng, chỉ public service interface + event | [Đã chốt] ADR-001 |
 | PostgreSQL là nguồn sự thật cho ledger/payment | Transaction ACID, constraint | [Đã chốt] (theo ADR-002 cho dữ liệu giao dịch) |
 | `PaymentProviderAdapter` + `SimulatedProvider` | Interface `createCharge`, `refund`, `getStatus`, `cancel`, `verifyCallback`; bản giả lập có kịch bản `SUCCESS/DECLINE/TIMEOUT/DELAYED_SUCCESS/DUPLICATE_CALLBACK` | [Đề xuất] ADR-013 |
 | `LedgerService.post()` duy nhất | Template entry; kiểm tra cân bằng + số dư; INSERT-only | [Đã chốt] INV-003 |
@@ -49,7 +49,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph API["payment API layer (NestJS controllers)"]
+    subgraph API["payment API layer (Express controllers)"]
         WC["WalletController"]
         PC["PaymentController"]
         RC["RefundController"]
@@ -83,7 +83,7 @@ flowchart TB
     subgraph INF["Infrastructure"]
         AD["PaymentProviderAdapter"]
         SIM["SimulatedProvider"]
-        REPO["Repositories Prisma"]
+        REPO["Repositories pg"]
         OB["Outbox writer"]
     end
     WC --> PS
@@ -119,14 +119,14 @@ flowchart TB
     AEC --> ST
 ```
 
-Port nội bộ do module khác cung cấp: `BookingPort` (MOD-04: `getPayableOrder`, `markPaymentPending`, `releasePaymentPending`), `TicketPort` (MOD-09: `getTicketStatuses(orderItemIds)`), `CatalogPort` (MOD-02: policy, performance status), `ApprovalPort` (MOD-01: tạo/hủy `approval_request` — đặc tả v2).
+Port nội bộ do module khác cung cấp: `BookingPaymentPort` (MOD-04: API-BKG-022 `beginPayment(orderId, paymentId)` trả số tiền + hạn; đọc đơn qua query port của BKG. Tên cũ `getPayableOrder`/`markPaymentPending`/`releasePaymentPending` không có trong catalog BKG — trả hold đi bằng event `payment.payment.failed`, xem [state-machine §11](state-machine.md#11-trạng-thái-ghế-liên-quan-thanh-toán-tham-chiếu-mod-04-sở-hữu)), `TicketPort` (MOD-09: `getTicketStatuses(orderItemIds)`), `CatalogPort` (MOD-02: policy, performance status), `ApprovalPort` (MOD-01: tạo/hủy `approval_request` — đặc tả v2).
 
 Port PAY cung cấp (đặc tả v2): `WalletHoldPort` (giữ / chốt / nhả tiền — MOD-10 dùng từ Phase 4), `CompensationService.post` (API-PAY-052 nội bộ — MOD-20 dùng từ Phase 5).
 
 | Thành phần mới (đặc tả v2) | Trách nhiệm | Feature |
 |---|---|---|
 | `WalletHoldService` | Tạo/chốt/nhả khoản giữ bằng entry `WALLET_HOLD`, `PAYMENT_WALLET_CAPTURE`, `WALLET_HOLD_RELEASE` | FEAT-PAY-014, 017 |
-| `PaymentRequestExpiryJob` | Mỗi 30 s hủy yêu cầu thanh toán quá `expires_at`, nhả khoản giữ, gọi `releasePaymentPending` | FEAT-PAY-017 |
+| `PaymentRequestExpiryJob` | Mỗi 30 s hủy yêu cầu thanh toán quá `expires_at`, nhả khoản giữ, phát `payment.payment.cancelled` qua outbox (BKG trả hold) | FEAT-PAY-017 |
 | `OrphanDetectorJob` | Mỗi 60 s so `booking.order.paid` với `ticket.ticket.issued`; đánh dấu và bồi hoàn | FEAT-PAY-018 |
 | `ReceiptService` | Cấp số biên nhận `RC-YYYY-NNNNNNN` trong cùng TX với thanh toán/hoàn tiền | FEAT-PAY-019 |
 | `SettlementService` | Lập settlement, `figures_hash`, gửi duyệt, chi trả | FEAT-PAY-024 |
@@ -152,7 +152,7 @@ Port PAY cung cấp (đặc tả v2): `WalletHoldPort` (giữ / chốt / nhả t
 
 Gọi provider **không** nằm trong transaction DB (tránh giữ khóa khi chờ mạng): ghi attempt `PENDING` (TX ngắn) → gọi provider → TX mới ghi kết quả. Nếu crash giữa hai bước, attempt `PENDING` có `providerRef` được job phục hồi xử lý.
 
-Phối hợp sát hạn với MOD-04 (FEAT-BKG-014): `markPaymentPending` chỉ thành công khi hold `ACTIVE` và `expires_at - now ≥ 10 s`; khi `PAYMENT_PENDING`, sweeper của MOD-04 chỉ expire sau `expires_at + payment.grace_seconds`. Callback trong grace → `PAID`; sau grace → WF-PAY-003.
+Phối hợp sát hạn với MOD-04 (FEAT-BKG-014): biên thời gian kiểm một lần ở checkout của MOD-04 (hold còn ≥ 15 s, `order.min_remaining_seconds` — [BKG validations](../04-booking-engine/validations.md)); `beginPayment(orderId, paymentId)` (API-BKG-022) chỉ kiểm hold `ACTIVE` và `decision_at < expires_at` (`clock_timestamp()` sau khóa), không áp thêm biên 10 s; khi `PAYMENT_PENDING`, sweeper của MOD-04 chỉ expire sau `expires_at + payment.grace_seconds`. Callback trong grace → `PAID`; sau grace → WF-PAY-003.
 
 ## 6. Đối soát — các check
 
@@ -181,12 +181,21 @@ Không cache số dư/trạng thái payment (luôn đọc DB). Chỉ cache: fee 
 
 | Chủ đề | Biện pháp |
 |---|---|
-| Callback | HMAC-SHA256, timestamp ≤ 300 s, dedupe `eventId`, secret trong secret store (MOD-14) |
+| Callback | HMAC-SHA256, timestamp ≤ 300 s, dedupe `eventId`, secret trong secret store (MOD-14) — chi tiết §9.1 |
 | Dữ liệu thẻ | Không nhận, không lưu (strict schema) — BR-PAY-029 |
 | Phân quyền | Guard permission + scope; SoD ở domain + DB CHECK |
 | DB | Role ứng dụng INSERT/SELECT-only trên ledger; role mô phỏng chỉ ghi `sim`/`lab` (INV-012) |
 | Audit | Nạp, thanh toán, mọi thao tác refund/batch/escrow/fee/đối soát, khóa/mở ví, settlement, rebuild, export, compensation → `audit_logs` qua `AuditService` (shared kernel); tra cứu ở MOD-20 (Phase 5) |
 | PII | Operator/Admin/Organizer thấy dữ liệu che; truy cập chi tiết ghi lý do |
+
+### 9.1. HMAC và raw body (Current: chưa có)
+
+| Việc | Quy tắc |
+|---|---|
+| Raw body | `src/app.ts` gắn `express.json()` toàn cục nên body gốc mất trước router PAY. Giữ byte gốc bằng tùy chọn `verify` của `express.json` (lưu `rawBody` khi path là callback) — không thêm parser thứ hai |
+| So chữ ký | API-PAY-006 hiện ký `HMAC(secret, rawBody)` nên `X-Sim-Timestamp` không được bảo vệ (dedupe `eventId` vẫn chặn replay). Đề xuất ký `timestamp + "." + rawBody` — chờ cập nhật api-specification. So bằng `crypto.timingSafeEqual`; lệch giờ > 300 s → 401 `PAY_INVALID_SIGNATURE`; hỗ trợ 2 secret khi xoay khóa |
+| Thứ tự | Xác thực chữ ký **trước** khi parse Zod; payload sai chữ ký không được lưu vào `provider_webhook_events` (chỉ log + metric) |
+| Phạm vi | Route không qua `requireUser`; rate limit 60/phút/IP (api-conventions §10) |
 
 ## 10. Performance & scalability (TARGET — chưa đo)
 
@@ -215,3 +224,52 @@ Không cache số dư/trạng thái payment (luôn đọc DB). Chỉ cache: fee 
 | Saga (choreography) | Payment → Booking → Ticket; bù trừ bằng refund `LATE_PAYMENT` |
 | Single Responsibility | `LedgerService` chỉ ghi sổ; chính sách (ngưỡng, window, phí) tách thành policy objects |
 | Dependency Inversion | Service phụ thuộc `BookingPort`/`TicketPort`, không import trực tiếp module khác |
+
+## 13. Pseudocode — HandlePaymentWebhook (API-PAY-006, TX-2) — Proposed
+
+| Mục | Nội dung |
+|---|---|
+| Input | Header `X-Sim-Signature`, `X-Sim-Timestamp`; raw body `{ eventId, providerRef, status, amount, occurredAt }` |
+| Output | 204 (cả khi trùng/đã xử lý); 401 sai chữ ký |
+| Dependencies | `WebhookVerifier` (adapter), `PaymentUnitOfWork` (payments, attempts, webhook events, ledger, outbox), `LedgerService`, `Clock` |
+| Authz | Không JWT; chữ ký HMAC là xác thực duy nhất (§9.1) |
+| Rules | BR-PAY-003 (INV-004), 009, 010, 029, 055; chuyển chỉ từ `PENDING` (state-machine §1) |
+| Tx boundary | Một TX ngắn; không gọi provider, không gọi BKG đồng bộ — BKG phản ứng qua outbox |
+| Complexity | O(1) câu lệnh/khóa một dòng `payments`; không phụ thuộc số ghế |
+
+```text
+handlePaymentWebhook(headers, rawBody):
+  verifier.verify(headers, rawBody, now) or throw 401 PAY_INVALID_SIGNATURE
+  evt = parse(rawBody)                                   # Zod strict sau khi chữ ký đúng
+  uow.transaction(tx =>
+    if !tx.webhooks.insertIfAbsent(provider, evt.eventId, rawBody): return   # trùng → 204
+    attempt = tx.attempts.findByProviderRefForUpdate(evt.providerRef)
+    if !attempt: tx.recon.open('MISSING_IN_SYSTEM', evt); tx.webhooks.mark(evt, PROCESSED); return
+    payment = tx.payments.lockById(attempt.paymentId)    # FOR UPDATE, thứ tự: payments → attempts
+    if evt.amount != payment.amount:
+      tx.recon.open('AMOUNT_MISMATCH', evt); tx.webhooks.mark(evt, FAILED); return   # 204, không đổi trạng thái
+    tx.attempts.settle(attempt, evt.status)              # PENDING|TIMED_OUT → kết quả; terminal: no-op
+    switch evt.status:
+      SUCCEEDED:
+        if payment.status == PENDING:
+          tx.payments.markSucceeded(payment, evt.occurredAt)     # UPDATE … WHERE status='PENDING'
+          ledger.post(tx, PAYMENT_PROVIDER, payment)             # Nợ 1010 / Có 2020, unique theo source
+          tx.outbox.add('payment.payment.succeeded', {paymentId, orderId, amount, succeededAt})
+        elif payment.status == SUCCEEDED and attempt không phải attempt đã chốt thành công:
+          tx.refunds.requestDuplicateCharge(payment, attempt)    # tiền thu thừa
+        else: tx.recon.open('PROVIDER_STATUS_MISMATCH', evt)     # FAILED/CANCELLED rồi mới thành công
+      FAILED:
+        if payment.status == PENDING and tx.attempts.countTerminal(payment) >= maxAttempts:
+          tx.payments.markFailed(payment); tx.outbox.add('payment.payment.failed', …)
+      CANCELLED: tương tự, chỉ khi đơn đã hủy/hết hạn (state-machine §1)
+    tx.webhooks.mark(evt, PROCESSED))
+  return 204
+```
+
+| Lỗi / recovery | Xử lý |
+|---|---|
+| DB lỗi giữa TX | Rollback cả bản ghi webhook → trả 5xx → provider gửi lại, xử lý lại từ đầu |
+| Không bao giờ nhận callback | WF-PAY-008 gọi `getStatus` và đi cùng nhánh `switch` (tách hàm `applyProviderResult(tx, attempt, status)` dùng chung) |
+| Late payment | Nhánh `SUCCEEDED` không kiểm hold; BKG từ chối chuyển đổi và phát lệnh RefundLatePayment (WF14) |
+
+Test: unit cho `applyProviderResult` theo bảng §12 state-machine (15 tình huống); integration trên PostgreSQL thật: callback trùng song song (2 request cùng `eventId` → 1 entry sổ cái), callback sai thứ tự, sai chữ ký, sai số tiền, `TIMED_OUT → SUCCEEDED`; assert trạng thái DB cuối (số `journal_entries`, số outbox), không chỉ HTTP status.

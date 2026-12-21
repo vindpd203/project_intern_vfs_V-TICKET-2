@@ -243,7 +243,7 @@
 **Given** `promotion.approval_budget_threshold_vnd` của tổ chức là 100.000.000 ₫ **When** Organizer gửi chương trình ngân sách 200.000.000 ₫ **Then** PENDING_APPROVAL và có approval request `PROMOTION_BUDGET` ở MOD-01; người tạo (kể cả khi cũng là Accountant) không duyệt được; Accountant khác duyệt → `identity.approval.approved` → SCHEDULED; từ chối → DRAFT kèm lý do.
 
 ### AC-EVT-058 — Trạng thái sự kiện tổng hợp từ suất
-**Given** sự kiện PUBLISHED có 2 suất SCHEDULED, suất 2 có đợt mở bán tuần sau **When** suất 1 mở bán **Then** sự kiện ON_SALE; **When** suất 1 SALES_CLOSED trong khi suất 2 vẫn SCHEDULED có đợt tương lai **Then** sự kiện vẫn ON_SALE; **When** Operator tạm dừng khẩn cấp suất 1 **Then** sự kiện vẫn ON_SALE; **When** cả hai suất SALES_CLOSED **Then** sự kiện SALES_CLOSED; mọi chuyển đổi xảy ra trong cùng transaction với thay đổi của suất.
+**Given** sự kiện PUBLISHED có hai suất, suất 2 mở tuần sau **When** suất 1 mở bán rồi tạm dừng khẩn cấp riêng **Then** Event vẫn ON_SALE. **When** suất 1 đóng, không còn suất bán hay tạm dừng **Then** Event SALES_CLOSED. **When** job mở suất 2 chạy hai lần **Then** Event ON_SALE cùng TX, một lần đổi trạng thái, suất 1 vẫn đóng.
 
 ### AC-EVT-059 — Đang diễn ra và lưu trữ
 **Given** suất ON_SALE `allow_onsite_sales=false` bắt đầu 19:30 **When** tới 19:30 **Then** suất SALES_CLOSED rồi IN_PROGRESS, sự kiện IN_PROGRESS, phát `catalog.performance.started`; **When** sự kiện COMPLETED đủ 30 ngày **Then** ARCHIVED, phát `catalog.event.archived`, link công khai hiển thị "Sự kiện đã kết thúc"; **When** Organizer lưu trữ sự kiện ON_SALE **Then** 409 `EVT_INVALID_STATE_TRANSITION`.
@@ -255,7 +255,7 @@
 **Given** sự kiện PENDING_REVIEW version 7 có approval request `EVENT_REVIEW` **When** EVT nhận `identity.approval.approved` với `subjectVersion=7` **Then** sự kiện APPROVED và phát `catalog.event.approved`; **When** nhận lại cùng domain event **Then** không có thay đổi; **When** nhận `identity.approval.rejected` kèm lý do **Then** REJECTED và phát `catalog.event.rejected`; **When** `subjectVersion` khác version hiện tại **Then** bỏ qua và ghi audit.
 
 ### AC-EVT-062 — Chia sẻ sự kiện
-**Given** sự kiện ON_SALE **When** khách bấm "Chia sẻ" **Then** liên kết là `/events/:slug` (có thể kèm UTM), không chứa định danh người dùng; trang có thẻ Open Graph (tiêu đề, banner chính, thời gian suất đầu, địa điểm); sự kiện DRAFT không có thẻ chia sẻ (404).
+**Given** sự kiện ON_SALE **When** khách bấm "Chia sẻ" **Then** liên kết là `/events/:eventSlug` (có thể kèm UTM), không chứa định danh người dùng; trang có thẻ Open Graph (tiêu đề, banner chính, thời gian suất đầu, địa điểm); sự kiện DRAFT không có thẻ chia sẻ (404).
 
 ### AC-EVT-063 — Giá niêm yết theo suất
 **Given** hạng VIP 2.200.000 ₫ và suất thứ 7 đặt `listPriceVnd=2.500.000` **When** khách xem suất thứ 7 **Then** giá VIP 2.500.000 ₫, các suất khác 2.200.000 ₫; **When** đặt `listPriceVnd=2.500.500` **Then** 422; đổi giá suất đã bán chỉ áp dụng cho đơn mới (BR-EVT-027).

@@ -93,7 +93,7 @@ flowchart LR
 | Pre | Phiên `ACTIVE`, option hợp lệ |
 | Post | Log `EXPLAINED` |
 | Main | 1. API-REC-007. 2. Drawer: tổng điểm, thanh đóng góp 6 tiêu chí, câu giải thích từng tiêu chí bằng đại lượng thực (mét, độ, VND, số ghế lẻ), mức phù hợp ngân sách, đánh đổi, phương án đối chiếu, so với hạng 1. |
-| Alternative | A1. Fragmentation trung tính → câu "chưa đánh giá được". |
+| Alternative | A1. `fragmentationSource=LOCAL` → giải thích theo Δ cục bộ do SSA trả trong cùng phiên bản kết quả. |
 | Exception | E1. 409 `REC_OPTION_STALE` → đề xuất thay thế. E2. 410 `REC_RECOMMENDATION_EXPIRED`. |
 | BR | BR-REC-006, 007, 008, 009, 025, 026, 027 |
 | Permissions | PERM-REC-005 |

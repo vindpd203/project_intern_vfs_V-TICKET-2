@@ -26,8 +26,8 @@
 | SCR-AIM-017 | Thư viện báo cáo & lịch gửi | `/ops/analytics/reports`, `/organizer/reports/library`, `/finance/reports/library` | Operations Center; Organizer Portal; Finance Portal | Analyst, Operator, Organizer, Accountant (theo scope) | API-AIM-035..041 |
 | SCR-AIM-018 | Giám sát mô hình & chế độ dự phòng | `/ops/analytics/ml/monitoring` | Operations Center | Analyst, Operator; Super Admin (đổi chế độ qua SCR-AIM-012) | API-AIM-033, 034 |
 | SCR-AIM-019 | Phân tích giá & khuyến mãi | `/organizer/reports/events/{eventId}/pricing` | Organizer Portal | Organizer, Analyst; Accountant (xem) | API-AIM-029, 030 |
-| SCR-AIM-020 | Khối "Sự kiện tương tự" | `/events/{eventSlug}` (component trong SCR-EVT-002) | Customer Portal | Guest, Customer | API-AIM-026 |
-| SCR-AIM-021 | Gợi ý khu vực khi chọn ghế | `/events/{eventSlug}/performances/{performanceId}/seats` (component trong SCR-BKG-001) | Customer Portal | Guest, Customer | API-AIM-027 |
+| SCR-AIM-020 | Khối "Sự kiện tương tự" | `/events/:eventSlug` (component trong SCR-EVT-002) | Customer Portal | Guest, Customer | API-AIM-026 |
+| SCR-AIM-021 | Gợi ý khu vực khi chọn ghế | `/events/:eventSlug/performances/:performanceId/seats` (component trong SCR-BKG-001) | Customer Portal | Guest, Customer | API-AIM-027 |
 
 ## 2. Đặc tả
 

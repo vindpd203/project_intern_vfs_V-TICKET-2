@@ -408,7 +408,7 @@ Auth WS: JWT trong handshake; Guest chỉ subscribe room performance.
 | `catalog.performance.sales_opened` | Consume | | Lưới an toàn khởi tạo tồn kho |
 | `catalog.performance.sales_paused` / `sales_closed` | Consume | | Chặn hold mới |
 | `catalog.performance.cancelled` | Consume | | Release hold, hủy đơn chờ |
-| `payment.payment.succeeded` / `payment.payment.failed` | Consume | | Chuyển đổi / rollback hold |
+| `payment.payment.succeeded` / `payment.payment.failed` / `payment.payment.cancelled` | Consume | | Chuyển đổi / trả hold (H4/H5; `cancelled` — Proposed, ADR-017; chỉ áp dụng khi `seat_holds.payment_id = paymentId`) |
 | `payment.refund.succeeded` | Consume | | Đơn REFUNDED/PARTIALLY_REFUNDED, ghế theo BR-BKG-029 |
 | `identity.user.locked` | Consume | | Release hold CUSTOMER của user |
 | `recovery.offer.accepted` / `recovery.offer.declined` / `recovery.offer.expired` | Consume | | Convert / release hold RECOVERY (qua MOD-12 gọi API-BKG-020) |
@@ -447,3 +447,99 @@ Auth WS: JWT trong handshake; Guest chỉ subscribe room performance.
 | `BKG_EPOCH_CHANGED` | 410 | Luồng delta đã khởi động lại | 002 |
 
 Danh mục lỗi toàn hệ thống: [error-codes.md](../../10-api/error-codes.md) (cần bổ sung các mã trên).
+
+### Hợp đồng booking.order.paid cho vé ngồi và vé đứng
+
+BKG gửi mỗi quyền vào cửa thành một item có `orderItemId` riêng. Đúng một trong `performanceSeatId` XOR `zoneInventoryId` có giá trị, cùng suất và đúng hạng của item. Zone giữ theo số lượng q phải chuyển q đơn vị từ held sang sold trong TX xác nhận, xuất q item khác ID. TKT kiểm tra scope, phát theo item, unique vé hợp lệ theo item và thêm unique theo ghế có số. Không unique theo zone. Thiếu cả hai, có cả hai hoặc sai suất thì dừng, đối soát, không đánh dấu xử lý thành công.
+
+**Kiểm thử INV-002/009/014** — một ghế và hai vé cùng zone, giao lại event sau commit. Kỳ vọng ba vé hợp lệ, sold_qty của zone chỉ tăng hai, không có ghế giả.
+
+## 6. Pseudocode backend cho API nóng — Proposed (Phase 3, 21/12/2026)
+
+Không lặp lại SQL/khóa đã có: câu `UPDATE` có điều kiện ở [technical-design §3](technical-design.md#3-concurrency-control-p1-p2), bảng TX ở [data-model §4](data-model.md#4-transaction-boundaries), thứ tự khóa `orders → seat_holds → performance_seats`. Khung request (auth → Zod → use case → UoW → `problemHandler`) theo [coding-conventions §2.1](../../13-engineering/coding-conventions.md#21-vòng-đời-một-request--current-đọc-từ-code-mod-01-21122026).
+
+### 6.1. HoldSeats — API-BKG-003, T1
+
+| Mục | Nội dung |
+|---|---|
+| Input | `actor`, `Idempotency-Key`, `X-Admission-Token?`, body API-BKG-003 |
+| Output | 201 hold (`holdId`, `expiresAt`, `serverNow`, ghế, khu) |
+| Dependencies | `BookingUnitOfWork` (holds, seats, zones, idempotency, outbox), `CatalogPort` (policy, phase — cache 60 s), `AdmissionPort` (API-WRM-014), `PricingPort.lockPrices` (API-PRC-023, chạy trong T1 — ngoại lệ transaction-strategy §4), `RateLimiter` |
+| Authz | `requireUser` + PERM-BKG-002; hold luôn thuộc `actor` |
+| Rules | BR-BKG-001..011, 024, 032..035; INV-001, INV-014 |
+| Tx boundary | Một TX T1; `SET LOCAL lock_timeout='2s', statement_timeout='5s'`; rate limit, Zod, policy, admission **trước** BEGIN |
+| Complexity | k ≤ `order.max_tickets` (6): sort O(k log k) + k lần tra index PK; chỉ khóa k dòng ghế. 10.000 người một ghế: 1 bên thắng, còn lại 409 sau tối đa `lock_timeout` |
+
+```text
+holdSeats(actor, key, token, body):
+  rateLimiter.consume(actor, body.performanceId)            # 429 BKG_RATE_LIMITED
+  cmd = schema.parse(body)                                   # 400; 1..max, không trùng
+  policy = catalog.salesPolicy(cmd.performanceId)            # 409 BKG_SALES_NOT_OPEN, phase/presale
+  if policy.queueEnabled: admission.verify(token, actor, cmd.performanceId)   # 403
+  return uow.transaction(tx =>
+    rec = tx.idempotency.begin('BKG', actor, 'POST /holds', key, hash(cmd))
+    if rec.replay: return rec.response                       # 409 IN_PROGRESS / 422 REUSED
+    tx.holds.assertNoActive(actor, cmd.performanceId)        # 409 BKG_ACTIVE_HOLD_EXISTS (+ partial unique)
+    hold = tx.holds.insert(ACTIVE, expiresAt = db_now() + policy.holdTtl)
+    won = tx.seats.holdIfAvailable(cmd.performanceId, sort(cmd.seatIds), hold.id)   # technical-design §3
+    if won.size < cmd.seatIds.size:
+      throw 409 BKG_SEAT_UNAVAILABLE(unavailableSeatIds = cmd.seatIds − won)        # rollback toàn bộ
+    tx.zones.reserve(cmd.zoneItems)                          # UPDATE … WHERE available >= q; thiếu → 409 BKG_ZONE_SOLD_OUT
+    pricing.lockPrices(tx, hold)
+    tx.outbox.add('booking.hold.created', …); tx.outbox.add('booking.seat.status_changed', …)
+    return tx.idempotency.complete(rec, 201, view(hold)))
+```
+
+| Lỗi / recovery | Xử lý |
+|---|---|
+| Deadlock/serialization | Retry cả TX ≤ 3 lần trong `withTransaction` dùng chung ([error-handling §4](../../13-engineering/error-handling.md#4-retry)) |
+| `lock_timeout` | 503 `BKG_TEMPORARILY_UNAVAILABLE` + `Retry-After`; client retry **cùng** key |
+| Crash trước commit | Không còn gì; crash sau commit → client retry cùng key nhận lại 201 |
+| Hold quá hạn | Sweeper T6 + kiểm lười khi đọc (technical-design §6) |
+
+Test: integration PostgreSQL thật — N request song song cùng ghế → đúng 1 hold, 0 ghế có 2 hold (INV-001); hai yêu cầu chồng một phần → all-or-nothing; replay cùng key → cùng `holdId`; cùng key khác payload → 422; vượt rate limit → 429. Unit: giới hạn số vé, nhóm ghế liền kề.
+
+### 6.2. CreateOrder + ConfirmCheckout — API-BKG-009 (T3), API-BKG-029 (T11)
+
+| Mục | Nội dung |
+|---|---|
+| Input | T3: `holdId`, `buyer`; T11: `orderId`, `pricingVersion`, `acceptTerms`; cả hai có `Idempotency-Key` |
+| Output | T3: 201 đơn `PENDING_PAYMENT` (`items[].finalAmount`, `totalAmount`); T11: 200 `nextAction` `PAYMENT` hoặc `COMPLETED` (đơn 0 đồng) |
+| Dependencies | `BookingUnitOfWork`, `PricingPort` (giá từ `price_locks`, voucher kiểm lại **trước** BEGIN), `FeePolicyPort` (MOD-08) |
+| Authz | `requireUser` + PERM-BKG-004 (T3) / PERM-BKG-021 (T11); hold/đơn khác chủ → 404 |
+| Rules | BR-BKG-003, 006, 007, 011, 012, 013, 037..040, 043, 044; INV-010; số tiền mỗi item = `order_items.final_amount` (DD-01) là nguồn cho PAY và hoàn tiền |
+| Tx boundary | Hai TX riêng (hai request). **Không** gọi PAY trong T11: thanh toán bắt đầu ở API-PAY-004 → API-BKG-022 |
+| Complexity | O(k) item; khóa 1 đơn + 1 hold (+ k ghế khi đơn 0 đồng) |
+
+```text
+createOrder(actor, key, {holdId, buyer}):                      # T3
+  uow.transaction(tx =>
+    rec = tx.idempotency.begin(...); if rec.replay: return rec.response
+    hold = tx.holds.lockForUpdate(holdId)                      # 404 nếu không thuộc actor
+    require hold.status == ACTIVE and hold.expiresAt - db_now() >= 15s   # 409 HOLD_EXPIRED / TOO_CLOSE
+    items = pricing.priceFromLocks(tx, hold)                   # bỏ mọi giá client gửi
+    order = tx.orders.insert(PENDING_PAYMENT, expiresAt = hold.expiresAt, items)   # unique hold_id → 409 ORDER_ALREADY_EXISTS
+    tx.outbox.add('booking.order.created', …)
+    return tx.idempotency.complete(rec, 201, view(order)))
+
+confirmCheckout(actor, key, orderId, {pricingVersion, acceptTerms}):   # T11
+  pricing.revalidateVouchers(orderId)                          # ngoài TX (technical-design §17)
+  uow.transaction(tx =>
+    rec = ...; order = tx.orders.lockForUpdate(orderId); hold = tx.holds.lockForUpdate(order.holdId)
+    if order.confirmedAt: return current state                 # key khác trên đơn đã xác nhận
+    require order.status == PENDING_PAYMENT and not expired    # 409
+    if pricingVersion != order.pricingVersion: throw 409 BKG_PRICE_CHANGED(new prices)
+    require attendees complete                                 # 422 BKG_ATTENDEE_INFO_REQUIRED
+    tx.orders.confirm(order)                                   # confirmed_at
+    if order.totalAmount == 0: convertPaid(tx, order, hold)    # như T5: PAID, ghế SOLD, outbox booking.order.paid
+    tx.outbox.add('booking.order.checkout_confirmed', …)
+    return tx.idempotency.complete(rec, 200, nextAction(order)))
+```
+
+| Lỗi / recovery | Xử lý |
+|---|---|
+| Hold hết hạn giữa T3 và T11 | T11 trả 409 `BKG_HOLD_EXPIRED`; sweeper T6 đã chuyển đơn `EXPIRED` cùng TX với hold |
+| Giá đổi | 409 + bảng giá mới; người dùng xác nhận lại với `pricingVersion` mới (key mới — ý định mới) |
+| Crash giữa hai request | Không có trạng thái treo: đơn chưa `confirmed_at` không thể thanh toán (`BKG_ORDER_NOT_CONFIRMED`) |
+
+Test: integration — tạo đơn hai lần cùng hold khác key → 1 đơn; T11 song song với sửa người tham dự (`If-Match`) → một bên 409; đơn 0 đồng → vé phát qua `booking.order.paid` đúng một lần; tổng `final_amount` = `totalAmount`.

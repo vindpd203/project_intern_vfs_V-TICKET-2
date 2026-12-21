@@ -121,3 +121,7 @@ Không bỏ qua file nào. `state-machine.md` mô tả vòng đời của **yêu
 - Lý thuyết chung: [seat-selection.md](../../11-algorithms/seat-selection.md), [seat-fragmentation.md](../../11-algorithms/seat-fragmentation.md)
 - Luồng liên module: WF09 (WF-GEN-009) [wf09-seat-recommendation.md](../../07-workflows/wf09-seat-recommendation.md), WF10 (WF-GEN-010) [wf10-global-seat-optimization.md](../../07-workflows/wf10-global-seat-optimization.md)
 - Domain model: [domain-model.md](../../08-system-design/domain-model.md) · Invariants: [business-invariants.md](../../03-business-analysis/business-invariants.md)
+
+## Hướng dẫn triển khai Phase 3
+
+Bắt đầu bằng [năm ca tính tay](../../11-algorithms/seat-selection.md), kiểm tra [điểm và thứ tự §3–7](algorithms.md) bằng oracle trước khi đo [PoC-04](benchmark-plan.md). Chạy fixture v2 riêng với đề xuất v3. Khách tự xác nhận, MOD-04 quyết định hold nguyên tử. [DD-06](data-model.md) đặt AllocationHistoryPort ở adapter ứng dụng SSA, lõi tính không ghi dữ liệu.

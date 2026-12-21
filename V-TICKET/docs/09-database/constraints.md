@@ -9,7 +9,7 @@
 | INV | Nội dung ngắn | Cơ chế DB chính | Bảng | Module | DB chặn được hoàn toàn? |
 |---|---|---|---|---|---|
 | INV-001 | Một ghế ≤ 1 hold hiệu lực hoặc 1 đơn PAID | CHECK `status↔hold_id` + 2 partial unique index | `performance_seats`, `seat_hold_items`, `order_items` | BKG | Có |
-| INV-002 | Ghế SOLD ⇔ đúng một vé hợp lệ | Partial unique `tickets(performance_seat_id)` + job đối soát | `tickets` | BKG, TKT | Một nửa (chiều "≤ 1 vé"); chiều "SOLD ⇒ có vé" là eventual |
+| INV-002 | Tối đa một vé hợp lệ, đủ vé khi hoàn tất phát hành | Partial unique `tickets(performance_seat_id)` + job đối soát | `tickets` | BKG, TKT | Một nửa (chiều "≤ 1 vé"); chiều "SOLD ⇒ có vé" là eventual |
 | INV-003 | Σ Nợ = Σ Có; posting không sửa/xóa | Constraint trigger deferrable + GRANT INSERT-only | `journal_entries`, `ledger_postings` | PAY | Có |
 | INV-004 | ≤ 1 payment SUCCEEDED mỗi đơn (đơn 0 đồng: không có payment — D7) | Partial unique `payments(order_id) WHERE status='SUCCEEDED'` + CHECK `orders` cho đơn 0 đồng | `payments`, `orders` | PAY, BKG | Có |
 | INV-005 | Σ hoàn ≤ Σ đã trả | CHECK `refunded_amount <= amount` + khóa dòng | `payments`, `orders` | PAY | Có (với cột tích lũy được cập nhật trong cùng transaction) |
@@ -59,11 +59,11 @@ Nguồn CHECK: [MOD-04 data-model §3.1](../06-modules/04-booking-engine/data-mo
 
 Cơ chế chính vẫn là conditional UPDATE có thứ tự + `SKIP LOCKED` ([ADR-012](../18-decisions/ADR-012-seat-hold-concurrency-control.md), Proposed). Partial unique `seat_holds(user_id, performance_id) WHERE hold_type='CUSTOMER' AND status IN ('ACTIVE','PAYMENT_PENDING')` thực thi `hold.max_active_per_user_per_performance = 1` (BR-BKG-004) — là **business rule cấu hình được**, không phải INV-001; nếu tổ chức đặt policy > 1 thì bỏ index và kiểm ở domain.
 
-### INV-002 — Ghế SOLD ⇔ đúng một vé hợp lệ
+### INV-002 — Tối đa một vé hợp lệ, đủ vé khi hoàn tất phát hành
 
 ```sql
 CREATE UNIQUE INDEX uq_ticket_valid_seat
-  ON ticketing.tickets (performance_seat_id) WHERE status IN ('ISSUED','LOCKED','CHECKED_IN');
+  ON ticketing.tickets (performance_seat_id) WHERE performance_seat_id IS NOT NULL AND status IN ('ISSUED','LOCKED','CHECKED_IN');
 CREATE UNIQUE INDEX uq_ticket_valid_item
   ON ticketing.tickets (order_item_id) WHERE status IN ('ISSUED','LOCKED','CHECKED_IN');  -- BR-TKT-001
 ```
@@ -71,7 +71,7 @@ CREATE UNIQUE INDEX uq_ticket_valid_item
 - Chiều "không quá một vé hợp lệ" được DB chặn.
 - Chiều "ghế SOLD thì phải có vé" **không** chặn được bằng constraint vì `tickets` (TKT) và `performance_seats` (BKG) thuộc hai module ghi ở hai transaction khác nhau. Cơ chế: outbox + inbox `processed_events` + job đối soát phát hiện ghế `SOLD` không có vé hợp lệ sau N phút ([consistency-strategy §6](../08-system-design/consistency-strategy.md#6-đối-soát-reconciliation)).
 - Ngoại lệ đã ghi trong domain-model §3.4: ghế `BLOCKED` lý do `INCIDENT` vẫn có vé hợp lệ trong lúc chờ phương án phục hồi — job đối soát phải bỏ qua trường hợp này.
-- Thời điểm thu hồi vé khi hoàn tiền: **DM-OPEN-01, DM-OPEN-02** — xem [transaction-strategy §6](transaction-strategy.md#6-dm-open-01-và-dm-open-02).
+- Thời điểm thu hồi vé khi hoàn tiền: **DM-OPEN-01** (mở), **DM-OPEN-02** (đã chốt phương án A) — xem [transaction-strategy §6](transaction-strategy.md#6-dm-open-01-và-dm-open-02).
 
 ### INV-003 — Sổ cái kép cân bằng, không sửa/xóa
 
@@ -130,7 +130,7 @@ ALTER TABLE booking.orders   ADD CONSTRAINT ck_order_refund   CHECK (refunded_am
 ALTER TABLE ticketing.resale_transactions ADD CONSTRAINT ck_rsl_refund CHECK (refunded_vnd BETWEEN 0 AND amount_vnd);
 ```
 
-CHECK chỉ có tác dụng khi `refunded_amount` được cộng **trong cùng transaction** với việc chuyển refund sang `APPROVED` và có khóa dòng `payments` (MOD-08 TX-3). `refund_items` unique theo `order_item_id` chặn hoàn hai lần cùng một vé. `orders.refunded_amount` (BKG) là bản sao để hiển thị — nguồn kiểm INV-005 là `payments.refunded_amount` ([logical-model §4](logical-model.md#4-phi-chuẩn-hóa-có-chủ-đích)).
+CHECK chỉ có tác dụng khi `refunded_amount` được cộng **trong cùng transaction** với việc chuyển refund sang `APPROVED` và có khóa dòng `payments` (MOD-08 TX-3). `refund_items` partial unique `(order_item_id) WHERE active` (MOD-08 §2.8) chặn hoàn hai lần cùng một vé nhưng vẫn cho tạo refund mới sau khi refund trước `REJECTED`/`FAILED`. `orders.refunded_amount` (BKG) là bản sao để hiển thị — nguồn kiểm INV-005 là `payments.refunded_amount` ([logical-model §4](logical-model.md#4-phi-chuẩn-hóa-có-chủ-đích)).
 
 ### INV-006 — Check-in một lần
 
@@ -138,7 +138,7 @@ CHECK chỉ có tác dụng khi `refunded_amount` được cộng **trong cùng 
 CREATE UNIQUE INDEX uq_checkin_accepted ON ticketing.checkins (ticket_id) WHERE result = 'ACCEPTED';
 ```
 
-Kết hợp conditional `UPDATE tickets SET status='CHECKED_IN' WHERE id=$t AND status='ISSUED'`. Bên thua khi hai cổng quét cùng lúc ghi `result='DUPLICATE'`. **Xung đột tiềm ẩn:** nếu sự kiện bật re-entry, index trên chặn lần vào thứ hai → cần đổi thành unique theo `(ticket_id, entry_seq)` hoặc chỉ áp dụng index khi re-entry tắt (quyết định khi MOD-09 đặc tả re-entry). Khi `checkins` phân vùng theo tháng, unique index phải chứa khóa phân vùng → không còn bảo đảm toàn cục; đề xuất phân vùng theo `performance_id` hoặc giữ unique ở `tickets.status` (conditional UPDATE) làm cơ chế chính.
+Kết hợp conditional `UPDATE tickets SET status='CHECKED_IN' WHERE id=$t AND status='ISSUED'`. Bên thua khi hai cổng quét cùng lúc ghi `result='REJECTED_ALREADY_CHECKED_IN'`. **Xung đột tiềm ẩn:** nếu sự kiện bật re-entry, index trên chặn lần vào thứ hai → cần đổi thành unique theo `(ticket_id, entry_seq)` hoặc chỉ áp dụng index khi re-entry tắt (quyết định khi MOD-09 đặc tả re-entry). Khi `checkins` phân vùng theo tháng, unique index phải chứa khóa phân vùng → không còn bảo đảm toàn cục; đề xuất phân vùng theo `performance_id` hoặc giữ unique ở `tickets.status` (conditional UPDATE) làm cơ chế chính.
 
 ### INV-007 — Một chủ sở hữu hiện tại
 
@@ -280,3 +280,44 @@ Chỉ tài khoản 1010 (provider clearing), 2030 và 5010 có `allow_negative =
 ## 4. Kiểm thử ràng buộc (dự kiến, chưa thực thi)
 
 Mỗi ràng buộc ở §2 cần ít nhất một integration test trên PostgreSQL thật (Testcontainers): ghi dữ liệu vi phạm trực tiếp bằng SQL (bỏ qua domain) và kỳ vọng lỗi từ DB. Danh mục test: [integration-testing.md](../14-testing/integration-testing.md), [concurrency-testing.md](../14-testing/concurrency-testing.md). Kết quả chỉ được ghi khi đã chạy và có bằng chứng.
+
+### Đích của vé và khóa giá
+
+Với tickets và price_locks, CHECK `num_nonnulls(performance_seat_id, zone_inventory_id) = 1`. Ràng buộc một vé hiệu lực theo order_item_id áp dụng cả vé khu đứng. Đối chiếu đúng suất và section với BKG trước khi ghi. Không tạo FK xuyên owner cho đường bất đồng bộ. Nếu nâng cấp bảng có dữ liệu, thêm cột nullable trước, kiểm tra dữ liệu cũ và consumer, bỏ NOT NULL của ghế cùng lúc bật CHECK, sau cùng mới cho phép bán khu đứng. Khi quay lui phải ngừng ghi và giữ cột đến lúc giải quyết hết vé đứng.
+
+### Hoàn một khoản thu thừa
+
+Theo [PAY](../06-modules/08-wallet-payment/data-model.md), refunds.surplus_attempt_id chỉ có giá trị và bắt buộc với DUPLICATE_CHARGE. Cặp (payment_id, surplus_attempt_id) tham chiếu duy nhất tới (payment_id, id) trong payment_attempts. Unique trên cặp này ở refunds khi có surplus_attempt_id. Giao cùng reference hai lần là retry. Hai reference thực sự đã thu tiền phải tách khoản chính và khoản thừa trước khi hoàn. Không trừ vào số lượng vé hoặc đảo voucher của khoản chính.
+
+## 5. Ma trận bảo đảm invariant theo tầng (Phase 3, 21/12/2026)
+
+Mức kiểm chứng: **thiết kế** (đọc chéo tài liệu, mô hình trừu tượng cho INV-001); chưa có migration và chưa chạy trên PostgreSQL. Chỉ liệt kê invariant có tranh chấp ghi; INV-003/008/012/013/015 giữ nguyên §2.
+
+| Invariant | Application (domain) | Database (ràng buộc chính xác) | Transaction | Verification |
+|---|---|---|---|---|
+| INV-001 Một ghế ≤ 1 hold hiệu lực hoặc 1 đơn | Chỉ chuyển `AVAILABLE → HELD/RECOVERY_HOLD`; kiểm `HELD` ⇔ hold `CUSTOMER`/`ALLOCATION` | `uq_ps_seat (performance_id, map_seat_id)`; `ck_ps_hold`, `ck_ps_sold`, `ck_ps_available`; `uq_shi_active_seat … WHERE is_active`; `uq_oi_active_seat … WHERE status IN ('RESERVED','CONFIRMED')` | T1: INSERT hold → khóa ghế `ORDER BY id FOR NO KEY UPDATE SKIP LOCKED` → `UPDATE … AND status='AVAILABLE'`, `rowCount = n` | C01, C03, C15, C18; [concurrency-strategy S1/S2](../08-system-design/concurrency-strategy.md#kịch-bản-s1--hai-khách-cùng-giữ-ghế-a03-phase-3) |
+| INV-002 ≤ 1 vé hợp lệ mỗi ghế/item | Phát hành theo item, inbox `processed_events` | `uq_ticket_valid_seat`, `uq_ticket_valid_item` | [TX ticketing] consumer `booking.order.paid` | C02, C08; chiều "SOLD ⇒ có vé" là eventual (DM-OPEN-01 mở, DM-OPEN-02 = A) |
+| INV-004 ≤ 1 payment `SUCCEEDED` mỗi đơn | Idempotency-Key; inbox callback | `uq_payment_succeeded`, `uq_payment_pending`, `UNIQUE (provider, provider_ref)`; inbox `UNIQUE (provider, event_id)` | PAY TX-1/TX-2, khóa `payments` | C06–C08; S4 |
+| INV-005 Σ hoàn ≤ Σ trả | Tính phần còn hoàn được | `ck_payment_refund`, `ck_order_refund`; `refund_items(order_item_id) WHERE active` | `payments FOR UPDATE` + cộng `refunded_amount` cùng transaction `APPROVED` | C12 |
+| INV-006 Check-in thành công 1 lần | Kiểm vé, suất, cổng, phân công Staff | `uq_checkin_accepted`; `checkins.scan_id UNIQUE` | `UPDATE tickets … WHERE status='ISSUED'` + INSERT `checkins` | C11, C20 |
+| INV-007 Đúng 1 chủ hiện tại | Chuyển chủ trong một transaction | `owner_user_id NOT NULL`; `uq_ownership_current`; `UNIQUE (transfer_id)` | `tickets FOR UPDATE` | C13 |
+| INV-009 Không vượt sức chứa | Kiểm số lượng ≤ 6/đơn trước transaction | Ghế có số: hệ quả INV-001. Khu đứng: `ck_pzi_capacity`, `ck_pzi_nonneg` | `UPDATE … SET held_qty = held_qty + :n WHERE … + :n <= capacity` | C16 |
+| INV-010 Tổng tiền đúng, ≥ 0 | Tính lại từ `price_locks`, không nhận giá client | CHECK đẳng thức trên `orders`, `order_items`; tiền `bigint` | T3 | Unit test domain + test CHECK |
+| INV-014 Đơn một suất | Kiểm mọi ghế cùng `performance_id` | FK tổ hợp `(order_id, performance_id)`, `(hold_id, performance_id)` | T1, T3 | Test ghi item khác suất bằng SQL trực tiếp |
+
+**Đề xuất backstop bổ sung (cần đồng bộ [MOD-04 data-model](../06-modules/04-booking-engine/data-model.md)):** `seat_holds.seat_count` CHECK `BETWEEN 1 AND 6` vì giới hạn 6 vé/đơn đã được duyệt — domain vẫn là nơi kiểm chính, CHECK chỉ chặn đường ghi bỏ qua domain. Nếu sau này giới hạn thành cấu hình theo sự kiện thì bỏ CHECK.
+
+## 6. Mười bài toán mô hình dữ liệu (Phase 3)
+
+| # | Bài toán | Cách mô hình đáp ứng | Đánh giá |
+|---|---|---|---|
+| 1 | Một ghế vật lý dùng cho nhiều suất | `map_seats` (vật lý, theo `seat_map_versions`) tách khỏi `performance_seats` (tồn kho), unique `(performance_id, map_seat_id)` | Đạt |
+| 2 | Một sự kiện nhiều suất | `performances.event_id`, mỗi suất gắn một `seat_map_version_id` | Đạt |
+| 3 | Một đơn nhiều vé | `orders` 1–n `order_items`; vé theo item (`uq_ticket_valid_item`) | Đạt |
+| 4 | Nhiều lượt thanh toán | `payments` 1–n `payment_attempts` (`UNIQUE (payment_id, attempt_no)`) | Đạt |
+| 5 | Nhiều lần hoàn tiền | `refunds` n–1 payment, `refund_items` theo item | Đạt |
+| 6 | Giá đổi sau khi mua | `order_items.unit_price/discount_amount/fee_amount` là snapshot, `orders.pricing_snapshot`, `price_locks` | Đạt |
+| 7 | Sơ đồ đổi sau khi bán | Version `PUBLISHED` bất biến (INV-008); gắn lại version qua WF21, đồng bộ theo `seat_key` | Một phần — số phận dòng `performance_seats` của ghế `removed` còn mở ([WF21 câu hỏi mở](../07-workflows/wf21-seat-map-change-after-sale.md)) |
+| 8 | Giữ lịch sử | Trạng thái kết thúc thay cho xóa; tài chính không xóa ([data-lifecycle](data-lifecycle.md)); `domain_events` append-only | Đạt; hold kết thúc xóa sau 90 ngày, còn event |
+| 9 | Ghế đang giữ không bán cho người khác | `performance_seats.status/hold_id` + `uq_shi_active_seat` | Đạt (mức thiết kế) |
+| 10 | Hai request đồng thời không tạo hai vé hợp lệ cho một ghế | INV-001 ở tồn kho + `uq_ticket_valid_seat` ở vé | Đạt (mức thiết kế), chờ PoC-01 |

@@ -1,6 +1,6 @@
 # Validations — MOD-04 Booking Engine
 
-> Tầng: **FE** = Frontend (Zod, chỉ hỗ trợ UX), **BE** = Backend DTO (NestJS pipe + Zod/class-validator), **BIZ** = Domain/business, **DB** = constraint PostgreSQL. Server không tin dữ liệu client: mọi quy tắc FE được lặp lại ở BE/BIZ.
+> Tầng: **FE** = Frontend (Zod, chỉ hỗ trợ UX), **BE** = Backend DTO (middleware Express + Zod/class-validator), **BIZ** = Domain/business, **DB** = constraint PostgreSQL. Server không tin dữ liệu client: mọi quy tắc FE được lặp lại ở BE/BIZ.
 > Lỗi trả RFC 9457, `code` mặc định `BKG_VALIDATION_FAILED` kèm `errors[{field, message}]` trừ khi ghi khác.
 
 ## 1. Tạo hold / thêm ghế (API-BKG-003, 006)

@@ -104,7 +104,7 @@
 | Body | `{ method: "WALLET" \| "SIM_CARD", scenario?: "SUCCESS" \| "DECLINE" \| "TIMEOUT" \| "DELAYED_SUCCESS" }` — **không có `amount`** |
 | Response | 200 `SUCCEEDED` (ví) / 202 `PENDING` (thẻ giả lập) `{ paymentId, status, amount, attemptNo, holdExpiresAt, graceUntil }` |
 | Validation / BR | BR-PAY-003, 005, 006, 007, 008, 030, 035; field lạ (`amount`, `cardNumber`, `cvv`) → 400 |
-| Errors | 400 `PAY_VALIDATION_FAILED`; 402 `PAY_INSUFFICIENT_FUNDS`, `PAY_PROVIDER_DECLINED`; 404 `PAY_NOT_FOUND`; 409 `PAY_HOLD_TOO_CLOSE_TO_EXPIRY`, `PAY_ORDER_NOT_PAYABLE`, `PAY_PAYMENT_IN_PROGRESS`, `PAY_ORDER_ALREADY_PAID`, `GEN_IDEMPOTENCY_IN_PROGRESS`; 422 `PAY_MAX_ATTEMPTS_EXCEEDED`, `GEN_IDEMPOTENCY_KEY_REUSED` |
+| Errors | 400 `PAY_VALIDATION_FAILED`; 402 `PAY_INSUFFICIENT_FUNDS`, `PAY_PROVIDER_DECLINED`; 404 `PAY_NOT_FOUND`; 409 `PAY_ORDER_NOT_PAYABLE` (gồm hold hết hạn tại `beginPayment`, từ `BKG_HOLD_EXPIRED` của API-BKG-022; `PAY_HOLD_TOO_CLOSE_TO_EXPIRY` không phát nữa theo Proposed ADR-017, biên 15 s ở API-BKG-029), `PAY_PAYMENT_IN_PROGRESS`, `PAY_ORDER_ALREADY_PAID`, `GEN_IDEMPOTENCY_IN_PROGRESS`; 422 `PAY_MAX_ATTEMPTS_EXCEEDED`, `GEN_IDEMPOTENCY_KEY_REUSED` |
 | Transaction | TX-1 (ví) hoặc TX-2 khi callback |
 
 Ví dụ:
@@ -124,8 +124,8 @@ Content-Type: application/json
 ```
 
 ```json
-{ "type": "https://vticket.example/problems/hold-too-close-to-expiry", "title": "Hold sắp hết hạn",
-  "status": 409, "code": "PAY_HOLD_TOO_CLOSE_TO_EXPIRY", "detail": "Thời gian giữ ghế còn 6 giây, tối thiểu 10 giây." }
+{ "type": "https://vticket.example/problems/order-not-payable", "title": "Đơn hàng không thể thanh toán",
+  "status": 409, "code": "PAY_ORDER_NOT_PAYABLE", "detail": "Hold đã hết hạn khi bắt đầu thanh toán (BKG_HOLD_EXPIRED, API-BKG-022). Biên tối thiểu 15 giây kiểm ở checkout API-BKG-029." }
 ```
 
 ### API-PAY-005 — GET `/payments/{paymentId}`
@@ -365,7 +365,7 @@ Idempotency-Key: 1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f
 |---|---|
 | Permission | PERM-PAY-008 (Own); PERM-PAY-012 (xem hộ, trong scope) |
 | Query | `ticketIds?` (mặc định tất cả vé của đơn), `reason?` (mặc định `CUSTOMER_REQUEST`) |
-| Response 200 | `{ orderId, deadline, policyVersion, items: [{ ticketId, orderItemId, eligible, reasons[], paidAmount, platformFeeRefundable, cancellationFee, refundAmount }], total: { refundAmount, cancellationFee } }` |
+| Response 200 | `{ orderId, deadline, policyVersion, items: [{ ticketId, orderItemId, eligible, reasons[], paidAmount, platformFeeRefundable, cancellationFee, refundAmount }], total: { refundAmount, cancellationFee } }` `paidAmount` = `order_items.final_amount` (DD-01, VND nguyên); `refundAmount` = `paidAmount` − phí nền tảng không hoàn − `cancellationFee`. |
 | BR | BR-PAY-043, BR-PAY-017, BR-PAY-020, BR-PAY-031 |
 | Errors | 404 `PAY_NOT_FOUND`; 503 `PAY_DEPENDENCY_UNAVAILABLE` (không đọc được trạng thái vé/policy) |
 
@@ -520,8 +520,8 @@ Idempotent theo `compensationId` (unique `journal_entries(entry_type='COMPENSATI
 | `payment.payment.succeeded` | Publish | `paymentId, orderId, amount, method, succeededAt` | MOD-04, MOD-20, MOD-11 |
 | `payment.payment.failed` | Publish | `paymentId, orderId, failureCode` | MOD-04 |
 | `payment.refund.requested` | Publish | `refundId, orderId, amount, reason` | MOD-20 |
-| `payment.refund.approved` | Publish | `refundId, orderId, orderItemIds[], reason` | MOD-09 (thu hồi vé), MOD-04 (đơn, trả ghế) |
-| `payment.refund.succeeded` | Publish | `refundId, orderId, amount, reason, restoreVoucher` | MOD-04, MOD-12, MOD-07 (khôi phục lượt voucher theo BR-PAY-041), Notification Center MOD-14 |
+| `payment.refund.approved` | Publish | `refundId, orderId, orderItemIds[], reason` | MOD-09 kiểm quyền và thu hồi đúng item theo WF16. MOD-04 chưa trả tồn. Hai lý do WF14 có danh sách rỗng, không thu hồi. |
+| `payment.refund.succeeded` | Publish | `refundId, orderId, orderItemIds[], amount, reason, restoreVoucher` | MOD-04 cập nhật đúng item sau xác nhận WF16, MOD-12, MOD-07 theo BR-PAY-041, MOD-14 thông báo. Hai lý do WF14 có orderItemIds rỗng, restoreVoucher=false. |
 | `payment.refund.failed` | Publish | `refundId, attemptCount` | MOD-14 (alert), MOD-12 |
 | `payment.refund.rejected` | Publish (module-internal) | `refundId, reason` | Notification Center MOD-14 |
 | `payment.wallet.topped_up` | Publish (**canonical** từ đặc tả v2) | `walletId, userId, amount, topupId` | Notification Center MOD-14, MOD-20 |
@@ -534,7 +534,7 @@ Idempotent theo `compensationId` (unique `journal_entries(entry_type='COMPENSATI
 | `payment.settlement.completed` | Publish (canonical) | `settlementId, organizationId, eventId, netPayable, payoutEntryId` | MOD-02, MOD-11, MOD-20, Notification Center MOD-14 |
 | `payment.payment.orphaned` | Publish (canonical) | `paymentId, orderId, missingOrderItemIds[], paidAt, detectedAt` | MOD-09 (phát hành lại), MOD-12, MOD-20 (WF15) |
 | `payment.payment.orphan_resolved` | Publish (module-internal) | `paymentId, resolution, refundId?` | MOD-20, Notification Center MOD-14 |
-| `payment.payment.cancelled` | Publish (module-internal) | `paymentId, orderId, cancelReason` (`EXPIRED`/`CUSTOMER_CANCELLED`/`ORDER_CLOSED`) | MOD-20 |
+| `payment.payment.cancelled` | Publish | `paymentId, orderId, cancelReason` (`EXPIRED`/`CUSTOMER_CANCELLED`/`ORDER_CLOSED`) | MOD-04 (trả hold theo H4/H5 — Proposed, ADR-017), MOD-20 |
 | `payment.wallet.locked`, `payment.wallet.unlocked` | Publish (module-internal) | `walletId, userId, lockSource, reason?` | Notification Center MOD-14, MOD-20 |
 | `payment.receipt.issued` | Publish (module-internal) | `receiptNo, sourceType, sourceId, userId` | Notification Center MOD-14 (email biên nhận) |
 | `payment.export.ready` | Publish (module-internal) | `exportId, requestedBy` | Notification Center MOD-14 |

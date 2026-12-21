@@ -2,7 +2,7 @@
 
 > MOD-14 sở hữu (theo [domain-model §2](../../08-system-design/domain-model.md#2-thực-thể-chính-và-module-sở-hữu)), tất cả trong schema riêng `ops`: `jobs`, `job_schedules`; Notification Center: `notification_templates`, `notifications`, `notification_deliveries`; cấu hình vận hành: `feature_flags`, `system_limits`, `maintenance_windows`; và **đề xuất mới** `recovery_runs` (FEAT-OPS-025 — chưa có trong domain-model, cần bổ sung).
 > Không sở hữu luật nghiệp vụ: nội dung thông báo là bản sao (snapshot) dữ liệu do module nghiệp vụ cung cấp. Trạng thái: **Proposed** — chưa có migration.
-> Nếu ADR-008 chọn pg-boss, `ops.jobs` là **mô hình logic**; bảng vật lý do thư viện tạo (schema `pgboss`) và API-OPS chuyển đổi sang mô hình này ([state-machine §1.4](state-machine.md#14-ánh-xạ-khi-dùng-thư-viện-đề-xuất-pg-boss--chờ-adr-008)).
+> **Proposed (ADR-018):** không dùng pg-boss; job lấy việc từ bảng nghiệp vụ/`outbox_messages` bằng `FOR UPDATE SKIP LOCKED`, nên `ops.jobs` và API-OPS-005..008 là mô hình vận hành chưa chốt bảng vật lý — xác nhận khi ADR-018 được duyệt. Nếu sau này chọn pg-boss (đường nâng cấp), `ops.jobs` là **mô hình logic**; bảng vật lý do thư viện tạo (schema `pgboss`) và API-OPS chuyển đổi sang mô hình này ([state-machine §1.4](state-machine.md#14-ánh-xạ-khi-dùng-thư-viện-đề-xuất-pg-boss--chờ-adr-008)).
 
 ## 1. ER
 
@@ -93,7 +93,7 @@ Lịch được khai báo trong code (registry) và đồng bộ vào bảng khi
 | Bảng | Chủ sở hữu | Vai trò của OPS |
 |---|---|---|
 | `outbox_messages`, `domain_events` | Shared kernel ([event-driven-design.md](../../08-system-design/event-driven-design.md)) | Vận hành relay (WF-OPS-004), đo `outbox_lag_seconds`; không định nghĩa schema |
-| `_prisma_migrations` | Prisma | Nguồn kiểm tra phiên bản schema cho readiness |
+| Lịch sử migration | Runner chưa chọn | Nguồn kiểm tra phiên bản schema cho readiness |
 | `audit_logs` | Shared kernel ([audit-logging.md](../../15-security/audit-logging.md)) | API-OPS-007, 011, 014..016, 019, 021, 022, 028 ghi audit; OPS vận hành bảng (FEAT-OPS-021) |
 | `idempotency_records`, `processed_events` | Shared kernel | OPS vận hành bảng và job dọn `ops.prune-kernel` (FEAT-OPS-021, BR-OPS-029); dispatcher thông báo dùng `processed_events` |
 | `notification_preferences`, `users` (email, số điện thoại) | MOD-01 ACC | Dispatcher **đọc** qua service interface tại thời điểm gửi; OPS không lưu bản sao địa chỉ ngoài `destination_masked` |

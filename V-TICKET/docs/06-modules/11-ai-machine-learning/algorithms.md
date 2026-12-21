@@ -237,7 +237,7 @@ Khoảng 80% ≈ E[N] ± 1.2816 · sqrt(Var[N])   (xấp xỉ chuẩn cho Poisso
 | | Baseline | Cải tiến |
 |---|---|---|
 | Thuật toán | Tỷ lệ bỏ lịch sử theo thập phân vị vị trí × khoảng thời gian chờ | Logistic regression L2, `class_weight="balanced"`, hiệu chỉnh xác suất (Platt nếu cần) |
-| Ưu/nhược | Đơn giản | Kết hợp nhiều tín hiệu, hệ số dễ giải thích, chấm điểm O(m) mỗi lượt trong NestJS |
+| Ưu/nhược | Đơn giản | Kết hợp nhiều tín hiệu, hệ số dễ giải thích, chấm điểm O(m) mỗi lượt trong Express |
 
 **Pseudocode.**
 ```

@@ -62,7 +62,7 @@
 | API-EVT-028 | `POST /events/{eventId}/ticket-tiers` | Bearer | PERM-EVT-020 | `{code, name, priceVnd, color, description?, sortOrder}` | 201 tier | BR-EVT-026, BR-EVT-027 | 409 trùng `code`, 422 | 1 TX | ⬜ Planned |
 | API-EVT-029 | `PATCH /ticket-tiers/{tierId}` | Bearer | PERM-EVT-020 | `If-Match`; `{name?, priceVnd?, color?, description?}` | 200 + `priceAppliesFrom` | BR-EVT-004, BR-EVT-027 | 409 | 1 TX + outbox | ⬜ Planned |
 | API-EVT-030 | `DELETE /ticket-tiers/{tierId}` | Bearer | PERM-EVT-020 | — | 204 hoặc 200 ARCHIVED | BR-EVT-004 | 409 `EVT_TIER_IN_USE` | 1 TX | ⬜ Planned |
-| API-EVT-031 | `PUT /performances/{performanceId}/tier-allocations` | Bearer | PERM-EVT-020, PERM-EVT-021 | `If-Match`; `{allocations:[{targetType, targetId, ticketTierId, gaCapacity?}], quotas:[{ticketTierId, saleCap?}], holdback:{add[], remove[], reason}}` | 200 `{resolved:{tierId: seatCount}, unassignedSeatCount, inventorySummary}` | BR-EVT-009, BR-EVT-010 | 422 `EVT_TIER_CONFLICT`, 409 `EVT_CAPACITY_BELOW_COMMITTED` (+`conflictingSeatIds`), 503 `EVT_INVENTORY_SERVICE_UNAVAILABLE` | Gọi BKG + 1 TX EVT | ⬜ Planned |
+| API-EVT-031 | `PUT /performances/{performanceId}/tier-allocations` | Bearer | PERM-EVT-020, PERM-EVT-021 | `If-Match`; `{allocations:[{targetType, targetId, ticketTierId, gaCapacity?}], quotas:[{ticketTierId, saleCap?}], holdback:{add[], remove[], reason}}` | 200 `{resolved:{tierId: seatCount}, unassignedSeatCount, inventorySummary}` | BR-EVT-009, BR-EVT-010 | 422 `EVT_TIER_CONFLICT`, 409 `EVT_CAPACITY_BELOW_COMMITTED` (+`conflictingSeatIds`), 503 `EVT_INVENTORY_SERVICE_UNAVAILABLE` | Gọi BKG + 1 TX EVT (mâu thuẫn đã biết với [module-dependencies §6](../module-dependencies.md): EVT không phụ thuộc trực tiếp BKG; đổi sang port tồn kho do BKG cung cấp khi làm đổi hạng sau mở bán, TASK-039c; không ảnh hưởng lát cắt dọc) | ⬜ Planned |
 | API-EVT-032 | `GET /performances/{performanceId}/inventory-summary` | Bearer | PERM-EVT-017 / 025 | — | 200 `{tiers:[{tierId, capacity, saleCap, available, held, sold, blocked}], asOf}` | BR-EVT-022 | 404 | Read (BKG) | ⬜ Planned |
 | API-EVT-033 | `PUT /events/{eventId}/policies/sales` | Bearer | PERM-EVT-022 | `{holdTtlSeconds, orderMaxTickets, holdMaxActivePerUserPerPerformance, queueEnabled, allocationMode, orphanSeatPrevention}` | 200 `{policyVersionId, version}` | BR-EVT-005, BR-EVT-011, BR-EVT-015 | 422 `EVT_POLICY_OUT_OF_BOUNDS`, 409 `EVT_POLICY_FROZEN` | 1 TX + outbox | ⬜ Planned |
 | API-EVT-034 | `PUT /events/{eventId}/policies/refund` | Bearer | PERM-EVT-022 | `{type, refundableUntilHours?, feePercent, refundReturnsInventory, appliesToExistingOrders}` | 200 `{policyVersionId, version}` | BR-EVT-005, BR-EVT-012 | 422 | 1 TX + outbox | ⬜ Planned |
@@ -172,9 +172,10 @@
 
 ### API-EVT-031 — Holdback xung đột với ghế đang giữ
 
+`PUT /api/v1/performances/0190e7c4-.../tier-allocations`
+`If-Match: "7"`
+
 ```json
-PUT /api/v1/performances/0190e7c4-.../tier-allocations
-If-Match: "7"
 {"allocations":[],"quotas":[],"holdback":{"add":["0190aa01-...","0190aa02-..."],"remove":[],"reason":"PRODUCTION"}}
 ```
 
@@ -189,12 +190,16 @@ Content-Type: application/problem+json
 
 ### API-EVT-011 — Khởi tạo hủy khi đã có đơn thanh toán
 
-```json
-POST /api/v1/events/0190d001-.../cancellation-requests
-Idempotency-Key: 7c1e2a4f-3b7d-4f61-9a0e-5d2b8c9e1f00
-{"reason":"Nghệ sĩ hủy toàn bộ lịch diễn tại Việt Nam do lý do sức khỏe.","confirmationText":"Đêm nhạc Mùa Đông 2026"}
+`POST /api/v1/events/0190d001-.../cancellation-requests`
+`Idempotency-Key: 7c1e2a4f-3b7d-4f61-9a0e-5d2b8c9e1f00`
 
-202 Accepted
+```json
+{"reason":"Nghệ sĩ hủy toàn bộ lịch diễn tại Việt Nam do lý do sức khỏe.","confirmationText":"Đêm nhạc Mùa Đông 2026"}
+```
+
+`202 Accepted`
+
+```json
 {"requestId":"0190d0ff-...","status":"PENDING_APPROVAL","paidOrderCount":1840,"expectedRefundVnd":2915400000}
 ```
 

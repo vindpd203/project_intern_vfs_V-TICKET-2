@@ -1,6 +1,6 @@
 # Validations — MOD-17 FRG
 
-> Frontend dùng Zod (cùng schema chia sẻ với backend khi có thể); backend NestJS validate lại toàn bộ (không tin client). Thông báo lỗi tiếng Việt; `code` theo [api-specification.md](api-specification.md#3-mã-lỗi).
+> Frontend dùng Zod (cùng schema chia sẻ với backend khi có thể); backend Express validate lại toàn bộ (không tin client). Thông báo lỗi tiếng Việt; `code` theo [api-specification.md](api-specification.md#3-mã-lỗi).
 
 ## 1. Request fields
 

@@ -41,3 +41,17 @@ Hai phương án: (a) monorepo workspace `V-TICKET/packages/allocation`; (b) th�
 | Ghế liền nhau đúng | PoC-04, so với brute force trên bộ dữ liệu nhỏ | Khớp kết quả tối ưu |
 | Global allocation | PoC-05, so với ILP OR-Tools | Ghi khoảng cách tối ưu (gap), occupancy, orphan rate, thời gian — số thật |
 | Tái lập | Chạy 2 lần cùng seed | Kết quả giống hệt |
+
+## Kiểm chứng Phase 3 (21/12/2026)
+
+Thuật toán MVP đề xuất là B1′: quét cửa sổ trực tiếp theo từng đoạn ghế liền kề, dùng DualHeap, tính Δ ghế lẻ trong O(1). Độ phức tạp O(N_T·k + W log K′). Chi tiết ở [complexity-analysis](../06-modules/06-smart-seat-allocation/complexity-analysis.md) và [seat-selection §11–13](../11-algorithms/seat-selection.md).
+
+So sánh bằng script tạm ngoài repository: duyệt toàn bộ tập con so với quét cửa sổ khớp 27/27 lượt chạy. Đây là mô phỏng trên giấy, không phải benchmark.
+
+Điều kiện nâng cấp:
+- chuyển sang prefix sum (I1) nếu p95 của thư viện vượt 50 ms trên bộ 50.000 ghế (PoC-04);
+- dùng worker thread theo Q4/Q7.
+
+Hàm điểm `scoringVersion = 3` chưa duyệt (OD-REM-09). Còn mở hai vấn đề:
+- khách không cần hỗ trợ tiếp cận chọn ghế WHEELCHAIR hoặc COMPANION;
+- có thưởng việc lấp ghế lẻ hay không.

@@ -42,3 +42,11 @@ O2 — Modular Monolith. Bounded context theo [domain-model.md §1](../08-system
 |---|---|---|
 | Ranh giới module được giữ | Lint rule ràng buộc import khi có code | 0 import chéo vào repository/entity của module khác |
 | Một node đủ cho MVP | PoC-01 | Ghi số đo thực tế, không suy diễn |
+
+## Ghi chú 21/12/2026 (Phase 3, không đổi quyết định)
+
+Các chỗ ghi "NestJS" ở Options O2 và Consequences là bối cảnh lúc viết ADR. Framework thực tế là Express theo [ADR-015](ADR-015-backend-express-pg.md). Quyết định Modular Monolith giữ nguyên.
+
+Kiểm chứng Phase 3 ([architecture-overview §2a](../08-system-design/architecture-overview.md)):
+- Đồ thị phụ thuộc đồng bộ có 42 cạnh, không có chu trình.
+- Hiện chạy một process Express cùng PostgreSQL. Worker riêng, Redis và broker là điều kiện kích hoạt, chưa phải thành phần đang dùng.

@@ -67,3 +67,14 @@ Mọi lượt chạy fault đều thu **bộ đếm tính đúng** (`double_sold
 ## 4. Liên kết
 
 [failure-handling](../08-system-design/failure-handling.md) · [backup-recovery](../16-devops/backup-recovery.md) · [error-handling](../13-engineering/error-handling.md) · [MOD-20 Transaction Time Machine](../06-modules/20-transaction-time-machine/README.md)
+
+## 5. Kịch bản bổ sung theo FMEA Phase 3 (21/12/2026)
+
+Planned. Nguồn: [failure-handling §5](../08-system-design/failure-handling.md#5-fmea-phase-3--21122026).
+
+| # | Sự cố (FM) | Cách tiêm | Hành vi mong đợi | Kiểm sau phục hồi |
+|---|---|---|---|---|
+| F13 | Mất kết nối sau COMMIT (FM-20) | Toxiproxy cắt kết nối ngay sau lệnh COMMIT của `POST /holds` | Client nhận lỗi; retry cùng `Idempotency-Key` nhận lại đúng hold đã tạo | Một hold, không hold mồ côi |
+| F14 | SIGTERM `api` giữa tải (FM-16) | `docker compose stop api` khi k6 P1 chạy | Readiness 503, request đang chạy hoàn tất hoặc lỗi rõ; không tx dở | 0 vi phạm invariant |
+| F15 | Deploy dở dang (FM-21) | Migration expand + `worker` mới, `api` cũ | Hai phiên bản cùng chạy đúng trên schema N | Smoke đạt; không lỗi cột thiếu |
+| F16 | Crash giữa thanh toán và phát vé (FM-12, [walk-through §6.1](../08-system-design/failure-handling.md#61-crash-giữa-commit-thanh-toán-và-phát-hành-vé)) | `docker kill` worker sau COMMIT của BKG `PAID`, trước TKT | Relay giao lại; vé phát đúng một lần | `duplicate_tickets = 0`; truy vấn orphan = 0 |

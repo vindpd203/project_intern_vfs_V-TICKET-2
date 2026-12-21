@@ -95,7 +95,7 @@ Context → module sở hữu (publisher duy nhất của context đó):
 | Giao | At-least-once; relay một instance ở Phase 1–2, lấy lô theo `id` với `FOR UPDATE SKIP LOCKED`, `NOTIFY` đánh thức sớm |
 | Idempotent consumer | Consumer ghi `processed_events(consumer, event_id)` trong cùng transaction với tác động; trùng khóa → bỏ qua. Ví dụ `booking.order.paid` giao hai lần → TKT chỉ phát hành vé một lần (thêm partial unique index INV-002) |
 | Thứ tự bảo đảm | Trong một aggregate theo `aggregateVersion` |
-| Thứ tự không bảo đảm | Giữa aggregate khác nhau: `payment.payment.succeeded` có thể tới sau `booking.hold.expired` → BKG xử lý theo trạng thái hiện tại (gọi port đồng bộ idempotent `refundLatePayment(paymentId)` của PAY → `payment.refund.requested`) |
+| Thứ tự không bảo đảm | Giữa aggregate khác nhau: `payment.payment.succeeded` có thể tới sau `booking.hold.expired` → BKG xử lý theo trạng thái hiện tại (ghi lệnh RefundLatePayment qua outbox cho PAY sau commit → `payment.refund.requested`) |
 | `aggregateVersion` nhảy cóc | Không xử lý, retry backoff tối đa 10 lần rồi `dead_letter` + cảnh báo Operator (`ops.job.dead_lettered`) |
 | Replay | MOD-20 Time Machine đọc `domain_events` (append-only, giữ vĩnh viễn — INV-013); cần upcaster cho mọi `schemaVersion` cũ |
 | Đường dẫn tới client | Event không gửi thẳng ra trình duyệt; WebSocket gateway chuyển thành WS event rút gọn ([websocket-events](websocket-events.md)) |
@@ -144,9 +144,9 @@ Payload tóm tắt lấy từ bảng event của module phát; chi tiết schema
 | EV-034 | `payment.payment.failed` | PAY | `paymentId, orderId, failureCode` | AIM, BKG, RSL | — |
 | EV-035 | `payment.refund.requested` | PAY | `refundId, orderId, amount, reason` | AIM, BKG, LAB | TTM |
 | EV-036 | `payment.refund.approved` | PAY | `refundId, orderId, orderItemIds[], reason` | OPS, TKT | BKG |
-| EV-037 | `payment.refund.succeeded` | PAY | `refundId, orderId, amount, reason, restoreVoucher` | AIM, BKG, EVT, FAE, LAB, OPS, PRC, RCV, RSL | — |
+| EV-037 | `payment.refund.succeeded` | PAY | `refundId, orderId, orderItemIds[], amount, reason, restoreVoucher` | AIM, BKG, EVT, FAE, LAB, OPS, PRC, RCV, RSL | — |
 | EV-038 | `payment.refund.failed` | PAY | `refundId, attemptCount` | EVT, OPS, RCV, RSL | — |
-| EV-039 | `ticket.ticket.issued` | TKT | `ticketId, orderItemId, performanceSeatId, ownerUserId` | AIM, BKG, EVT, OPS, PAY, RCV, RSL, TTM | — |
+| EV-039 | `ticket.ticket.issued` | TKT | `ticketId, orderItemId, performanceSeatId?, zoneInventoryId?, ownerUserId` | AIM, BKG, EVT, OPS, PAY, RCV, RSL, TTM | — |
 | EV-040 | `ticket.ticket.checked_in` | TKT | `ticketId, performanceId, gateId, at` | AIM, EVT, RSL | TTM, TWN |
 | EV-041 | `ticket.ticket.locked` | TKT | `ticketId, lockReason` | RSL | RCV |
 | EV-042 | `ticket.ticket.voided` | TKT | `ticketId, voidReason, replacedBy` | RCV, RSL | TTM |
@@ -565,7 +565,7 @@ Event vẫn được ghi `domain_events` cho audit, MOD-20 TTM (replay/điều t
 | DEV-07 | Consumer thông báo chưa ghi nhận ở MOD-14 | Từ đặc tả v2 Notification Center thuộc **MOD-14 OPS** ([integration-events §5](integration-events.md#5-notification-center-mod-14--tiêu-thụ-event)); nhiều publisher ghi "Notification"/MOD-14 là consumer nhưng `dependencies.md` của MOD-14 chưa liệt kê đủ (cột "Consumer chỉ publisher khai báo" có `OPS` ở §4, §5) | MOD-14 bổ sung danh sách event → template trong `dependencies.md` |
 | DEV-08 | MOD-20 được ghi là consumer | Nhiều publisher ghi MOD-20 là consumer; MOD-20 đọc thẳng `domain_events` (append-only, INV-013) để dựng timeline/replay, không subscribe từng event | Hợp lệ — không cần khai báo subscribe; giữ cột để truy vết |
 | DEV-09 | Consumer ngầm của event nội bộ FAE | MOD-16 ghi WRM tiêu thụ `access.policy.paused/resumed/stage_advanced` nhưng MOD-05 không khai báo | Nâng 3 event thành canonical và bổ sung `dependencies.md` MOD-05, hoặc WRM gọi đồng bộ FAE |
-| DEV-10 | `booking.order.late_payment_detected` (nội bộ BKG) | Trước đây BKG phát event này để MOD-08 hoàn tiền, nhưng MOD-08 không khai báo tiêu thụ | **Đã xử lý:** BKG gọi port đồng bộ idempotent `refundLatePayment(paymentId)` của PAY (WF-GEN-014, WF-PAY-003); event bị bỏ, không còn trong danh mục |
+| DEV-10 | `booking.order.late_payment_detected` (nội bộ BKG) | Trước đây BKG phát event này để MOD-08 hoàn tiền, nhưng MOD-08 không khai báo tiêu thụ | **Đã xử lý:** BKG ghi lệnh RefundLatePayment trong TX, relay chuyển PAY sau commit (WF-GEN-014, WF-PAY-003); event bị bỏ, không còn trong danh mục |
 | DEV-11 | `twin.config.promotion_requested` không có module đích tiêu thụ | Đặc tả v2: cấu hình kịch bản được duyệt sẽ áp lên sự kiện thật; chưa module đích (WRM/FAE/PRC/GSO/BKG) nào khai báo | Chốt cơ chế áp (event vs port API-TWN-034) — mở |
 | DEV-12 | Tên Deprecated còn dùng ngoài phần ghi chú | `07-dynamic-pricing/state-machine.md` vẫn ghi `pricing.promotion.activated` là event chuyển trạng thái | MOD-07 sửa sang ghi chú Deprecated → `catalog.promotion.activated` |
 
@@ -581,7 +581,7 @@ Mã luồng WF-GEN-NNN theo [07-workflows](../07-workflows/README.md) (WF01–WF
 | [WF-GEN-007](../07-workflows/wf07-waiting-room.md) Phòng chờ | `queue.entry.joined` → `queue.entry.admitted` → `booking.hold.created` (hoặc `queue.entry.expired`) |
 | [WF-GEN-010](../07-workflows/wf10-global-seat-optimization.md) Tối ưu toàn cục | `access.draw.completed` → `allocation.batch.completed` → `booking.hold.created` (hold `ALLOCATION`) |
 | [WF-GEN-011](../07-workflows/wf11-seat-hold-release.md)–[013](../07-workflows/wf13-payment-ticket-issuance.md) Giữ ghế → mua | `booking.hold.created` → `booking.order.created` → `booking.hold.payment_started` → `payment.payment.succeeded` → `booking.order.paid` → `booking.hold.converted` → `pricing.voucher.redeemed` + `ticket.ticket.issued` |
-| [WF-GEN-014](../07-workflows/wf14-late-payment-after-hold-expiry.md) Thanh toán trễ | `booking.hold.expired` → `payment.payment.succeeded` (trễ) → port `refundLatePayment(paymentId)` (BKG → PAY, DEV-10) → `payment.refund.requested` → `payment.refund.succeeded` |
+| [WF-GEN-014](../07-workflows/wf14-late-payment-after-hold-expiry.md) Thanh toán trễ | `booking.hold.expired` → `payment.payment.succeeded` (trễ) → ghi lệnh RefundLatePayment qua outbox cho PAY sau commit (BKG → PAY, DEV-10) → `payment.refund.requested` → `payment.refund.succeeded` |
 | [WF-GEN-015](../07-workflows/wf15-paid-without-ticket.md) Đã trả tiền chưa có vé | `payment.payment.orphaned` → `ttm.investigation.completed` → `ticket.ticket.reissued`/`ticket.ticket.issued` hoặc `payment.refund.requested` |
 | [WF-GEN-016](../07-workflows/wf16-order-cancellation-refund.md) Hủy đơn & hoàn tiền | `payment.refund.requested` → `identity.approval.approved` → `payment.refund.approved` → `ticket.ticket.revoked` → `payment.refund.succeeded` |
 | [WF-GEN-017](../07-workflows/wf17-ticket-transfer.md)/[018](../07-workflows/wf18-ticket-gift.md) Chuyển nhượng/tặng vé | `ticket.transfer.requested` → `ticket.transfer.accepted` → `ticket.ticket.transferred` (phí giữ bằng wallet hold khi yêu cầu, thu khi chấp nhận — D6) |
@@ -600,3 +600,11 @@ Chi tiết saga: [consistency-strategy](../08-system-design/consistency-strategy
 ## 8. Liên kết
 
 [api-overview](api-overview.md) · [api-conventions](api-conventions.md) · [websocket-events](websocket-events.md) · [integration-events](integration-events.md) · [error-codes](error-codes.md) · [event-driven-design](../08-system-design/event-driven-design.md) · [domain-model](../08-system-design/domain-model.md)
+
+### EV-021 → EV-039 và xử lý thu muộn
+
+Mỗi item phải có đúng một định danh inventory. TKT đối chiếu theo orderItemId qua cổng đọc BKG trong cùng suất, lấy tier và section của lần mua. Với khu đứng, dùng zoneInventoryId, không unique theo khu. Giữ nguyên nhánh performanceSeatId cho consumer cũ, kiểm thử consumer hiểu null trước khi bật bán khu đứng. Một EV-039 cho mỗi vé được tạo, tác vụ đếm theo item phải chống lặp kể cả khi cấp lại.
+
+`RefundLatePayment` là lệnh nội bộ một đích, không phải broadcast của EV-021. BKG ghi outbox cùng quyết định đơn hết hạn, PAY nhận qua inbox và đối chiếu paymentId, orderId, trạng thái thu cùng quyết định bồi hoàn hiện có. Retry không tạo khoản hoàn thứ hai. Xem [WF14](../07-workflows/wf14-late-payment-after-hold-expiry.md).
+
+Với EV-036/037, kiểm reason và đối chiếu danh sách orderItemIds trước khi thay đổi tồn. DUPLICATE_CHARGE không có item bán bị hủy, mảng rỗng, tra surplus_attempt_id qua refundId tại PAY. Không tính lại danh sách từ toàn bộ đơn, không thu hồi vé đã cấp đúng. Với hoàn item, dedupe theo refundId và từng orderItemId kể cả khu đứng.

@@ -20,7 +20,7 @@
 
 | Thành phần | Giải pháp | Trạng thái |
 |---|---|---|
-| Kiến trúc | Module `catalog` trong Modular Monolith NestJS; giao tiếp với BKG/MAP/ACC qua service interface in-process và domain event | [Đã chốt] ADR-001 |
+| Kiến trúc | Module `catalog` trong Modular Monolith; giao tiếp với BKG/MAP/ACC qua service interface in-process và domain event | [Đã chốt] ADR-001 |
 | Aggregate | `Event` là aggregate root chứa `Performance`, `TicketTier`, `SalesPhase`, `EventPolicy`; đổi trạng thái suất đi qua `EventLifecycleService` khóa dòng `events` | [Đề xuất] |
 | State machine | Bảng chuyển trạng thái khai báo (`transitions: {from, to, guard, effects}`) + hàm `transition()` duy nhất; update có điều kiện `status + version` | [Đề xuất] |
 | Chính sách | Bản ghi bất biến có phiên bản; đơn tham chiếu `policyVersionId` | [Đề xuất] |
@@ -74,7 +74,7 @@ flowchart TB
         SUB["SaleSubscriptionNotifier"] --> OB
         APR["ApprovalResultConsumer"] --> LC
         LC --> OB["OutboxWriter"]
-        REPO["Prisma repositories"]
+        REPO["Repository pg"]
     end
     ES --> BKGI["BKG: InventoryQueryService / InventoryCommandService"]
     ES --> MAPI["MAP: SeatMapQueryService"]
@@ -164,5 +164,5 @@ flowchart TB
 | 4 | Chia sẻ venue giữa nhiều tổ chức | Ngoài Phase 1 |
 | 6 | Khuyến mãi cấu hình ở Phase 1 nhưng PRC (áp dụng mã) ở Phase 4 | Cần thống nhất: hoặc PRC cung cấp lát cắt áp dụng voucher sớm, hoặc FEAT-EVT-032..035 chỉ hữu dụng từ Phase 4 |
 | 7 | `event.archive_after_days`, `invitation.max_ratio`, `promotion.approval_budget_threshold_vnd` | Giá trị đề xuất, cần bổ sung vào domain-model §5 |
-| 8 | Điều kiện `SALES_CLOSED` khi còn suất SCHEDULED có đợt tương lai | Cách hiểu của EVT (BR-EVT-031), chờ xác nhận domain-model |
+| 8 | SALES_CLOSED khi còn suất SCHEDULED tương lai | D20, BR-EVT-031. Khóa Event, tính lại sau khi ghi suất, phát một lần khi trạng thái đổi. |
 | 5 | Exclusion constraint cần extension `btree_gist` | Chốt trong thiết kế DB ([constraints.md](../../09-database/constraints.md)) |

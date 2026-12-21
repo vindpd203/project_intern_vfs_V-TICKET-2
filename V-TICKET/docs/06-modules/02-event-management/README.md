@@ -134,3 +134,7 @@ File thuật toán (`algorithms.md`, `complexity-analysis.md`, `benchmark-plan.m
 ## 11. Nguồn tham chiếu
 
 [docs/README.md](../../README.md) · [domain-model.md §3.1–3.2](../../08-system-design/domain-model.md) · [business-invariants.md](../../03-business-analysis/business-invariants.md) · [role-overview.md](../../05-roles-permissions/role-overview.md) · [product-specification-v2.md](../../04-requirements/product-specification-v2.md) · [WF03 (WF-GEN-003)](../../07-workflows/wf03-event-creation-review.md) · [WF05 (WF-GEN-005)](../../07-workflows/wf05-sales-configuration.md) · [WF06 (WF-GEN-006)](../../07-workflows/wf06-event-discovery.md) · [WF23 (WF-GEN-023)](../../07-workflows/wf23-event-postpone-cancel.md) · [WF24 (WF-GEN-024)](../../07-workflows/wf24-bulk-refund.md) · mindmap gốc (đánh số cũ) M02
+
+## Kiểm tra trước triển khai
+
+Tổng hợp trạng thái bán theo D20. Đọc [quy tắc](business-rules.md), đối chiếu [chuyển trạng thái](state-machine.md) và chạy [ca kiểm thử](test-cases.md) theo chuỗi BR-EVT-031 → AC-EVT-058 → TC-EVT-115. Kiểm riêng Event và Performance. Không mở lại suất đã đóng. Đối chiếu kết quả liên module với [bảng nghiệm thu](../../07-workflows/README.md).

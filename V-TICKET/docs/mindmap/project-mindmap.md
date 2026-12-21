@@ -169,8 +169,8 @@
 - Đồng bộ đặc tả v2 — ADR-014 Accepted
 - Tech stack
   - Frontend: React + TypeScript, Canvas 2D, TanStack Query, Zustand, Zod
-  - Backend: NestJS + TypeScript, REST + WebSocket
-  - Data: PostgreSQL + Prisma, Redis (chờ PoC)
+  - Backend: Node.js + Express + TypeScript, REST + WebSocket (ADR-015)
+  - Data: PostgreSQL (`pg`), Redis (chờ PoC)
   - Thuật toán: thư viện allocation TypeScript, Python + OR-Tools để đối chiếu
   - Testing: Jest, Playwright, k6, Testcontainers
   - DevOps: Docker Compose, GitHub Actions

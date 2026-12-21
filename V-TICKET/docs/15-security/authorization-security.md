@@ -1,7 +1,7 @@
 # Authorization Security — V-TICKET 2.0
 
 > Cơ chế **thực thi** phân quyền có phạm vi (scoped RBAC). Định nghĩa role, scope, permission code và SoD là nguồn gốc tại [role-overview.md](../05-roles-permissions/role-overview.md); ma trận: [permission-matrix.md](../05-roles-permissions/permission-matrix.md).
-> **Đề xuất** — chưa triển khai.
+> **Đề xuất** — chưa triển khai. Hiện chỉ có `requireUser` gắn theo route (opt-in, chưa deny-by-default). Guard dùng chung thuộc phần còn lại của [ADR-020](../18-decisions/ADR-020-express-authorization-cross-cutting.md) (**Proposed**, chờ [gate A](../17-planning/dependencies.md#51-gate-quyết-định-outbox-job-và-guard-quyền)), làm ở TASK-036a/b (Sprint 2–3).
 
 ## 1. Chuỗi kiểm tra cho mỗi request
 
@@ -9,14 +9,14 @@ Thứ tự theo [role-overview §2.4](../05-roles-permissions/role-overview.md):
 
 | # | Bước | Thực thi ở đâu (đề xuất) | Lỗi |
 |---|---|---|---|
-| 1 | Authentication | Guard JWT toàn cục (deny-by-default; route công khai phải đánh dấu `@Public()` tường minh) | 401 |
-| 2 | Permission | Guard đọc metadata `@RequirePermission('refund.approve')` + role assignment còn hiệu lực (`expires_at`) | 403 `GEN_FORBIDDEN` |
+| 1 | Authentication | Middleware Express xác thực JWT mặc định cho router (deny-by-default; route công khai khai báo tường minh `publicRoute()` — ADR-015 dùng Express, không có decorator) | 401 |
+| 2 | Permission | Middleware `requirePermission('refund.approve')` gắn ở từng route + role assignment còn hiệu lực (`expires_at`) | 403 `GEN_FORBIDDEN` |
 | 3 | Scope | Use case truyền scope (own / organization / venue / assigned / platform) xuống truy vấn | 404 `GEN_NOT_FOUND` |
 | 4 | Business rule / state guard | Domain | 409 / 422 |
 | 5 | Invariant | Domain + DB constraint | 409 |
 | 6 | Audit | Ghi `audit_logs` cho hành động trong danh mục ([audit-logging §3](audit-logging.md)), kể cả khi bị từ chối ở bước 2–3 với hành động nhạy cảm | — |
 
-Endpoint thiếu `@RequirePermission` (và không `@Public()`) phải làm **fail test khởi động** — kiểm bằng test quét metadata route (SEC-008).
+Endpoint thiếu `requirePermission` (và không `publicRoute()`) phải làm **fail test** — test duyệt danh mục route đã đăng ký và đối chiếu với [permission-matrix](../05-roles-permissions/permission-matrix.md) (SEC-008, TC-GEN-016). Chữ ký `requirePermission(code, scopeResolver)` và việc tách router public/protected theo ADR-020 là đề xuất, chốt khi TASK-036a đạt DoD; `publicRoute()` là cách khai báo route công khai tương đương, thống nhất tên với SEC-008 lúc đó.
 
 ## 2. Object-level authorization (chống IDOR)
 

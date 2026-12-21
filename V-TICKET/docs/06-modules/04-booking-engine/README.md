@@ -163,3 +163,7 @@ Các con số trên là **mục tiêu nghiên cứu/benchmark**, kiểm chứng 
 - Luồng liên module (đặc tả v2): WF08 ([WF-GEN-008](../../07-workflows/wf08-manual-seat-selection.md)), WF11 ([WF-GEN-011](../../07-workflows/wf11-seat-hold-release.md)), WF12 ([WF-GEN-012](../../07-workflows/wf12-order-voucher.md)), WF13 ([WF-GEN-013](../../07-workflows/wf13-payment-ticket-issuance.md)), WF14 ([WF-GEN-014](../../07-workflows/wf14-late-payment-after-hold-expiry.md)), WF15 ([WF-GEN-015](../../07-workflows/wf15-paid-without-ticket.md)), WF16 ([WF-GEN-016](../../07-workflows/wf16-order-cancellation-refund.md))
 - Kiến trúc: [concurrency-strategy.md](../../08-system-design/concurrency-strategy.md), [consistency-strategy.md](../../08-system-design/consistency-strategy.md)
 - Invariant: [business-invariants.md](../../03-business-analysis/business-invariants.md) (INV-001, INV-002, INV-009, INV-010, INV-014)
+
+## Kiểm tra trước triển khai
+
+Thử giữ nhóm, thanh toán sát hạn và phát lặp. Đọc [quy tắc](business-rules.md), đối chiếu [chuyển trạng thái](state-machine.md) và chạy [ca kiểm thử](test-cases.md) theo chuỗi BR-BKG-014/015 → AC-BKG-023 → TC-BKG-039. H2 dùng giờ sau khóa, WF14 gửi command qua outbox. Đơn miễn phí chưa được tự động thu hồi quyền. Đối chiếu kết quả liên module với [bảng nghiệm thu](../../07-workflows/README.md).

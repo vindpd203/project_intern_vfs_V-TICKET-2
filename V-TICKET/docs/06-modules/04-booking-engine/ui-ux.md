@@ -7,7 +7,7 @@
 
 | SCR | Tên | Portal | Route | Roles | API |
 |---|---|---|---|---|---|
-| SCR-BKG-001 | Chọn ghế (ghế có số + khu đứng) | Customer Portal | `/events/{eventSlug}/performances/{performanceId}/seats` | Guest (xem), Customer | API-BKG-001, 002, 003, 005, 006, 007, 023, 024, 025 |
+| SCR-BKG-001 | Chọn ghế (ghế có số + khu đứng) | Customer Portal | `/events/:eventSlug/performances/:performanceId/seats` | Guest (xem), Customer | API-BKG-001, 002, 003, 005, 006, 007, 023, 024, 025 |
 | SCR-BKG-002 | Giỏ hàng & checkout (giỏ → người tham dự → xác nhận) | Customer Portal | `/checkout/{holdId}` | Customer | API-BKG-004, 008, 009, 011, 024, 025, 026, 027, 028, 029 |
 | SCR-BKG-003 | Chi tiết đơn | Customer Portal | `/me/orders/{orderId}` | Customer | API-BKG-010, 011 |
 | SCR-BKG-004 | Lịch sử mua vé | Customer Portal | `/me/orders` | Customer | API-BKG-012 |
@@ -175,3 +175,15 @@
 - Không dùng đồng hồ client làm nguồn sự thật; mọi thời gian hiển thị theo `Asia/Ho_Chi_Minh`.
 - Ghế tầm nhìn hạn chế luôn có cảnh báo dạng chữ trước khi giữ (không chỉ biểu tượng).
 - Tổng thanh toán hiển thị đúng số server trả; client không tự cộng phí/giảm giá.
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.
+
+### Kiểm thử SCR-BKG-001 đến SCR-BKG-003
+
+| Tình huống | Phản hồi và đường tiếp tục |
+|---|---|
+| Bàn phím hoặc trình đọc màn hình | Có danh sách tương đương canvas theo khu, hàng, nhãn, giá và trạng thái. Di chuyển focus riêng với chọn, thông báo số ghế đã chọn và tổng giá bằng văn bản |
+| Khu đứng | Chọn số lượng trong giới hạn còn bán, hiển thị tên khu và giá từng vé. Không hiển thị số ghế giả. Tính chung giới hạn đơn với ghế đánh số |
+| Cạnh tranh khi xác nhận | Làm mới tồn, đánh dấu chỗ vừa mất bằng chữ và biểu tượng, giữ tiêu chí tìm. Yêu cầu xác nhận lại phương án thay thế |
+| Timeout hoặc quay lại sau trả tiền | Đọc trạng thái đơn. Nếu chưa rõ thì hiển thị đang đối soát, không tạo payment mới. PAID thiếu vé liên kết trợ giúp theo WF15 |
+| Hết hạn | Khóa nút thanh toán, đưa focus đến thông báo và cho chọn lại sau khi server xác nhận hết hạn. Tránh đọc từng giây qua live region |
