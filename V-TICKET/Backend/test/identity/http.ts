@@ -1,7 +1,5 @@
-import type { Express } from 'express';
-import type { Pool } from 'pg';
 import request from 'supertest';
-import { type CapturingMailer, clearDatabase, setup } from '../helpers';
+import { clearDatabase, setup } from '../helpers';
 
 export const API = '/api/v1';
 export const EMAIL = 'binh@example.com';
@@ -19,13 +17,16 @@ export function refreshCookie(setCookie: unknown): string {
  * Gọi một lần ở đầu mỗi file test.
  */
 export function useIdentityApi() {
-  let ctx: { app: Express; pool: Pool; mailer: CapturingMailer };
+  let ctx: Awaited<ReturnType<typeof setup>>;
   beforeAll(async () => {
     ctx = await setup();
   });
   beforeEach(async () => {
     await clearDatabase(ctx.pool);
     ctx.mailer.sent.length = 0;
+    ctx.rateLimiter.reset();
+    ctx.blockedIps.clear();
+    ctx.deletionBlockers.length = 0;
   });
   afterAll(() => ctx.pool.end());
 
@@ -36,6 +37,21 @@ export function useIdentityApi() {
     get pool() {
       return ctx.pool;
     },
+    get blockedIps() {
+      return ctx.blockedIps;
+    },
+    get rateLimiter() {
+      return ctx.rateLimiter;
+    },
+    get deletionBlockers() {
+      return ctx.deletionBlockers;
+    },
+    get google() {
+      return ctx.google;
+    },
+    get identity() {
+      return ctx.identity;
+    },
     get mailer() {
       return ctx.mailer;
     },
@@ -43,7 +59,7 @@ export function useIdentityApi() {
       request(ctx.app).post(`${API}/auth/register`).send({ email, password, fullName: 'Bình', acceptTerms: true }),
     async verifiedUser(email = EMAIL) {
       await t.register(email).expect(202);
-      await request(ctx.app).post(`${API}/auth/verify-email`).send({ token: ctx.mailer.lastToken(email) }).expect(200);
+      await request(ctx.app).post(`${API}/auth/verify-email`).send({ token: await ctx.mailer.lastToken(email) }).expect(200);
     },
     /** Đăng nhập, trả access token và cookie refresh. */
     async login(email = EMAIL, password = PASSWORD) {

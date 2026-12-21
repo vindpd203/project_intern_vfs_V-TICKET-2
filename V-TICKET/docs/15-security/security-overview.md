@@ -129,7 +129,7 @@ flowchart LR
 | Ranh giới | Điều kiểm tại ranh giới | Trạng thái |
 |---|---|---|
 | TB1 Internet → proxy | TLS 1.2+, giới hạn body, rate limit IP, chặn `/metrics` và health chi tiết | Planned (Compose hiện publish backend `127.0.0.1:8000`, chưa có proxy TLS) |
-| TB2 proxy → api | JWT ES256 (whitelist thuật toán), permission, scope từ dữ liệu, Zod validate, `Idempotency-Key` | Một phần: Identity có JWT + Zod; **chưa** có middleware permission/scope, chưa có `iss`/`aud`/`jti` (VT-AUDIT-046) |
+| TB2 proxy → api | JWT ES256 (whitelist thuật toán), permission, scope từ dữ liệu, Zod validate, `Idempotency-Key` | Một phần: Identity có JWT + Zod; `requirePermission` + scope tổ chức (TASK-036a/b) và `iss`/`aud`/`jti` (TASK-035a, 21/12/2026, chưa CI); chưa có `Idempotency-Key` |
 | TB3 app → DB | Role DB tối thiểu, `REVOKE UPDATE/DELETE` bảng append-only, `statement_timeout` | Một phần (21/12/2026): `migrate` dùng role chủ DB; `backend` dùng `vticket_api` thuộc nhóm `vticket_app` chỉ DML ([0002](../../Backend/db/migrations/0002_app_role.sql)); `statement_timeout`/`lock_timeout` trong `withTransaction`. Bảng append-only chưa có |
 | TB4 secret → process | Secret qua env/secret store, không log | Một phần: thiếu `JWT_PRIVATE_KEY` thì backend tự sinh khóa tạm ([docker-compose.yml](../../docker-compose.yml)) — chấp nhận ở local, phải fail-closed ngoài local |
 | TB5 CI → image | Scan secret/SAST/dependency/image trước publish | Job `secrets` (gitleaks, toàn lịch sử) chặn `publish`; smoke bỏ `set -x` và mask token (21/12/2026, chưa chạy trên CI). Chưa có SAST, scan dependency/image |
@@ -147,7 +147,7 @@ flowchart LR
 | TM-07 | Check-in | E | Staff quét suất/cổng ngoài phân công | `staff_assignments` còn hiệu lực + gate (TC-TKT-030, TC-TKT-017, TC-TKT-082) | Thấp |
 | TM-08 | `POST /holds` | D | Seat hoarding, 10.000 request một ghế làm cạn pool | SEC-013/014, waiting room, `lock_timeout`, pool có giới hạn | Trung bình — chưa đo |
 | TM-09 | `/ws` subscribe | I | Nghe kênh ops/hàng đợi người khác | Kiểm quyền khi subscribe (SEC-031, TC-GEN-037) | Thấp |
-| TM-10 | Log, artifact CI | I | Token/mật khẩu/link xác minh lộ qua log | BR-OPS-015 masking; [ConsoleMailer](../../Backend/src/shared/infrastructure/mail/console-mailer.ts) in toàn văn thư — chỉ local | Trung bình: smoke đã mask token; ConsoleMailer vẫn in link vào log container |
+| TM-10 | Log, artifact CI | I | Token/mật khẩu/link xác minh lộ qua log | BR-OPS-015 masking; [FileMailSink](../../Backend/src/shared/infrastructure/mail/file-mail-sink.ts) ghi thư ra file, log chỉ ghi người nhận đã che | Trung bình: smoke đã mask token; thư không còn vào log container, nhưng payload outbox vẫn giữ link token |
 | TM-11 | Chuỗi cung ứng | T | Dependency/image có lỗ hổng, secret commit | SEC-025/029, NFR-023 | **Cao** — mới có quét secret (gitleaks); chưa scan dependency/image (VT-AUDIT-044) |
 | TM-12 | `audit_logs`, sổ cái | T/R | Sửa để che gian lận | INV-003/013: role DB chỉ INSERT | Thấp sau migration GRANT; DB superuser vẫn sửa được (ngoài RBAC, cần audit hạ tầng) |
 
@@ -192,7 +192,7 @@ QR-OD-1 (cần Product Owner): Phase 2 có cần check-in offline không? Nếu 
 
 | Khoảng trống | Bằng chứng | Mức | Xử lý |
 |---|---|---|---|
-| Access token thiếu `iss`/`aud`/`jti` | `jwt.sign({ sid, ver }, …)` trong [jwt-access-token.service.ts](../../Backend/src/modules/identity/infrastructure/security/jwt-access-token.service.ts) | Medium | VT-AUDIT-046 |
+| Access token thiếu `iss`/`aud`/`jti` | `jwt.sign({ sid, ver }, …)` trong [jwt-access-token.service.ts](../../Backend/src/modules/identity/infrastructure/security/jwt-access-token.service.ts) | Medium | VT-AUDIT-046 — đã sửa cục bộ 21/12/2026 (TASK-035a), chưa CI |
 | Chưa có middleware permission/scope chung | Chỉ có `createRequireUser` trong `presentation/http/middleware.ts` của Identity | High trước khi thêm module nghiệp vụ | Làm trước MOD-02/04 |
 | Chưa rate limit, chưa header bảo mật | [app.ts](../../Backend/src/app.ts) chỉ có `express.json({ limit: '100kb' })` | Medium | SEC-005, SEC-030 |
 | Fallback chuỗi kết nối mặc định có mật khẩu | `config.ts` `databaseUrl` mặc định `vticket:vticket@localhost` | Low (chỉ local) | Fail-closed khi `NODE_ENV=production` |

@@ -87,7 +87,9 @@ Runtime do MOD-14 cung cấp; **logic và tham số do module sở hữu quyết
 | `simulation.run` | TWN | Lệnh | Theo yêu cầu | Có | Ghi schema `sim` bằng role `vticket_sim` |
 | `lab.run` | LAB | Lệnh | Theo yêu cầu | Có | Chỉ ở `perf-lab`/`local` |
 | `ops.invariant-check` | OPS | Cron | Mỗi 1 phút | Không | Đếm vi phạm INV-001, INV-002, INV-004 qua view chỉ-đọc → metric `vticket_invariant_violations_total` |
-| `ops.prune-jobs` | OPS | Cron | Hằng ngày | Không | Xóa job kết thúc quá retention |
+| `ops.prune-jobs` | OPS | Cron | Hằng ngày | Không | Xóa job kết thúc quá retention (`SUCCEEDED`/`CANCELLED` 7 ngày, `DEAD` 30 ngày) — đã cài 21/12/2026 (`prune-jobs.ts`) |
+| `identity.maintenance` | ACC | Cron | Mỗi 1 phút | Không | Hết hạn phê duyệt (BR-ACC-055), chuyển quyền sở hữu (BR-ACC-046), kết thúc break-glass (BR-ACC-031); ba việc chạy độc lập, một việc lỗi vẫn báo job lỗi để chạy lại |
+| `identity.account-deletion` | ACC | Cron | Hằng ngày | Không | Ẩn danh hóa tài khoản hết thời gian chờ xóa (BR-ACC-042) |
 | `ops.prune-kernel` | OPS | Cron | Hằng ngày | Không | Retention bảng kernel (`idempotency_records`, `outbox_messages` đã giao, `processed_events`) — BR-OPS-029 |
 | Giao thông báo theo kênh | OPS | Event (notification mới) | Ngay, sau commit (qua outbox) | Có (Operator gửi lại có giới hạn) | Retry tự động tối đa 3 lần, backoff 30 giây / 2 phút / 10 phút (đề xuất, BR-OPS-035); hết lượt → `FAILED` + `notification.delivery.failed`; không bao giờ chặn giao dịch nghiệp vụ (BR-OPS-038). Tên queue chốt tại MOD-14 |
 | `ops.prune-notifications` | OPS | Cron | Hằng ngày | Không | Xóa notification quá `expires_at` (đề xuất 180 ngày) |

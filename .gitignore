@@ -20,3 +20,8 @@ desktop.ini
 
 # Cấu hình Claude Code riêng từng máy
 .claude/settings.local.json
+
+scripts/
+
+Worklog.md
+PROGRESS.md

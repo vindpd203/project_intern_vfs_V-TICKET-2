@@ -117,7 +117,7 @@ Upstream: MOD-14 OPS (email adapter, secrets, Redis nếu PoC-01 chấp thuận)
 | File | Nội dung |
 |---|---|
 | [features.md](features.md) | 29 feature (FEAT-ACC-001..029) + ánh xạ đặc tả v2 |
-| [roles-permissions.md](roles-permissions.md) | Ma trận 56 permission × 10 role |
+| [roles-permissions.md](roles-permissions.md) | Ma trận 57 permission × 10 role |
 | [business-rules.md](business-rules.md) | BR-ACC-001..058 |
 | [use-cases.md](use-cases.md) | UC-ACC-001..023 |
 | [user-stories.md](user-stories.md) | US-ACC-001..043 |

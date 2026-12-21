@@ -9,6 +9,9 @@ export const POLICY = {
   emailVerifyTtl: DAY, // BR-ACC-005
   emailVerifyPerDay: 5,
   passwordResetTtl: 30 * MINUTE, // BR-ACC-010
+  accountReactivateTtl: DAY, // BR-ACC-041
+  deletionCooling: 14 * DAY, // BR-ACC-042
+  minSuperAdmins: 2, // BR-ACC-025
   passwordResetPerHour: 3, // BR-ACC-029
   loginFailLimit: 5, // BR-ACC-006
   loginFailWindow: 15 * MINUTE,
@@ -16,8 +19,25 @@ export const POLICY = {
   refreshTtl: 14 * DAY, // BR-ACC-008
   sessionAbsoluteTtl: 30 * DAY,
   refreshGrace: 10, // BR-ACC-009
-  maxActiveSessions: 10, // BR-ACC-015
+  maxActiveSessions: 10, // BR-ACC-015 (fallback khi user chưa có role; giới hạn thật theo role, BR-ACC-045)
+  reactivateLinksPerDay: 3,
+  activityVisibleDays: 180, // BR-ACC-032, BR-ACC-043 (đơn vị ngày)
+  otpTtl: 5 * MINUTE, // BR-ACC-035
+  otpMaxAttempts: 5,
+  otpResend: MINUTE,
+  otpPerDestinationPerHour: 5,
+  stepUpTtl: 5 * MINUTE, // PERM-ACC-024: step-up trong 5 phút gần nhất
 };
+
+/** BR-ACC-029: [số lượt, cửa sổ giây]. Quên mật khẩu đã giới hạn ở domain (passwordResetPerHour, luôn 202). */
+export const RATE_LIMITS = {
+  loginPerIp: [10, MINUTE],
+  loginPerEmail: [5, MINUTE],
+  registerPerIp: [5, HOUR],
+  refreshPerSession: [30, MINUTE],
+  otpPerIp: [10, HOUR], // BR-ACC-035
+  reactivatePerIp: [10, HOUR],
+} as const;
 
 /** Lỗi ACC_* dùng lại ở nhiều use case. */
 export const identityErrors = {
@@ -29,4 +49,6 @@ export const identityErrors = {
   refreshConflict: () => new DomainError('ACC_REFRESH_CONFLICT', 409, 'Refresh token vừa được xoay vòng bởi request khác'),
   tokenInvalid: () => new DomainError('ACC_TOKEN_INVALID', 400, 'Token không hợp lệ hoặc đã dùng'),
   tokenExpired: () => new DomainError('ACC_TOKEN_EXPIRED', 410, 'Token đã hết hạn'),
+  passwordResetRequired: () =>
+    new DomainError('ACC_PASSWORD_RESET_REQUIRED', 403, 'Tài khoản cần đặt lại mật khẩu qua liên kết đã gửi email'),
 };

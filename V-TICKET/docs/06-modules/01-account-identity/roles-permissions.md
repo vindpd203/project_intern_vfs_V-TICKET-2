@@ -3,12 +3,14 @@
 > Tuân thủ [role-overview.md](../../05-roles-permissions/role-overview.md): scoped RBAC, thứ tự kiểm tra Authentication → Permission → Scope → State guard → Invariant → Audit.
 > ACC **sở hữu** các resource `account`, `auth`, `profile`, `session`, `device`, `mfa`, `organization`, `member`, `role_assignment`, `user` (quản trị), `activity`, `role`, `break_glass`; bổ sung theo đặc tả v2: `otp`, `profile_preference`, `notification_preference`, `login_history`, `session_policy`, `permission_history`, `violation`, `approval`, `approval_policy`.
 > PERM-ACC-033..056 bổ sung theo đặc tả v2 (FEAT-ACC-017..029 và phần mở rộng). Permission **người duyệt** của từng loại phê duyệt do module sở hữu đối tượng định nghĩa (ví dụ duyệt hoàn tiền hàng loạt ở MOD-08); `approval.decide` chỉ là cổng vào hộp phê duyệt, engine kiểm tra thêm permission của bước theo `approval_policies` (BR-ACC-053).
+> **Cài đặt hiện tại** (migration `0005`–`0018`, nhánh `feature/01-account-identity`, 21/12/2026): seed mọi permission của route cần Bearer (50 mã); không seed quyền của route công khai PERM-ACC-001..005, 034 (GUEST, không qua guard) và PERM-ACC-009 (MFA hoãn). Khác bảng dưới: PERM-ACC-043 cấp cho AUTHENTICATED (Own), use case kiểm người gọi là `to_user_id` và Organizer ACTIVE của tổ chức; PERM-ACC-048 cho OPERATOR và PERM-ACC-049 cho ORGANIZER (Conditional) **chưa cấp** vì điều kiện cần dữ liệu sự kiện/đơn của MOD-02/05/06; PERM-ACC-025 seed thêm cho ORGANIZER, ADMIN, SUPER_ADMIN để use case phân biệt Own/Organization/Platform; PERM-ACC-026 (OPERATOR) và PERM-ACC-053 cấp đủ role, điều kiện kiểm trong use case (mã hồ sơ; `ApprovalSubjectPort`).
 
 ## 1. Ma trận Action × Role
 
 Ký hiệu: Allow / Deny / Own / Assigned / Organization / Conditional / Approval Required. Cột: G=GUEST, CU=CUSTOMER, OR=ORGANIZER, VM=VENUE_MANAGER, ST=STAFF, AC=ACCOUNTANT, OP=OPERATOR, AN=ANALYST, AD=ADMIN, SA=SUPER_ADMIN.
 
 > Ghi chú: mọi tài khoản đã xác thực email đều giữ CUSTOMER ngầm định; các quyền tài khoản cá nhân (Own) áp dụng cho mọi role đã đăng nhập.
+> Hiện thực (TASK-036a, 21/12/2026): quyền Own được gán cho role ngầm định `AUTHENTICATED` trong `role_permissions` — mọi người đã đăng nhập (kể cả chưa xác thực email, chưa có `role_assignments`) đều mang role này; không gán `AUTHENTICATED` qua `role_assignments`.
 
 | PERM | Action | G | CU | OR | VM | ST | AC | OP | AN | AD | SA |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -68,6 +70,7 @@ Ký hiệu: Allow / Deny / Own / Assigned / Organization / Conditional / Approva
 | PERM-ACC-054 | Hủy yêu cầu phê duyệt của mình | Deny | Deny | Own | Own | Deny | Own | Own | Deny | Own | Own |
 | PERM-ACC-055 | Xem chính sách phê duyệt | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Allow | Allow |
 | PERM-ACC-056 | Cấu hình chính sách phê duyệt | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Conditional |
+| PERM-ACC-057 | Nhận / từ chối lời mời vào tổ chức | Deny | Own | Own | Own | Own | Own | Own | Own | Own | Own |
 
 ## 2. Định nghĩa permission
 
@@ -129,6 +132,7 @@ Ký hiệu: Allow / Deny / Own / Assigned / Organization / Conditional / Approva
 | PERM-ACC-054 | `approval.cancel.own` | approval | cancel | Người yêu cầu (OR, VM, AC, OP, AD, SA) | Own | Request còn PENDING | — | Không | Có |
 | PERM-ACC-055 | `approval_policy.read` | approval_policy | read | ADMIN, SUPER_ADMIN | Platform | — | — | Không | Không |
 | PERM-ACC-056 | `approval_policy.configure` | approval_policy | update | SUPER_ADMIN | Platform | Conditional: `stepUpToken`; không hạ loại rủi ro cao từ 2 cấp xuống 1 cấp (BR-ACC-054); tạo phiên bản policy mới | Request đang PENDING giữ phiên bản policy cũ | Không | Có |
+| PERM-ACC-057 | `invitation.respond.own` | organization_invitation | accept/decline | ROLE-02..10 (AUTHENTICATED) | Own | Email tài khoản trùng email được mời; lời mời còn PENDING, chưa hết hạn 7 ngày | Không tự chọn role: role lấy từ lời mời | Không | Có |
 
 ## 3. Nguyên tắc áp dụng trong ACC
 

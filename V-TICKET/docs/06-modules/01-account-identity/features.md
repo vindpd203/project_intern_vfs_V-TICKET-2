@@ -1,7 +1,7 @@
 # Features — MOD-01 ACC
 
 > 29 feature (FEAT-ACC-001..016 từ round 1; FEAT-ACC-017..029 bổ sung theo đặc tả v2). FEAT-ACC-NNN ↔ FR-ACC-NNN cùng số (liệt kê tập trung tại [functional-requirements.md](../../04-requirements/functional-requirements.md)).
-> Trạng thái theo từng mục, xem [API](api-specification.md) và [test](../../../Backend/test/identity/) tại `a73d047`. Ưu tiên: toàn bộ module thuộc **Phase 1 — Nền tảng quản lý** ([spec-v2-mapping.md §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)); ghi chú phụ thuộc phase sau nằm trong từng feature.
+> Trạng thái theo từng mục, xem [API](api-specification.md) và [test](../../../Backend/test/identity/) trên nhánh `feature/01-account-identity` (cập nhật 21/12/2026: 28/29 feature đã có code, FEAT-ACC-008 MFA hoãn theo PO). Ưu tiên: toàn bộ module thuộc **Phase 1 — Nền tảng quản lý** ([spec-v2-mapping.md §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)); ghi chú phụ thuộc phase sau nằm trong từng feature.
 
 ## Ánh xạ đặc tả v2
 
@@ -129,7 +129,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter (MOD-14), Shared kernel outbox |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-001, AC-ACC-002 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-002 — Đăng nhập
 
@@ -154,7 +154,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Đăng nhập bằng email hoặc số điện thoại** (mục 1.1): API-ACC-004 nhận `identifier` là email hoặc SĐT E.164; SĐT chỉ dùng làm định danh khi đã xác minh bằng OTP (BR-ACC-034); SĐT chưa xác minh/không tồn tại trả cùng 401 `ACC_INVALID_CREDENTIALS` (BR-ACC-007). Đăng nhập SĐT + OTP không mật khẩu: FEAT-ACC-018. Mỗi lần thử ghi `login_history` (FEAT-ACC-022) và được chấm rủi ro (FEAT-ACC-023). Liên quan: US-ACC-020, UC-ACC-015, TC-ACC-064, TC-ACC-065 |
 | Acceptance Criteria | AC-ACC-003, AC-ACC-004, AC-ACC-029 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-003 — Đăng xuất
 
@@ -179,7 +179,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Đăng xuất khỏi tất cả thiết bị** (mục 1.1): API-ACC-049 thu hồi **mọi** session ACTIVE của user kể cả phiên hiện tại (`revoked_reason=LOGOUT_ALL`), ngắt mọi WebSocket, xóa cookie; khác API-ACC-018 (chỉ "các phiên khác"). BR-ACC-037, PERM-ACC-035, US-ACC-023, TC-ACC-066 |
 | Acceptance Criteria | AC-ACC-005, AC-ACC-030 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-004 — Xác thực email
 
@@ -203,7 +203,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter (MOD-14) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-006, AC-ACC-007 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-005 — Quên mật khẩu
 
@@ -227,7 +227,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-008 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-006 — Đặt lại mật khẩu
 
@@ -251,7 +251,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-009 (thu hồi phiên) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-009, AC-ACC-010 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-007 — Refresh Token
 
@@ -275,7 +275,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | ADR-011 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-011, AC-ACC-012 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-008 — Xác thực hai lớp (TOTP)
 
@@ -299,7 +299,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Secret manager/KMS (MOD-14) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-013, AC-ACC-014 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | ⬜ Not Started — PO quyết định chưa làm MFA (21/12/2026) |
 
 ## FEAT-ACC-009 — Quản lý phiên đăng nhập
 
@@ -324,7 +324,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Kiểm soát phiên đồng thời** (mục 1.3): giới hạn phiên theo role (`roles.max_active_sessions`, `roles.session_limit_action` ∈ {`REVOKE_OLDEST`, `DENY_NEW`}); user giữ nhiều role áp dụng giới hạn chặt nhất; vượt giới hạn với `DENY_NEW` → 409 `ACC_SESSION_LIMIT_REACHED` kèm gợi ý đăng xuất phiên khác bằng OTP email. Super Admin cấu hình qua API-ACC-062 (PERM-ACC-041). BR-ACC-045 (thay thế giá trị cố định của BR-ACC-015 bằng mặc định theo role), US-ACC-031, TC-ACC-067, TC-ACC-068, EC-ACC-032 |
 | Acceptance Criteria | AC-ACC-015, AC-ACC-031 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-010 — Quản lý thiết bị
 
@@ -348,7 +348,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-009 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-016 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-011 — Quản lý hồ sơ
 
@@ -373,7 +373,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Ảnh đại diện** (API-ACC-050/051, BR-ACC-038) và **thông tin liên hệ**: SĐT liên hệ (đổi SĐT phải xác minh OTP — FEAT-ACC-018), địa chỉ liên hệ `{province, district?}` dùng cho gợi ý sự kiện gần. `accessibilityNeeds` chuyển sang `user_profiles` (FEAT-ACC-019); trường trong `PATCH /me` giữ tương thích nhưng **Deprecated (ADR-014) → API-ACC-053**. US-ACC-024, TC-ACC-069 |
 | Acceptance Criteria | AC-ACC-017, AC-ACC-018, AC-ACC-032 |
-| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); thiếu avatar API-ACC-050/051 (chờ lưu trữ MOD-14) |
 
 ## FEAT-ACC-012 — Quản lý tổ chức
 
@@ -398,7 +398,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Xác minh tổ chức qua engine phê duyệt** (mục 1.4, V.4): tạo/nộp lại tổ chức sinh `approval_requests` loại `ORGANIZATION_VERIFICATION` (FEAT-ACC-028) kèm `documentRefs[]` (giấy phép kinh doanh, ủy quyền — tệp lưu qua dịch vụ lưu trữ MOD-14); Admin xử lý trong hộp phê duyệt `/admin/approvals` (FEAT-ACC-029). Duyệt → `ACTIVE` + **`identity.organization.verified`** (canonical spec v2); từ chối → `REJECTED` + lý do. API-ACC-025 **Deprecated (ADR-014) → API-ACC-077**. Thêm `organizations.owner_user_id` (FEAT-ACC-024). US-ACC-042, TC-ACC-070, TC-ACC-071, WF02 ([WF-GEN-002](../../07-workflows/wf02-organization-onboarding.md)) |
 | Acceptance Criteria | AC-ACC-019, AC-ACC-020, AC-ACC-033 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-013 — Quản lý thành viên
 
@@ -414,7 +414,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Business Rules | BR-ACC-019, BR-ACC-020, BR-ACC-021, BR-ACC-023 |
 | Main Flow | 1. SCR-ACC-012 "Mời" → 2. Tạo invitation (token, 7 ngày) → 3. Email → 4. Người nhận mở SCR-ACC-013, đăng nhập đúng email → 5. Chấp nhận → member + assignment |
 | Alternative Flow | A1. Người nhận chưa có tài khoản → đăng ký trước (FEAT-ACC-001) rồi quay lại link. A2. Từ chối → DECLINED. A3. Organizer thu hồi lời mời → REVOKED |
-| Exception Flow | E1. Email đăng nhập khác email mời → 403 `ACC_INVITATION_EMAIL_MISMATCH` (EC-ACC-010); E2. Gỡ Organizer cuối cùng → 409 `ACC_LAST_ORGANIZER` (EC-ACC-009); E3. Mời tài khoản giữ role nền tảng → 403 `ACC_PLATFORM_ACCOUNT_NOT_ALLOWED` |
+| Exception Flow | E1. Email đăng nhập khác email mời → 403 `ACC_INVITATION_EMAIL_MISMATCH` (EC-ACC-010); E2. Gỡ Organizer cuối cùng → 409 `ACC_LAST_ORGANIZER` (EC-ACC-009); E3. Tài khoản giữ role nền tảng chấp nhận lời mời → 403 `ACC_PLATFORM_ACCOUNT_NOT_ALLOWED` (lời mời vẫn gửi bình thường để không lộ tài khoản nền tảng, BR-ACC-019) |
 | Validation | [validations.md §3](validations.md#3-tổ-chức--thành-viên) |
 | Permissions | PERM-ACC-018, PERM-ACC-019, PERM-ACC-020 |
 | Màn hình | SCR-ACC-012, SCR-ACC-013 |
@@ -423,7 +423,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Trạng thái hoạt động của thành viên** (mục 1.4): Organizer tạm ngưng (`SUSPENDED`, lý do bắt buộc) / kích hoạt lại thành viên (API-ACC-066, PERM-ACC-044); khi `SUSPENDED` mọi assignment scope tổ chức của thành viên **không có hiệu lực** (không thu hồi, để kích hoạt lại không mất phân công); không tạm ngưng chủ sở hữu hoặc Organizer cuối (BR-ACC-047). Danh sách thành viên hiển thị trạng thái, lần hoạt động cuối (`last_seen_at` của phiên gần nhất). US-ACC-033, TC-ACC-072 |
 | Acceptance Criteria | AC-ACC-021, AC-ACC-022, AC-ACC-034 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-014 — Phân quyền
 
@@ -448,7 +448,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | (1) **Phân quyền theo tài nguyên** (mục 1.5): assignment có thể thu hẹp trong scope bằng `resourceType` + `resourceIds[]` (ví dụ STAFF @ PERFORMANCE P chỉ ở cổng G1, G2; VENUE_MANAGER @ VENUE V chỉ với sơ đồ M) — module sở hữu tài nguyên kiểm tra qua `ScopeResolver` (BR-ACC-048). (2) Yêu cầu gán/thu hồi ADMIN, SUPER_ADMIN vẫn tạo `role_assignment_requests` nhưng **quyết định đi qua engine phê duyệt** (loại `ROLE_ASSIGNMENT`, FEAT-ACC-028); API-ACC-034/035 **Deprecated (ADR-014) → API-ACC-077**. (3) Cấu hình ánh xạ role → permission chuyển sang FEAT-ACC-025. US-ACC-034, TC-ACC-073 |
 | Acceptance Criteria | AC-ACC-023, AC-ACC-024, AC-ACC-025, AC-ACC-035 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); chưa kế thừa scope EVENT/VENUE (chờ bảng MOD-02/03); break-glass chưa gắn cờ vào từng audit |
 
 ## FEAT-ACC-015 — Khóa và mở khóa tài khoản
 
@@ -473,7 +473,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Danh sách, tìm kiếm và lọc tài khoản** (mục 1.6): API-ACC-036 bổ sung bộ lọc `role`, `organizationId`, `emailVerified`, `phoneVerified`, `hasOpenViolation`, `createdFrom/To`, `lastLoginFrom/To`, sắp xếp `createdAt|lastLoginAt`; tìm chính xác theo email/SĐT đầy đủ, tìm gần đúng theo họ tên (BR-ACC-058). Kết quả che PII (BR-ACC-030). Từ chi tiết user mở được hồ sơ vi phạm (FEAT-ACC-027). US-ACC-038, TC-ACC-074 |
 | Acceptance Criteria | AC-ACC-026, AC-ACC-027, AC-ACC-036 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-016 — Lịch sử hoạt động
 
@@ -498,7 +498,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Nhật ký hoạt động người dùng** (mục 1.6, V.5): là **bộ lọc** trên `audit_logs` của shared kernel (ghi qua `AuditService` ở mọi module, không chỉ ACC) theo `actorId`/`subjectUserId`. Admin xem toàn bộ hoạt động của một user (đặt chỗ, thanh toán, chuyển nhượng, thay đổi quyền…) tại SCR-ACC-032 — màn hình gọi API tra cứu audit của MOD-20 TTM (`GET /ttm/audit-trail`); xuất nhật ký cũng thuộc MOD-20. API-ACC-040/041 giữ phạm vi lịch sử bảo mật của ACC. BR-ACC-057, US-ACC-043, TC-ACC-075 |
 | Acceptance Criteria | AC-ACC-028, AC-ACC-037 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ---
 
@@ -526,7 +526,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | IdP Google (bên ngoài, sandbox/mock), secret OAuth client (MOD-14) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-038, AC-ACC-039 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); IdP giả lập trong test; adapter Google thật chưa thử |
 
 ## FEAT-ACC-018 — Xác thực OTP
 
@@ -550,7 +550,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Notification Center MOD-14 (kênh SMS mô phỏng, email) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-040, AC-ACC-041 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-019 — Sở thích sự kiện, vị trí ghế yêu thích, nhu cầu tiếp cận
 
@@ -574,7 +574,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Đọc bởi MOD-06 SSA, MOD-18 REC, MOD-11 AIM, MOD-12 RCV qua `IdentityQueryService` (không đọc bảng trực tiếp) |
 | Priority | Phase 1 (bên tiêu thụ có từ Phase 3–5) |
 | Acceptance Criteria | AC-ACC-042 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); tỉnh/venue chưa đối chiếu danh mục MOD-02 |
 
 ## FEAT-ACC-020 — Tùy chọn thông báo
 
@@ -598,7 +598,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Notification Center MOD-14 đọc qua `IdentityQueryService.getNotificationPreferences` |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-043 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-021 — Yêu cầu khóa hoặc xóa tài khoản
 
@@ -622,7 +622,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | MOD-08 PAY, MOD-09 TKT, MOD-10 RSL (kiểm tra điều kiện chặn — có từ Phase 2/4; ở Phase 1 các kiểm tra này chưa có dữ liệu); tiêu thụ `identity.user.deleted`: MOD-18 REC, MOD-11 AIM, Notification Center MOD-14 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-044, AC-ACC-045 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); điều kiện chặn xóa từ MOD-08/09/10 còn stub |
 
 ## FEAT-ACC-022 — Lịch sử đăng nhập
 
@@ -646,7 +646,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-002, FEAT-ACC-017, FEAT-ACC-018 (nguồn ghi) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-046 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-023 — Cảnh báo đăng nhập bất thường
 
@@ -670,7 +670,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Notification Center MOD-14; MOD-16 FAE và MOD-11 AIM có thể tiêu thụ event (Phase 4/5) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-047 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-024 — Chuyển quyền quản lý tổ chức
 
@@ -694,7 +694,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-018 (step-up OTP), Notification Center MOD-14 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-048 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); chưa kiểm 2FA người nhận (MFA ngoài phạm vi) |
 
 ## FEAT-ACC-025 — Quản lý role & permission
 
@@ -718,7 +718,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-028 (engine phê duyệt); mọi module (danh mục permission) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-049 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-026 — Lịch sử thay đổi quyền
 
@@ -742,7 +742,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-014, FEAT-ACC-025 (nguồn dữ liệu) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-050 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |
 
 ## FEAT-ACC-027 — Quản lý tài khoản vi phạm
 
@@ -766,7 +766,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | MOD-16 FAE (`access.risk.flagged`), MOD-11 AIM (`ml.anomaly.detected`), Customer Support MOD-09 (`supportCaseId`), Notification Center MOD-14; WF26 ([WF-GEN-026](../../07-workflows/wf26-anomaly-detection.md)) |
 | Priority | Phase 1 (nguồn tự động có khi MOD-16 ở Phase 4, MOD-11 ở Phase 5) |
 | Acceptance Criteria | AC-ACC-051 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); tín hiệu FAE/AIM gán loại OTHER, mức MEDIUM cho báo cáo tay; WARN mới gửi email |
 
 ## FEAT-ACC-028 — Engine phê duyệt chung (Approval Workflow)
 
@@ -790,7 +790,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Module tạo yêu cầu: MOD-01 (tổ chức, role đặc quyền, role-permission), MOD-02 (sự kiện), MOD-03 (đổi sơ đồ sau mở bán), MOD-07 (chính sách giá), MOD-08 (hoàn tiền hàng loạt, thanh quyết toán), MOD-12 (phương án phục hồi, nâng hạng miễn phí); các loại khác (ví dụ đẩy cấu hình twin MOD-19, giao dịch bù trừ MOD-20) do module đó đăng ký policy; Notification Center MOD-14 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-052, AC-ACC-053, AC-ACC-056 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu); chưa có module thật đăng ký `ApprovalSubjectPort`; test dùng đối tượng giả lập |
 
 ## FEAT-ACC-029 — Hộp phê duyệt theo portal & lịch sử phê duyệt
 
@@ -814,4 +814,4 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-028; ScopeResolver của module sở hữu đối tượng (xác định Organizer/Accountant đúng scope); WebSocket gateway |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-054, AC-ACC-055 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔍 In Review (nhánh `feature/01-account-identity`, Jest cục bộ 21/12/2026, chưa commit/nghiệm thu) |

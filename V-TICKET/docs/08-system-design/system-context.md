@@ -57,7 +57,7 @@ flowchart LR
     end
     subgraph EXT["Hệ thống ngoài: tin cậy có điều kiện"]
         PAYP["Payment provider mô phỏng: callback ký HMAC"]
-        MAIL["Kênh email: hiện ConsoleMailer, đích Mailpit"]
+        MAIL["Kênh email/SMS: hiện FileMailSink, đích Mailpit"]
         IDP["Google IdP: quyết định mở D17"]
     end
     BR -->|"TB-1: HTTPS JSON, JWT Bearer, cookie refresh httpOnly"| VT
@@ -70,14 +70,14 @@ flowchart LR
 |---|---|---|---|
 | TB-1 Trình duyệt → API | Mọi request người dùng | Validate Zod tại route, JWT ES256, refresh xoay vòng trong cookie httpOnly, header `x-requested-with` cho refresh, giới hạn body 100 kB, quyền theo permission + scope ở backend | Đã có cho MOD-01 ([app.ts](../../Backend/src/app.ts), [auth.routes.ts](../../Backend/src/modules/identity/presentation/http/auth.routes.ts)). Chưa có rate limit, chưa có permission/scope guard |
 | TB-2 Provider mô phỏng → API | Kết quả thanh toán, hoàn tiền | Chữ ký HMAC, khử trùng theo `eventId`, không tin số tiền trong callback (đối chiếu `payments`) | Chưa làm (MOD-08 Planned) |
-| TB-3 API → kênh thông báo | Email xác minh, đặt lại mật khẩu, vé | Gửi sau commit. Token một lần chỉ nằm trong link, DB chỉ lưu hash | Email in ra console ([console-mailer.ts](../../Backend/src/shared/infrastructure/mail/console-mailer.ts)), nên link chứa token nằm trong log container. Chỉ chấp nhận khi chạy thử. Chưa có SMTP sink |
+| TB-3 API → kênh thông báo | Email xác minh, đặt lại mật khẩu, vé | Gửi sau commit. Token một lần chỉ nằm trong link, DB chỉ lưu hash | Thư đi qua outbox rồi [FileMailSink](../../Backend/src/shared/infrastructure/mail/file-mail-sink.ts) ghi ra file `MAIL_SINK_DIR` (quyền 0600); log chỉ ghi người nhận đã che và tiêu đề. Còn lại: `outbox_messages.payload` giữ nguyên văn thư có link token tới khi job xong. Chưa có SMTP sink |
 | TB-4 API ↔ IdP | Danh tính ngoài | OIDC + PKCE, không lộ việc email đã tồn tại | Chưa làm, chờ D17 |
 
 | Phần tử C4 L1 | Hiện trạng | Đã duyệt | Đề xuất (Proposed) |
 |---|---|---|---|
 | V-TICKET (hệ thống) | Một backend Express chỉ có MOD-01, SPA khung Vite | Modular Monolith (ADR-001) | — |
 | Payment provider | Không có | Mô phỏng nội bộ, không có provider thật (ADR-013 Proposed, PO xác nhận thanh toán là mô phỏng) | Adapter in-process + endpoint callback ký HMAC để kiểm thử TB-2 |
-| Email | `ConsoleMailer` | — | Mailpit làm SMTP sink trong Compose khi có MOD-14 cơ bản |
+| Email | `FileMailSink` qua outbox | — | Mailpit làm SMTP sink trong Compose khi có MOD-14 cơ bản |
 | Object storage, CDN, Observability, Python | Không có | — | Thêm khi có nhu cầu đo được ([architecture-overview §2b](architecture-overview.md)) |
 
 ## 2. Actor

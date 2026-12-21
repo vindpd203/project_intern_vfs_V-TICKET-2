@@ -91,6 +91,8 @@ Số liệu lấy từ khối `erDiagram` của `06-modules/*/data-model.md` (b�
 
 **Lý do tách schema:** (1) quyền DB theo schema làm INV-012 trở thành ràng buộc cứng (`sim`/`lab` không có quyền ghi schema vận hành); (2) nhìn tên schema biết owner, phục vụ kiểm tra kiến trúc; (3) nếu sau này tách service, ranh giới dữ liệu đã có sẵn.
 
+**DB-OPEN-01 — quyết định 21/12/2026 (PO, cùng gate A):** giai đoạn lát cắt dọc đặt bảng nền tảng (`domain_events`, `outbox_messages`, `audit_logs`, `jobs`) và bảng nghiệp vụ trong schema `public`, như migration hiện có; quyền sở hữu theo module kiểm bằng quy ước và role DB. Tách schema theo context để sau, khi cần (ví dụ khi làm `sim`/`lab` cho INV-012). Ghi chú cũ dưới đây giữ để tham khảo.
+
 **DB-OPEN-01 (còn mở về cách tách schema):** [MOD-14 data-model §5](../06-modules/14-infrastructure-devops/data-model.md#5-db-roles-đề-xuất-tạo-bằng-migration) đã cập nhật GRANT theo schema-per-context (không còn giả định bảng nghiệp vụ nằm trong `public`; bảng MOD-14 thuộc schema `ops`). Điều còn phải chốt là quyền truy cập theo schema khi dùng chung pool (§2.2). Nếu không dùng được schema-per-context, `sim`, `lab`, `ops`, `kernel` vẫn phải tách riêng vì INV-012/INV-013.
 
 ## 4. Môi trường và dữ liệu

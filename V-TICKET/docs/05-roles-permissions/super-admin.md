@@ -513,6 +513,7 @@ Tổng: **211 permission không-Deny** / 473 (còn hiệu lực: 209; Deprecated
 | PERM-ACC-054 | `approval.cancel.own` | Hủy yêu cầu phê duyệt của mình | Own | Có |
 | PERM-ACC-055 | `approval_policy.read` | Xem chính sách phê duyệt | Allow | Không |
 | PERM-ACC-056 | `approval_policy.configure` | Cấu hình chính sách phê duyệt | Conditional | Có |
+| PERM-ACC-057 | `invitation.respond.own` | Nhận / từ chối lời mời vào tổ chức | Own | Có |
 
 **MOD-02 EVT — Event Management** ([nguồn](../06-modules/02-event-management/roles-permissions.md))
 

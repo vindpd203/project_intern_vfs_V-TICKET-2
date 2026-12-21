@@ -32,6 +32,7 @@ describe('đăng nhập (API-ACC-004)', () => {
     for (let i = 0; i < 5; i++) {
       await request(t.app).post(`${API}/auth/login`).send({ email: EMAIL, password: 'sai-mat-khau-99' }).expect(401);
     }
+    t.rateLimiter.reset(); // kiểm khóa tạm ở domain, không phải rate limit 5 lần/phút/email
     const locked = await request(t.app).post(`${API}/auth/login`).send({ email: EMAIL, password: PASSWORD }).expect(423);
     expect(locked.body.code).toBe('ACC_TEMPORARILY_LOCKED');
     expect(locked.body.retryAfter).toBeGreaterThan(0);
@@ -43,6 +44,7 @@ describe('đăng nhập (API-ACC-004)', () => {
       await request(t.app).post(`${API}/auth/login`).send({ email: EMAIL, password: 'sai-mat-khau-99' }).expect(401);
     }
     await t.pool.query(`UPDATE login_history SET occurred_at = occurred_at - interval '16 minutes'`);
+    t.rateLimiter.reset();
     await request(t.app).post(`${API}/auth/login`).send({ email: EMAIL, password: 'sai-mat-khau-99' }).expect(401);
     await t.login(); // không bị khóa
     const { rows } = await t.pool.query('SELECT failed_login_count FROM users');
@@ -54,15 +56,18 @@ describe('đăng nhập (API-ACC-004)', () => {
     await t.pool.query(`UPDATE users SET status = 'LOCKED', lock_reason = 'test'`);
     const res = await request(t.app).post(`${API}/auth/login`).send({ email: EMAIL, password: PASSWORD }).expect(423);
     expect(res.body.code).toBe('ACC_ACCOUNT_LOCKED');
-    const before = t.mailer.sent.length;
+    const before = (await t.mailer.all()).length;
     await request(t.app).post(`${API}/auth/password/forgot`).send({ email: EMAIL }).expect(202);
-    expect(t.mailer.sent).toHaveLength(before);
+    expect(await t.mailer.all()).toHaveLength(before);
   });
 
   test('phiên thứ 11 thu hồi phiên dùng lâu nhất (BR-ACC-015)', async () => {
     await t.verifiedUser();
     const first = await t.login();
-    for (let i = 0; i < 10; i++) await t.login();
+    for (let i = 0; i < 10; i++) {
+      if (i % 4 === 0) t.rateLimiter.reset();
+      await t.login();
+    }
     const { rows } = await t.pool.query(`SELECT count(*)::int AS n FROM sessions WHERE status = 'ACTIVE'`);
     expect(rows[0].n).toBe(10);
     await t.refresh(first.cookie).expect(401);

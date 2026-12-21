@@ -8,7 +8,7 @@ const t = useIdentityApi();
 describe('mật khẩu (API-ACC-008..010)', () => {
   test('quên mật khẩu với email lạ vẫn 202, không gửi mail', async () => {
     await request(t.app).post(`${API}/auth/password/forgot`).send({ email: 'x@example.com' }).expect(202);
-    expect(t.mailer.sent).toHaveLength(0);
+    expect(await t.mailer.all()).toHaveLength(0);
   });
 
   test('đặt lại: mật khẩu yếu → 422 và token còn dùng được; thành công thu hồi mọi phiên, gỡ khóa, token 1 lần', async () => {
@@ -16,7 +16,7 @@ describe('mật khẩu (API-ACC-008..010)', () => {
     const session = await t.login();
     await t.pool.query(`UPDATE users SET locked_until = now() + interval '10 minutes'`);
     await request(t.app).post(`${API}/auth/password/forgot`).send({ email: EMAIL }).expect(202);
-    const token = t.mailer.lastToken(EMAIL);
+    const token = await t.mailer.lastToken(EMAIL);
 
     await request(t.app).post(`${API}/auth/password/reset`).send({ token, newPassword: 'ngan' }).expect(422);
     await request(t.app).post(`${API}/auth/password/reset`).send({ token, newPassword: 'mat-khau-moi-2026' }).expect(204);

@@ -55,6 +55,7 @@ Scope resolver đọc sai tổ chức thì lộ dữ liệu chéo. Có test từ
 - Test route ↔ OpenAPI.
 - Test 401/403 cho từng route bảo vệ.
 - Test truy cập chéo tổ chức.
+  - Kết quả 21/12/2026 (TASK-036a, Jest cục bộ, chưa CI): 401 không token, 403 thiếu quyền trong scope, 404 tổ chức khác, mọi route khai `requirePermission` hoặc `publicRoute` (bỏ nhãn thì test đỏ), 17 route khớp OpenAPI hai chiều ([test](../../Backend/test/shared/authorization.spec.ts)). Biến thể O2: route công khai gắn nhãn `publicRoute` thay vì router tách riêng — test liệt kê route vẫn bắt được route quên khai. Kế thừa scope tổ chức → venue/sự kiện thuộc TASK-036b.
 - Test retry khi ép deadlock.
   - Kết quả 21/12/2026 (phần transaction): deadlock thật trên PostgreSQL 16 (Compose) → nạn nhân chạy lại, cả hai commit; `lock_timeout` → 55P03 không retry; `statement_timeout` → 57014; hết số lần retry ném lỗi gốc ([test](../../Backend/test/shared/transaction.spec.ts)). Jest cục bộ, chưa chạy CI.
 

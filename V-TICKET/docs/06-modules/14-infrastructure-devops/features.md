@@ -85,7 +85,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 | FEAT-OPS-003 | CI/CD | Phase 1 (CI) → Phase 2 (E2E, deploy staging) → Phase 5 (deploy demo, rollback) | 🔄 In Progress |
 | FEAT-OPS-004 | Database Migration Strategy (+ indexing) | Phase 1 → Phase 2 (rà soát index bảng nóng) | 🔄 In Progress (TASK-031a: runner + `0001`, `0002`; test/shared) |
 | FEAT-OPS-005 | Cache Strategy | Phase 2 (in-process + ETag) → Phase 5 (Redis nếu ADR-008) | ⬜ Not Started (Planned) |
-| FEAT-OPS-006 | Message Queue | Phase 1 | ⬜ Not Started (Planned) |
+| FEAT-OPS-006 | Message Queue | Phase 1 | 🔄 In Progress — outbox relay + `processed_events` + consumer registry (TASK-033b, Jest cục bộ); chưa có consumer nghiệp vụ |
 | FEAT-OPS-007 | Background Jobs | Phase 1 | ⬜ Not Started (Planned) |
 | FEAT-OPS-008 | Logging | Phase 1 | 🔄 In Progress (TASK-089b: `X-Request-Id`, log JSON che PII; chưa pino, chưa Loki) |
 | FEAT-OPS-009 | Metrics | Phase 2 | ⬜ Not Started (Planned) |

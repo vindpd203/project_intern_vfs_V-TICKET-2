@@ -3,7 +3,7 @@
 > Ma trận quyền **tổng hợp** toàn bộ `PERM-<CODE>-NNN` của 20 module × 10 role (R01–R10 của đặc tả v2 ≡ ROLE-01–ROLE-10).
 > **Nguồn đúng** cho từng ô là `roles-permissions.md` của module sở hữu (link ở đầu mỗi nhóm). File này được **sinh lại bằng script** từ 20 file đó ngày 20/12/2026 (đợt đồng bộ sau khi mở rộng module theo [đặc tả v2](../04-requirements/product-specification-v2.md), [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md)); giá trị ô được giữ **nguyên văn** (kể cả chú thích `¹`, `TWN-C1`, `LAB-C1`…). Khi sửa quyền, sửa file module trước rồi sinh lại file này (quy tắc đồng bộ: [docs/README.md §9](../README.md#9-quy-tắc-đồng-bộ-tài-liệu)).
 > Quy ước role, scope, SoD, engine phê duyệt: [role-overview.md](role-overview.md). Cơ chế thực thi: [access-control.md](access-control.md).
-> Trạng thái: **Đề xuất (Planned)** — chưa có bảng `permissions`/`role_permissions` nào được seed, chưa có guard nào chạy.
+> Trạng thái: **Đề xuất (Planned)** cho 19 module; riêng MOD-01 ACC đã seed `permissions`/`role_permissions` và guard `requirePermission` đang chạy trên nhánh `feature/01-account-identity` (21/12/2026, chưa commit) — khác biệt cài đặt ghi ở đầu [roles-permissions ACC](../06-modules/01-account-identity/roles-permissions.md).
 
 ## 1. Cách đọc
 
@@ -46,7 +46,7 @@ Tổng số permission: **473** (trong đó **8 Deprecated**, còn hiệu lực 
 
 | MOD | Mã | Module | Nhóm | Phase | Số PERM | Trước v2 | Bổ sung v2 | Deprecated | Dải ID | File nguồn |
 |---|---|---|---|---|---|---|---|---|---|---|
-| MOD-01 | ACC | Account & Identity Management | A | Phase 1 | 56 | 32 | 24 | 0 | PERM-ACC-001..056 | [roles-permissions.md](../06-modules/01-account-identity/roles-permissions.md) |
+| MOD-01 | ACC | Account & Identity Management | A | Phase 1 | 57 | 32 | 25 | 0 | PERM-ACC-001..057 | [roles-permissions.md](../06-modules/01-account-identity/roles-permissions.md) |
 | MOD-02 | EVT | Event Management | A | Phase 1 | 37 | 26 | 11 | 0 | PERM-EVT-001..037 | [roles-permissions.md](../06-modules/02-event-management/roles-permissions.md) |
 | MOD-03 | MAP | Seat Map Engine | A | Phase 1 | 16 | 12 | 4 | 0 | PERM-MAP-001..016 | [roles-permissions.md](../06-modules/03-seat-map-engine/roles-permissions.md) |
 | MOD-04 | BKG | Real-time Booking Engine | B | Phase 2 | 21 | 16 | 5 | 0 | PERM-BKG-001..021 | [roles-permissions.md](../06-modules/04-booking-engine/roles-permissions.md) |
@@ -149,6 +149,7 @@ Nguồn và chú thích: [06-modules/01-account-identity/roles-permissions.md](.
 | PERM-ACC-054 | `approval.cancel.own` | Hủy yêu cầu phê duyệt của mình | Deny | Deny | Own | Own | Deny | Own | Own | Deny | Own | Own |
 | PERM-ACC-055 | `approval_policy.read` | Xem chính sách phê duyệt | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Allow | Allow |
 | PERM-ACC-056 | `approval_policy.configure` | Cấu hình chính sách phê duyệt | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Deny | Conditional |
+| PERM-ACC-057 | `invitation.respond.own` | Nhận / từ chối lời mời vào tổ chức | Deny | Own | Own | Own | Own | Own | Own | Own | Own | Own |
 
 ### 3.2. MOD-02 EVT — Event Management (37 PERM)
 

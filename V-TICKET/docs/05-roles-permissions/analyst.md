@@ -457,6 +457,7 @@ Tổng: **133 permission không-Deny** / 473 (còn hiệu lực: 131; Deprecated
 | PERM-ACC-037 | `notification_preference.manage.own` | Quản lý tùy chọn thông báo | Own | Không |
 | PERM-ACC-038 | `account.close.own` | Tự khóa / yêu cầu xóa tài khoản | Own | Có |
 | PERM-ACC-039 | `login_history.read.own` | Xem lịch sử đăng nhập của mình | Own | Không |
+| PERM-ACC-057 | `invitation.respond.own` | Nhận / từ chối lời mời vào tổ chức | Own | Có |
 
 **MOD-02 EVT — Event Management** ([nguồn](../06-modules/02-event-management/roles-permissions.md))
 

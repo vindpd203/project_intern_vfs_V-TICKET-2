@@ -193,7 +193,7 @@ Diễn tập trên `staging`/`perf-lab` (chưa thực hiện): dừng PostgreSQL
 |---|---|
 | Mật khẩu, hash, access/refresh/reset token, OTP, TOTP secret, header `Authorization`, `Cookie`, `Set-Cookie` | Không bao giờ ghi; redact theo đường dẫn khóa trong logger |
 | Token QR (`VT1.…`), khóa ký, chữ ký callback | Không ghi; chỉ ghi `ticketId` và kết quả kiểm |
-| Link xác minh email/đặt lại mật khẩu | Không ghi (hiện ConsoleMailer in toàn văn — chỉ local, VT-AUDIT-043) |
+| Link xác minh email/đặt lại mật khẩu | Không ghi (`FileMailSink` chỉ log người nhận đã che và tiêu đề, VT-AUDIT-043) |
 | Email | Mặc định dùng `userId`; nếu bắt buộc: che một phần `n***@d***.com` |
 | Số điện thoại, họ tên | Không ghi; dùng `userId` |
 | Body request/response ACC, PAY | Không ghi |

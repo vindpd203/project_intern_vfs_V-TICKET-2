@@ -22,19 +22,42 @@ services:
       retries: 20
     logging: *logging
 
+  # Chạy một lần rồi thoát: áp migration bằng role chủ DB, tạo role đăng nhập cho backend (ADR-022).
+  migrate:
+    build: ./Backend
+    image: vticket-backend
+    command: ["node", "dist/migrate.js"]
+    restart: "no"
+    healthcheck: { disable: true }
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      APP_DB_USER: vticket_api
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?đặt trong .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
   backend:
     build: ./Backend
     image: vticket-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      # Role chỉ có DML (nhóm vticket_app), không tạo/sửa bảng được.
+      DATABASE_URL: postgresql://vticket_api:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
       # Khóa ES256 (PEM P-256, viết \n trên một dòng). Bỏ trống: backend sinh khóa tạm, token mất khi restart.
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       APP_URL: http://localhost:${FRONTEND_PORT:-8080}
+      OTP_SECRET: ${OTP_SECRET:-}
+      LOGIN_IP_BLOCKLIST: ${LOGIN_IP_BLOCKLIST:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    # SIGTERM → chờ request đang chạy tối đa 10 s rồi thoát (main.ts).
+    stop_grace_period: 15s
     logging: *logging
 
   frontend:

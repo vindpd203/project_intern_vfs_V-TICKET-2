@@ -2,7 +2,7 @@
 
 | Trường | Giá trị |
 |---|---|
-| Status | Proposed |
+| Status | Accepted (21/12/2026, người dùng/PO duyệt khi giao TASK-035a) |
 | Date | 20/12/2026 |
 | Nguồn | Hệ thống tài liệu V-TICKET 2.0 (mindmap không nêu cơ chế xác thực) |
 | Modules ảnh hưởng | MOD-01 (sở hữu `sessions`, `refresh_tokens`, `devices`), mọi API và WebSocket |
@@ -39,3 +39,5 @@ Chi tiết: [authentication.md](../10-api/authentication.md), [authentication-se
 |---|---|---|
 | Phát hiện refresh token dùng lại | Test integration | Cả family bị thu hồi |
 | Khóa tài khoản có hiệu lực | Test: khóa user rồi gọi API nhạy cảm | Bị từ chối ngay; API thường bị từ chối sau khi access token hết hạn |
+
+Kết quả 21/12/2026 (Jest cục bộ, chưa CI): dùng lại refresh token sau ân hạn → 401 `ACC_REFRESH_REUSED`, cả phiên bị thu hồi và ghi audit `auth.refresh.reuse_detected` ([refresh.spec](../../Backend/test/identity/refresh.spec.ts), [events-audit.spec](../../Backend/test/identity/events-audit.spec.ts)); khóa user → access token đang dùng bị từ chối ngay ở **mọi** API (423 `ACC_ACCOUNT_LOCKED`) vì mỗi request đọc trạng thái user ở DB — chặt hơn tiêu chí. Access token có `iss`/`aud`/`jti` (VT-AUDIT-046).
