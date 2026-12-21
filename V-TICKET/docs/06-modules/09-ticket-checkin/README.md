@@ -23,11 +23,11 @@
 
 | Câu hỏi | Trả lời |
 |---|---|
-| **What** | Tạo đúng một vé cho mỗi ghế đã bán khi nhận `booking.order.paid`; email vé qua Notification Center (MOD-14); cấp QR ký Ed25519 (tĩnh ở Phase 2, động xoay 60 s ở Phase 4); quản lý chủ sở hữu (INV-007); chuyển nhượng, cấp lại (VOID vé cũ + vé mới), thu hồi; soát vé và check-in một lần (INV-006) bởi Staff tại cổng được phân công (QR, mã thủ công, ngoại lệ duyệt qua MOD-01); cổng theo suất từ `venue_gates`, cảnh báo quá tải và điều phối; lịch sử xác thực, quét bất thường; thống kê check-in realtime; Customer Support (case, trao đổi, định tuyến Staff/Accountant/Operator, SLA, đánh giá). |
-| **Why** | Vé là bằng chứng quyền vào cửa: phải luôn khớp ghế đã bán (INV-002), không bị dùng hai lần, không bị chia sẻ bằng ảnh chụp; là điểm cuối của trụ cột Recovery ("phát hành lại vé hoặc hoàn tiền"). |
+| **What** | Tạo đúng một vé cho mỗi item đã bán khi nhận `booking.order.paid`; email vé qua Notification Center (MOD-14); cấp QR ký Ed25519 (tĩnh ở Phase 2, động xoay 60 s ở Phase 4); quản lý chủ sở hữu (INV-007); chuyển nhượng, cấp lại (VOID vé cũ + vé mới), thu hồi; soát vé và check-in một lần (INV-006) bởi Staff tại cổng được phân công (QR, mã thủ công, ngoại lệ duyệt qua MOD-01); cổng theo suất từ `venue_gates`, cảnh báo quá tải và điều phối; lịch sử xác thực, quét bất thường; thống kê check-in realtime; Customer Support (case, trao đổi, định tuyến Staff/Accountant/Operator, SLA, đánh giá). |
+| **Why** | Vé là bằng chứng quyền vào cửa: phải khớp ghế đã bán khi hoàn tất phát hành (INV-002), không bị dùng hai lần, không bị chia sẻ bằng ảnh chụp; là điểm cuối của trụ cột Recovery ("phát hành lại vé hoặc hoàn tiền"). |
 | **Who** | Chính: Customer (ROLE-02), Staff (ROLE-05), Organizer (ROLE-03), Operator (ROLE-07). Phụ: Venue Manager (cổng của địa điểm), Analyst (thống kê tổng hợp), Admin (tranh chấp), Super Admin (khóa ký QR). Accountant (ROLE-06, khiếu nại thanh toán). Hệ thống: MOD-04, MOD-08, MOD-12, MOD-10 (Phase 4), MOD-01 (phê duyệt), MOD-14 (thông báo). |
 | **When** | Ngay sau khi đơn `PAID`; khi khách mở vé; trước giờ diễn (chuyển nhượng, cấp lại); trong cửa sổ check-in (mặc định từ 120 phút trước đến 180 phút sau giờ bắt đầu); khi hoàn tiền/hủy suất/sự cố. |
-| **How** | Consumer idempotent cho `booking.order.paid`; partial unique index bảo đảm INV-002/006/007; token QR `VT1.<payload>.<sig>` ký Ed25519 có `kid`, không PII, xác minh phía server; check-in bằng cập nhật có điều kiện `WHERE status='ISSUED'` + unique `checkins(ticket_id) WHERE result='ACCEPTED'`; thao tác ảnh hưởng ghế chạy cùng transaction với port của MOD-04; WebSocket `checkin.stats_updated`. |
+| **How** | Consumer idempotent cho `booking.order.paid`; partial unique index bảo đảm INV-002/006/007; token QR mờ ngẫu nhiên ≥128 bit lưu băm, xác thực online (Proposed, ADR-021; định dạng ký Ed25519 `VT1.<payload>.<sig>` chỉ là phương án offline chờ QR-OD-1), không PII; check-in bằng cập nhật có điều kiện `WHERE status='ISSUED'` + unique `checkins(ticket_id) WHERE result='ACCEPTED'`; thao tác ảnh hưởng ghế chạy cùng transaction với port của MOD-04; WebSocket `checkin.stats_updated`. |
 | **Giá trị** | Không vé trùng ghế, không vào cửa hai lần, khách nhận vé tức thì, BTC thấy tiến độ vào cửa theo cổng để điều phối. |
 
 ## 3. Chức năng chính
@@ -70,7 +70,7 @@ FEAT-TKT-012 là feature **bổ trợ** được thêm vì TKT sở hữu `gates
 
 | Trong phạm vi | Ngoài phạm vi (module chịu trách nhiệm) |
 |---|---|
-| Vé cho ghế có số (`performance_seat_id`) | Vé khu đứng không số ghế (bộ đếm INV-009 — MOD-04, Phase 2 mở rộng) |
+| Vé theo item của ghế có số hoặc khu đứng khi mở bán loại này (Phase 2 mở rộng) | Cập nhật bộ đếm khu đứng thuộc MOD-04, INV-009 |
 | QR tĩnh/động, khóa ký, xác minh | Gửi email/push — Notification Center MOD-14 (TKT cung cấp template, dữ liệu và event) |
 | Chủ sở hữu, người tham dự, tặng/chuyển nhượng giữa tài khoản đã xác thực (người nhận chấp nhận) | Bán lại có giá và chính sách chuyển nhượng (MOD-10 — Phase 4; dùng `LOCKED(RESALE)` của TKT) |
 | Cấp lại, thu hồi vé | Tiền hoàn, phí chuyển nhượng (MOD-08) |
@@ -84,7 +84,7 @@ FEAT-TKT-012 là feature **bổ trợ** được thêm vì TKT sở hữu `gates
 
 | Input | Nguồn |
 |---|---|
-| `booking.order.paid` (orderId, items: orderItemId, performanceSeatId, tier, buyer) | MOD-04 BKG |
+| `booking.order.paid` (orderId, items: orderItemId, performanceSeatId hoặc zoneInventoryId, userId) | MOD-04 BKG |
 | `payment.refund.approved` (orderItemIds) | MOD-08 PAY |
 | `catalog.performance.cancelled`, `catalog.performance.postponed`, `catalog.performance.completed`, giờ bắt đầu/kết thúc, `event_policies` (transfer, static QR, check-in window), `venue_gates`, quyền chuyển theo hạng vé | MOD-02 EVT |
 | `identity.approval.approved/rejected` (ngoại lệ check-in), `identity.user.locked` | MOD-01 ACC |

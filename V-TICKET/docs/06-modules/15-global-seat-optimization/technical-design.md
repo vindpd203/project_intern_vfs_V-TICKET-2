@@ -13,7 +13,7 @@ Phân bổ ghế cho nhiều nhóm cùng lúc trong cửa sổ mở bán, chất
 
 | Quyết định | Trạng thái | Nguồn |
 |---|---|---|
-| Modular Monolith, GSO là module trong NestJS | [Đã chốt] | D-001 → [ADR-001](../../18-decisions/ADR-001-modular-monolith.md) |
+| Modular Monolith, GSO thuộc backend, lõi thuật toán là TypeScript thuần | [Đã chốt] | D-001 → [ADR-001](../../18-decisions/ADR-001-modular-monolith.md) |
 | PostgreSQL là nguồn sự thật trạng thái ghế; GSO không ghi `performance_seats` | [Đã chốt] | D-002 → [ADR-002](../../18-decisions/ADR-002-postgresql-seat-source-of-truth.md) |
 | Thuật toán là thư viện TypeScript thuần; OR-Tools Python để đối chiếu | [Đã chốt về công nghệ] (mindmap §6); vị trí package là quyết định mở (OD-GSO-2) | Mindmap; [ADR-009](../../18-decisions/ADR-009-allocation-pure-library.md) (Proposed) |
 | Timeout + fallback greedy | [Đã chốt về nguyên tắc] | Mindmap "Optimization → Thuật toán" |
@@ -27,7 +27,7 @@ Phân bổ ghế cho nhiều nhóm cùng lúc trong cửa sổ mở bán, chất
 
 ```mermaid
 flowchart TB
-    subgraph API["NestJS: module gso (HTTP + WS)"]
+    subgraph API["Express: module gso (HTTP + WS)"]
         C1["BatchController / MyAllocationController / DryRunController / AnalysisController / ProfileController"]
         S1["BatchService (state machine, guards)"]
         S2["RequestIntakeService (rank, idempotency)"]
@@ -102,7 +102,7 @@ flowchart TB
 | Chạy thử bằng cách tạo hold tạm rồi hủy | Kết quả sát thực tế hơn | Vi phạm "chạy thử không tác động", tạo tranh chấp ghế | Không chọn; chạy thử chỉ đọc snapshot vào `lab` (BR-GSO-037) |
 | Cho tối ưu "dọn chỗ" bằng cách đổi ghế khách đã giữ/đã mua | Lấp đầy cao hơn | Vi phạm ràng buộc đặc tả và INV-011 | Không chọn (BR-GSO-033); đổi ghế đã bán chỉ qua MOD-12 với sự đồng ý của khách |
 | Duyệt commit `MANUAL_APPROVAL` qua engine phê duyệt MOD-01 | Thống nhất lịch sử phê duyệt | Đặc tả mục V không liệt kê; thêm độ trễ cho đợt bán | Không chọn; giữ duyệt nội bộ của Organizer (BR-GSO-020) — đây là bước **xác nhận vận hành** trong một allocation batch, không phải phê duyệt quản trị (governance) nên không thuộc registry `approval_requests` của MOD-01 (quyết định D10) |
-| Chạy solver trong event loop NestJS | Không cần worker | Chặn request khác trong ≤ 5 s | Không chọn — worker riêng (OD-GSO-3) |
+| Chạy solver trong event loop Express | Không cần worker | Chặn request khác trong ≤ 5 s | Không chọn — worker riêng (OD-GSO-3) |
 
 ## 6. Concurrency & transaction
 

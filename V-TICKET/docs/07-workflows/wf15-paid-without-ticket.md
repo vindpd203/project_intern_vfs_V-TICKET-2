@@ -1,6 +1,6 @@
 # WF-GEN-015 — Thanh toán thành công nhưng chưa có vé (đặc tả WF15)
 
-> Tiền đã thu (payment `SUCCEEDED`) nhưng khách chưa có vé hợp lệ. Hai dạng: (A) đơn `PAID`, ghế `SOLD` nhưng **TKT phát hành vé thất bại**; (B) payment `SUCCEEDED` nhưng **đơn chưa `PAID`** (consumer BKG lỗi). Đây là trạng thái vi phạm tạm thời INV-002 (dạng A) hoặc tiền "mồ côi" (dạng B) — phải được phát hiện, truy vết và xử lý có kiểm soát.
+> A. Đơn `PAID` còn thiếu vé sau bước phát hành bất đồng bộ, kể cả đơn miễn phí. B. Payment `SUCCEEDED` nhưng BKG chưa ghi nhận đơn `PAID`. Phải kiểm tra trạng thái thực trước khi phát lại. Vé trùng luôn vi phạm INV-002.
 > Đặc tả §8.5: "Một khoản thanh toán thành công phải được phát hành vé hoặc xử lý bồi hoàn phù hợp". Ví dụ dòng thời gian lấy từ đặc tả §IV M20.
 > Trạng thái: **⬜ Not Started (Planned)**.
 
@@ -13,9 +13,33 @@
 | Actor | Hệ thống: consumer TKT, reconciler BKG (60 s), đối soát PAY; ROLE-07 OPERATOR (điều tra, xử lý); ROLE-06 ACCOUNTANT (duyệt bù trừ tài chính); ROLE-02 CUSTOMER (khiếu nại, nhận vé/hoàn tiền); ROLE-05 STAFF (tiếp nhận khiếu nại tại sự kiện được phân công) |
 | Trigger | (1) Consumer TKT đưa `booking.order.paid` vào dead-letter; (2) reconciler BKG R5: ghế `SOLD` > 10 phút chưa có vé; (3) job `orphan-detector` của PAY (FEAT-PAY-018): đơn `PAID` quá `payment.orphan_detect_minutes` (10 phút, đề xuất) còn item thiếu vé → payment `orphan_status = DETECTED`, `payment.payment.orphaned`; (4) khách mở support case "đã thanh toán nhưng không nhận được vé" (FEAT-TKT-025) |
 | Input | `orderId` / `paymentId` / `correlationId`; với khiếu nại: mã đơn hoặc email khách |
-| Điều kiện trước | Có payment `SUCCEEDED` (INV-004) cho đơn; dạng A: đơn `PAID`, hold `CONVERTED`, ghế `SOLD`, không có vé `ISSUED`/`LOCKED`/`CHECKED_IN` cho `order_item` |
-| Kết quả / điều kiện sau | Hoặc (1) vé `ISSUED` cho mọi item (INV-002 khôi phục); hoặc (2) khách nhận ghế thay thế có chấp nhận (INV-011) và vé mới; hoặc (3) hoàn tiền toàn bộ, ghế được giải phóng theo chính sách. Có RCA ghi trong MOD-20 và support case đóng |
+| Điều kiện trước | Đơn có payment `SUCCEEDED` (INV-004) hoặc đơn 0 đồng do BKG xác nhận (chỉ dạng A, xem nhánh riêng bên dưới); dạng A: đơn `PAID`, hold `CONVERTED`, ghế `SOLD`, không có vé `ISSUED`/`LOCKED`/`CHECKED_IN` cho `order_item` |
+| Kết quả / điều kiện sau | Đơn 0 đồng theo nhánh riêng. Với đơn có thu tiền, hoặc (1) vé `ISSUED` cho mọi item (INV-002 khôi phục); hoặc (2) khách nhận ghế thay thế có chấp nhận (INV-011) và vé mới; hoặc (3) hoàn tiền toàn bộ, ghế được giải phóng theo chính sách. Có RCA ghi trong MOD-20 và support case đóng |
 | Phase | Phase 2: phát hiện + phát lại tự động (BKG reconciler, PAY `orphan-detector`, TKT retry) và hoàn tiền tự động `TICKET_NOT_ISSUED` (FEAT-PAY-018). Phase 4: incident `PAID_NO_TICKET` tự động ở MOD-12 (FEAT-RCV-027). Phase 5: hồ sơ điều tra/replay/bù trừ MOD-20. Bảng `domain_events` + outbox + `audit_logs` có từ Phase 1 để dữ liệu điều tra tồn tại ngay từ đầu ([spec-v2-mapping.md §2](../04-requirements/spec-v2-mapping.md)) |
+
+## Nhánh A cho đơn 0 đồng
+
+Áp dụng cho vé mời, vé miễn phí và đơn giảm 100% theo [WF13](wf13-payment-ticket-issuance.md). Bỏ qua mọi bước PAY và hoàn tiền bên dưới.
+
+1. BKG xác nhận `total_amount = 0`, đơn `PAID` hợp lệ theo BR-BKG-040/041, kiểm tra chủ sở hữu ghế, item và vé hiện tại. Không suy ra đơn miễn phí chỉ vì thiếu payment. Nếu dữ liệu mâu thuẫn, mở bất thường và dừng.
+2. Khi sự kiện vào dead-letter hoặc R5 phát hiện sau ngưỡng 10 phút theo [thiết kế BKG](../06-modules/04-booking-engine/technical-design.md), phát lại qua outbox. TKT kiểm tra inbox và item trong transaction, không phát thêm vé cho item đã có vé hợp lệ. Không hồi sinh vé bị thu hồi.
+3. Khi đủ vé, đối soát từng item, đóng bất thường và thông báo. Nếu vượt ngưỡng R5 (quá 3 lần), giữ ghế gắn đơn, mở một bất thường cho Operator theo WF-BKG-014, ghi audit và báo khách đang xử lý. Trạng thái này chưa phải phục hồi thành công.
+4. Trước khi thao tác thủ công, đọc lại vé để tránh đua với worker. Chỉ đóng khi đầy đủ bằng chứng. Không tạo payment, refund hoặc bút toán đảo. **Còn mở** — chính sách hủy quyền nhận vé, trả ghế hoặc khôi phục voucher cần được duyệt riêng. Không tự động thực hiện các hành động đó.
+
+```mermaid
+sequenceDiagram
+    participant B as Booking
+    participant T as Ticketing
+    participant O as Operator
+    B->>T: Phát lại booking.order.paid qua outbox
+    T->>T: Kiểm tra inbox và từng item
+    alt Đã đủ vé
+        B->>B: Đối soát và đóng bất thường
+    else Vượt ngưỡng R5
+        B->>O: Một bất thường cho đơn, giữ ghế
+        O->>B: Đọc lại trạng thái trước khi xử lý
+    end
+```
 
 ## 2. Ví dụ dòng thời gian (đặc tả §IV M20) ánh xạ sang dữ liệu V-TICKET
 
@@ -37,12 +61,12 @@ Mọi bước trên chung một `correlation_id` trong `domain_events`, nên Ope
 1. **Phát hiện** (một trong bốn trigger). Cảnh báo dead-letter hoặc reconciler tạo bản ghi anomaly (`order_anomalies`, API-BKG-017, FEAT-BKG-028); job `orphan-detector` của PAY (mỗi 60 s) đánh dấu payment `DETECTED` và phát `payment.payment.orphaned` (BR-PAY-036).
 2. **Tự phục hồi lần 1 (Phase 2).** TKT tiêu thụ `payment.payment.orphaned` và thử phát hành lại; reconciler BKG R5 phát lại `booking.order.paid` qua outbox cho đơn đó ([WF-BKG-008](../06-modules/04-booking-engine/workflows.md)); Operator có thể chọn `RETRY_ISSUANCE` hoặc `REFUND` sớm tại SCR-PAY-015 (API-PAY-061, API-PAY-062); dạng B: R1 chuyển đổi nếu hold còn hiệu lực, ngược lại đi [WF-GEN-014](wf14-late-payment-after-hold-expiry.md). Phát lại an toàn vì consumer TKT idempotent (inbox + unique `order_item_id`).
 3. **Phát lại thành công** → vé `ISSUED`, `ticket.ticket.issued`, thông báo khách; PAY ghi `orphan_status = RESOLVED_TICKETED`. Kết thúc.
-4. **Phát lại vẫn lỗi** (lỗi xác định, ví dụ vi phạm unique vé–ghế vì ghế đã có vé hợp lệ khác, dữ liệu item hỏng) → **không tự sửa**. Từ Phase 4, MOD-12 tiêu thụ `payment.payment.orphaned` và tự tạo/gộp incident `PAID_NO_TICKET` theo suất diễn (FEAT-RCV-027, BR-RCV-036; [WF-RCV-010](../06-modules/12-adaptive-recovery/workflows.md)) → `recovery.incident.reported`; Operator chỉ xử lý ngoại lệ. Trước Phase 4: Operator xử lý tại SCR-PAY-015; quá `payment.orphan_resolution_minutes` (60 phút, đề xuất) mà chưa có vé → PAY tự hoàn tiền `TICKET_NOT_ISSUED` cho item thiếu (tự duyệt, hoàn cả phí) → `RESOLVED_COMPENSATED`. Trong lúc chờ: escrow suất diễn của khoản tiền không được settlement.
+4. **Phát lại vẫn lỗi** (lỗi xác định, ví dụ vi phạm unique vé–ghế vì ghế đã có vé hợp lệ khác, dữ liệu item hỏng) → **không tự sửa**. Từ Phase 4, MOD-12 tiêu thụ `payment.payment.orphaned` và tự tạo/gộp incident `PAID_NO_TICKET` theo suất diễn (FEAT-RCV-027, BR-RCV-036; [WF-RCV-010](../06-modules/12-adaptive-recovery/workflows.md)) → `recovery.incident.reported`; Operator chỉ xử lý ngoại lệ. Operator xử lý tại SCR-PAY-015. Mọi phase áp dụng cùng quy tắc, khi đến `payment.orphan_resolution_minutes` (60 phút, đề xuất) mà chưa có vé → PAY tự hoàn tiền `TICKET_NOT_ISSUED` cho item thiếu (tự duyệt, hoàn cả phí) → `RESOLVED_COMPENSATED`. Trong lúc chờ: escrow suất diễn của khoản tiền không được settlement.
 5. **Điều tra (MOD-20, Phase 5)** [WF-TTM-006](../06-modules/20-transaction-time-machine/workflows.md): mở hồ sơ điều tra `investigations` (API-TTM-028, nguồn `payment.payment.orphaned`/support case/incident); timeline theo `correlationId` (API-TTM-001/002), phân tích bước lỗi (API-TTM-031), ngữ cảnh/tái dựng trạng thái ghế A12 và đơn tại 20:02:31–20:02:35 (API-TTM-025, API-TTM-005), so sánh với hiện tại (API-TTM-006), xem trace (API-TTM-011), phạm vi ảnh hưởng (API-TTM-032); mô phỏng lại trong sandbox nếu cần ([WF-TTM-008](../06-modules/20-transaction-time-machine/workflows.md)) — **cô lập**, không phát sinh thanh toán/hoàn tiền/vé thật (INV-012). Ghi RCA (API-TTM-033) và kết luận (API-TTM-034) → `ttm.investigation.completed`.
 6. **Chọn phương án xử lý** theo RCA:
    - **(a) Sửa nguyên nhân và phát lại** (lỗi hạ tầng/cấu hình đã khắc phục): phát lại `booking.order.paid` → vé `ISSUED`.
    - **(b) Ghế thay thế** (ghế gốc thực sự đã có vé của người khác — dấu hiệu vi phạm INV-001 cần xử lý như sự cố nghiêm trọng; BR-RCV-036 nhánh 3): MOD-12 lập phương án, giữ ghế mới bằng hold `RECOVERY` (ghế `AVAILABLE → RECOVERY_HOLD`), gửi offer; khách chấp nhận → hold `ACTIVE → CONVERTED`, ghế `RECOVERY_HOLD → SOLD` gắn vào đơn gốc, TKT phát hành vé ghế mới (INV-011: chỉ khi có chấp nhận).
-   - **(c) Hoàn tiền toàn bộ** (khách từ chối, offer hết hạn — mặc định `REFUND` — hoặc không có ghế phù hợp): Phase 2/4 qua refund `TICKET_NOT_ISSUED` của PAY (FEAT-PAY-018) hoặc nhánh hoàn tiền của MOD-12 (FEAT-RCV-017); Phase 5 khi cần điều chỉnh ngoài các nhánh chuẩn: đề xuất giao dịch bù trừ MOD-20 (API-TTM-013, 014) → `ttm.compensation.proposed` → duyệt qua engine MOD-01 (`approval_requests`, `subject_type = TTM_COMPENSATION`, API-ACC-077; BR-TTM-028, SOD-06: người tạo không tự duyệt) → thực thi (API-TTM-016) qua PAY (API-PAY-052): refund `APPROVED → SUCCEEDED` (phí nền tảng được hoàn theo lý do sự cố), đơn `REFUNDED`, ghế `SOLD → AVAILABLE` hoặc `BLOCKED` (`WITHHELD_AFTER_REFUND`) theo `refund_returns_inventory`.
+   - **(c) Hoàn đủ phần của item thiếu** (khách từ chối, offer hết hạn — mặc định `REFUND` — hoặc không có ghế phù hợp): Phase 2/4 qua refund `TICKET_NOT_ISSUED` của PAY (FEAT-PAY-018) hoặc nhánh hoàn tiền của MOD-12 (FEAT-RCV-017); Phase 5 khi cần điều chỉnh ngoài các nhánh chuẩn: đề xuất giao dịch bù trừ MOD-20 (API-TTM-013, 014) → `ttm.compensation.proposed` → duyệt qua engine MOD-01 (`approval_requests`, `subject_type = TTM_COMPENSATION`, API-ACC-077; BR-TTM-028, SOD-06: người tạo không tự duyệt) → thực thi (API-TTM-016) qua PAY (API-PAY-052): refund `APPROVED → SUCCEEDED` (phí nền tảng được hoàn theo lý do sự cố), đơn `PARTIALLY_REFUNDED` hoặc `REFUNDED` theo số item, ghế `SOLD → AVAILABLE` hoặc `BLOCKED` (`WITHHELD_AFTER_REFUND`) theo `refund_returns_inventory`.
 7. **Đóng vòng:** MOD-09 cập nhật support case (`support.case.resolved`) khi nhận `ttm.investigation.completed`/kết quả incident; đóng incident (`recovery.incident.closed`); PAY chuyển `orphan_status` sang `RESOLVED_TICKETED`/`RESOLVED_COMPENSATED` (`payment.payment.orphan_resolved`, nội bộ MOD-08).
 
 ## 4. Sơ đồ tuần tự
@@ -75,7 +99,7 @@ sequenceDiagram
         TKT->>TKT: INSERT tickets ISSUED
         TKT-->>C: Vé đã sẵn sàng
     else Vẫn lỗi
-        PAY->>PAY: Đối soát 15 phút, phát payment.payment.orphaned
+        PAY->>PAY: Phát payment.payment.orphaned khi PAID thiếu vé đến mốc phát hiện
         OB->>RCV: payment.payment.orphaned, incident PAID_NO_TICKET
         OP->>TTM: Timeline, tái dựng trạng thái, trace
         TTM-->>OP: RCA, ttm.investigation.completed
@@ -90,7 +114,7 @@ sequenceDiagram
             RCV-->>C: recovery.offer.sent
             C->>RCV: Chấp nhận
             RCV->>BKG: Hold CONVERTED, ghế mới SOLD gắn đơn gốc
-            BKG->>OB: booking.order.paid phát lại cho item mới
+            BKG->>OB: booking.order.paid với eventId mới cho item thay thế mới
             OB->>TKT: Phát hành vé ghế mới
         end
         OP->>RCV: Đóng incident
@@ -166,7 +190,7 @@ flowchart TD
 
 ## 9. Điểm idempotency
 
-- Phát lại `booking.order.paid`: an toàn nhờ inbox `processed_events(consumer, event_id)` và unique `order_item_id` trên vé hợp lệ (BR-TKT-005). Phát lại dùng **cùng** event id gốc, không sinh event mới cho cùng thay đổi trạng thái.
+- Giao lại `booking.order.paid` cùng eventId chỉ để khôi phục lần xử lý chưa commit. Nếu inbox đã xử lý, không tạo eventId mới để vượt dedupe. Đối chiếu item hiện hành, quyền và vé với TKT. Nếu vẫn thiếu, chuyển Operator xử lý ngoại lệ theo WF15. Chỉ khi phát sinh item thay thế thực sự mới phát eventId mới kèm orderItemId mới và correlationId gốc. Unique theo item và ghế tiếp tục áp dụng.
 - Reconcile API-BKG-018: một run tại một thời điểm (`409 BKG_RECONCILIATION_RUNNING`).
 - Bù trừ MOD-20 → PAY: `Idempotency-Key` gắn `compensationId` + bước; `expectedVersion` chặn thực thi trên trạng thái đã đổi.
 
@@ -182,7 +206,7 @@ flowchart TD
 
 - **INV-002** (mục tiêu khôi phục), **INV-001** (không cấp ghế đã có vé người khác), **INV-004**, **INV-005**, **INV-003**, **INV-011** (đổi ghế chỉ khi khách chấp nhận), **INV-012** (replay cô lập), **INV-013**.
 - BR-BKG-025, BR-BKG-028; BR-PAY-010, BR-PAY-026, BR-PAY-033 (escrow `FROZEN` chặn settlement), BR-PAY-036; BR-RCV-036; BR-TKT-001, BR-TKT-005; BR-TTM-004 (SOD-06), BR-TTM-006, BR-TTM-027, BR-TTM-028.
-- **Còn mở (mâu thuẫn module):** hai bộ hẹn giờ chuyển sang hoàn tiền chồng nhau — PAY `payment.orphan_resolution_minutes` (60 phút, FEAT-PAY-018) và RCV `recovery.paid_no_ticket.resolution_minutes` (30 phút, BR-RCV-036). Đề xuất: khi có incident `PAID_NO_TICKET` mở, PAY hoãn hoàn tiền tự động và để MOD-12 quyết định; cần MOD-08/MOD-12 thống nhất.
+- **Hạn duy nhất cho đơn có payment** — PAY tính từ `orders.paid_at` và lưu mốc tuyệt đối theo chính sách lúc xác nhận. Đề xuất phát hiện phút 10, RCV báo Operator phút 30, PAY kiểm bồi hoàn tại `paid_at + payment.orphan_resolution_minutes` (60 phút). PO cần chốt các giá trị. Mở incident, giao lại và restart không đặt lại hạn. Tại hoặc sau hạn, khóa theo item và kiểm tra lại nguồn TKT trước khi duyệt hoàn. RCV không tự chi, không kéo dài hạn. Chỉ đóng sau bằng chứng vé hợp lệ hoặc hoàn thành công của từng item.
 
 ## 12. Liên kết
 
@@ -194,3 +218,9 @@ flowchart TD
 | Màn hình | SCR-BKG-008, SCR-PAY-010, SCR-PAY-015, SCR-RCV-003, SCR-RCV-008, SCR-TTM-001, SCR-TTM-002, SCR-TTM-004, SCR-TTM-006, SCR-TTM-007, SCR-TTM-010, SCR-TTM-011, SCR-TKT-011, SCR-TKT-021, SCR-TKT-023 |
 | Permission | PERM-BKG-012 `booking.reconcile`, PERM-TTM-002 `transaction.search`, PERM-TTM-012 `compensation.create`, PERM-TTM-013 `compensation.approve`, PERM-TTM-014 `compensation.execute`, PERM-TTM-023 `investigation.manage`, PERM-PAY-007 `payment.recover`, PERM-PAY-035 `payment.orphan.resolve` |
 | Luồng kề | [WF-GEN-013](wf13-payment-ticket-issuance.md), [WF-GEN-014](wf14-late-payment-after-hold-expiry.md), [WF-GEN-029](wf29-transaction-trace-complaint.md) |
+
+## Tiêu chí đóng sự cố
+
+- Kiểm thử trước, đúng và sau hạn, cả khi worker dừng rồi chạy lại. Khóa điều phối theo item qua BKG, TKT và PAY cùng Unit of Work khi quyết định phát hoặc bồi hoàn. Kiểm quyền và trạng thái ngay trước commit, rollback lần phát đang dở nếu quyết định hoàn đã commit. Vé hợp lệ đã commit thắng yêu cầu bồi hoàn do thiếu vé. Quyết định hoàn đã commit chặn phát. Không gọi provider trong khóa. Với đơn hai item, một đã có vé, chỉ hoàn item còn thiếu. Đối soát lại trạng thái trước khi gửi thông báo.
+- Đơn 0 đồng, có và không có voucher, thử cả vé mời. Sau khi hết lượt tự phục hồi, giữ quyền và chuyển Operator. Nếu vé tới muộn, kiểm đúng chủ và đủ item, đóng một lần, giữ nguyên redemption. Không tạo payment, refund hay bút toán. Nếu vẫn không thể phát, giữ case mở, báo Operator trước giờ diễn và tiếp tục đối soát sau suất.
+- **Cần PO quyết định** thẩm quyền, hạn xử lý và quyền lợi khi không thể cấp vé miễn phí. Khuyến nghị giữ quyền đến khi có quyết định được duyệt. Nếu PO cho thu hồi, chỉ sau khi có quy tắc chuyển trạng thái và quyền hợp lệ mới cho phép vô hiệu quyền, trả đúng ghế và phục hồi lượt voucher đủ điều kiện một lần theo redemption. Thử thao tác lặp và vé tới đồng thời. Chưa cho phép tự động hủy quyền.

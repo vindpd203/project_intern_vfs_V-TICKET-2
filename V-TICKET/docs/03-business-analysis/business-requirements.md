@@ -28,7 +28,7 @@
 | BRQ-005 | Ghế được giữ tạm thời có thời hạn (mặc định 5 phút) để khách thanh toán; hết hạn tự trả ghế về bán | Customer, Organizer | Phase 2 | BKG | Không có ghế bị "treo" quá TTL + thời gian ân hạn |
 | BRQ-006 | Mỗi đơn tối đa 6 vé (mặc định, cấu hình theo sự kiện), chỉ một suất diễn/đơn | Organizer | Phase 2 | BKG | Giới hạn được áp dụng phía server 100% (INV-014) |
 | BRQ-007 | Thanh toán (mô phỏng) an toàn, không trừ tiền hai lần khi khách bấm lại hoặc mạng chập chờn | Customer, Accountant | Phase 2 | PAY | 0 đơn có hơn một payment `SUCCEEDED` (INV-004) |
-| BRQ-008 | Phát hành vé điện tử có mã QR ngay sau thanh toán; khách xem vé trong tài khoản | Customer | Phase 2 | TKT | Mỗi ghế `SOLD` có đúng một vé hợp lệ (INV-002) |
+| BRQ-008 | Yêu cầu phát hành vé QR ngay khi đơn chuyển PAID, kể cả đơn 0 đồng; khách xem vé trong tài khoản | Customer | Phase 2 | TKT | Luôn chặn vé trùng. Mỗi ghế `SOLD` có đúng một vé khi hoàn tất phát hành, thiếu vé chuyển WF15 (INV-002) |
 | BRQ-009 | Nhân viên soát vé xác minh vé tại cổng được phân công, mỗi vé chỉ vào cửa một lần | Staff, Organizer | Phase 2 | TKT | Không có vé check-in thành công hai lần (INV-006) |
 | BRQ-010 | Khách yêu cầu hoàn vé theo chính sách sự kiện; hoàn tiền vượt ngưỡng cần Kế toán duyệt | Customer, Accountant | Phase 2 (hoàn vé đơn lẻ) | PAY, BKG, TKT | Tổng hoàn ≤ tổng đã trả (INV-005); vé bị thu hồi khi hoàn |
 | BRQ-011 | Khi hủy sự kiện/suất diễn, hoàn tiền hàng loạt cho toàn bộ đơn liên quan (mục tiêu nghiên cứu 10.000 giao dịch/lô) | Organizer, Accountant, Customer | Phase 2 (hủy suất chưa có sự cố); Phase 4 (qua MOD-12) | PAY, EVT | Không hoàn trùng, không bỏ sót đơn; lô có thể chạy lại an toàn |

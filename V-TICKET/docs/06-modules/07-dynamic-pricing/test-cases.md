@@ -51,7 +51,7 @@
 | TC-PRC-045 | Recovery | Job giá động chết giữa chừng | — | Kill sau khi tính, trước commit; chạy lại; bỏ 6 chu kỳ | Không bản ghi trùng; chạy lại cho cùng kết quả; sau trễ chỉ đổi 1 bước | EC-PRC-015 | Chưa chạy |
 | TC-PRC-046 | Performance | Thời gian thêm vào tạo hold | 6 ghế/hold, 1.000 hold/s (target) | Đo `lockPrices` | Ghi p50/p95 so với mục tiêu ≤ 5 ms p95 (target) | FEAT-PRC-006 | Chưa chạy |
 | TC-PRC-047 | Performance | Job tính lại cho performance 50.000 ghế (target) | 20 tier DYNAMIC | Chạy job | Ghi thời gian; mục tiêu ≤ 1 s (target) | FEAT-PRC-002 | Chưa chạy |
-| TC-PRC-048 | Integration | Hoàn một phần có giảm ORDER | Đơn 3 vé, giảm ORDER 100.000 | Hoàn 1 vé (PAY) | Hoàn `paid_amount` của item (đã trừ phần phân bổ) | BR-PRC-029, EC-PRC-014 | Chưa chạy |
+| TC-PRC-048 | Integration | Hoàn một phần có giảm ORDER | Đơn 3 vé, giảm ORDER 100.000 | Hoàn 1 vé (PAY) | Hoàn final_amount sau khi loại phí không được hoàn theo BR-PAY-020 của item (đã trừ phần phân bổ) | BR-PRC-029, EC-PRC-014 | Chưa chạy |
 | TC-PRC-049 | Boundary | Làm tròn số nguyên | 3 vé 333.333 ₫, giảm 10% ORDER | Tính | Σ discount item = floor(10% × tổng), largest-remainder; không float | BR-PRC-028, EC-PRC-016 | Chưa chạy |
 | TC-PRC-050 | Business rule | Không tính giá khi SALES_PAUSED | Performance SALES_PAUSED | Job chạy | Bỏ qua | BR-PRC-008, AC-PRC-028 | Chưa chạy |
 | TC-PRC-051 | Business rule | Không cá nhân hóa giá | 2 khách khác hạng, khác thiết bị | Đọc giá cùng thời điểm; test kiến trúc pipeline | Cùng list price; pipeline không nhận user context | BR-PRC-009, AC-PRC-003 | Chưa chạy |
@@ -78,7 +78,7 @@
 | TC-PRC-072 | Business rule | Nhu cầu theo khu đủ mẫu | `minSamples` 20 | Khu A 50 lượt, khu B 5 lượt | A có hệ số; B = 1,0 | BR-PRC-037, AC-PRC-046 | Chưa chạy |
 | TC-PRC-073 | Business rule | Giảm khu bán chậm chạm sàn | Max 20%, bước 5%, sàn 850.000, giá 1.000.000 | 5 chu kỳ dưới ngưỡng; rồi hồi phục | 950.000 → 900.000 → 855.000 → 850.000 (`CAPPED`); gỡ giảm chỉ khi vượt ngưỡng + biên | BR-PRC-038, EC-PRC-024, AC-PRC-047 | Chưa chạy |
 | TC-PRC-074 | Business rule | Đơn đã xác nhận không đổi giá | Đơn PAID | Publish phiên bản mới, kích hoạt chính sách mới, MOD-02 đổi khuyến mãi | `order_items` và ảnh chụp không đổi | BR-PRC-039, AC-PRC-048 | Chưa chạy |
-| TC-PRC-075 | Integration | Hoàn tiền theo ảnh chụp | Đơn 3 vé, giá hiện hành đã tăng | Hoàn 1 vé (MOD-08) | Số tiền hoàn = `paid_amount` của item trong ảnh chụp | BR-PRC-029, BR-PRC-039, EC-PRC-025, AC-PRC-048 | Chưa chạy |
+| TC-PRC-075 | Integration | Hoàn tiền theo ảnh chụp | Đơn 3 vé, giá hiện hành đã tăng | Hoàn 1 vé (MOD-08) | Cơ sở hoàn theo BR-PAY-020 là final_amount trừ phí không hoàn của item trong ảnh chụp | BR-PRC-029, BR-PRC-039, EC-PRC-025, AC-PRC-048 | Chưa chạy |
 | TC-PRC-076 | Negative | Ảnh chụp bất biến | Lock CONSUMED | UPDATE `snapshot` bằng role ứng dụng | Trigger từ chối | BR-PRC-040, AC-PRC-049 | Chưa chạy |
 | TC-PRC-077 | Integration | Phí trước thanh toán khớp đơn | Hold 2 ghế, voucher, chính sách phí MOD-08 | Báo giá rồi tạo đơn; lặp lại khi đổi phí ở giữa | Lần 1: tổng khớp; lần 2: 409 `PRC_QUOTE_STALE` + breakdown mới | BR-PRC-041, EC-PRC-026, AC-PRC-050 | Chưa chạy |
 | TC-PRC-078 | Negative | Thiếu lý do thay đổi giá | Suất ON_SALE | Publish thay phiên bản không có `changeReason` | 422 `PRC_REASON_REQUIRED` | BR-PRC-042, AC-PRC-051 | Chưa chạy |
@@ -91,6 +91,7 @@
 | TC-PRC-085 | Concurrency | Job chính sách chạy cùng lúc publish/kích hoạt | Chính sách ACTIVE | Publish phiên bản bảng giá và kích hoạt chính sách mới đồng thời với job | Advisory lock theo performance tuần tự hóa; không có hai dòng `price_history` cho cùng điểm giá trong một chu kỳ | BR-PRC-036 | Chưa chạy |
 | TC-PRC-086 | Performance | Phân giải giá cho 50.000 ghế (target) | Bảng có ZONE + ROW + 5.000 SEAT | Dựng bảng giá ghế cho tô màu sơ đồ | Ghi thời gian; mục tiêu ≤ 200 ms (target) | FEAT-PRC-015, B-PRC-6 | Chưa chạy |
 | TC-PRC-087 | Performance | Job chính sách có khu | 20 hạng × 10 khu, đủ 6 strategy | Chạy job một performance | Ghi thời gian; mục tiêu ≤ 2 s (target) | FEAT-PRC-017, B-PRC-7 | Chưa chạy |
+| TC-PRC-088 | Recovery | PRC lỗi hoặc khóa giá thất bại khi tạo hold (VT-AUDIT-092) | Ghế `AVAILABLE`, khách đã xem giá phiên bản A; tiêm lỗi vào `PricingService.lockPrices` (ném lỗi hạ tầng, không phải `PriceChangedError`) hoặc PRC không sẵn sàng; bật cả định giá động và tắt định giá động (giá tĩnh vẫn phải khóa) | Gọi tạo hold (API-BKG-020) với `Idempotency-Key` K | Transaction BKG ROLLBACK toàn bộ: không `seat_holds`/`seat_hold_items`, ghế vẫn `AVAILABLE`, không `price_locks`, không outbox `booking.hold.created`; trả lỗi 5xx có `Retry-After` (không bao giờ 201 khi chưa có khóa giá); giá **không** bị đổi âm thầm sang giá khác, `priceVnd` của client vẫn bị bỏ qua; gửi lại cùng K sau khi PRC phục hồi → hold mới theo giá hiện hành nếu khác phiên bản A thì 409 `PRC_PRICE_CHANGED` kèm giá mới và khách phải xác nhận lại. Mã lỗi riêng cho ca này chưa chốt (NEEDS_DECISION) | FEAT-PRC-006, BR-PRC-005, BR-PRC-006, INV-010, AC-PRC-012, module-dependencies (BKG → PRC: lỗi khóa rollback) | Chưa chạy |
 
 ## Bao phủ theo loại
 
@@ -103,6 +104,18 @@
 | Business rule | 006, 010, 011, 012, 015, 016, 018, 019, 025, 032, 033, 034, 035, 036, 038, 039, 042, 050, 051, 052, 054, 061, 062, 067, 068, 070, 072, 073, 074, 079, 081, 082 |
 | Integration | 027, 028, 041, 048, 057, 064, 065, 075, 077 |
 | Concurrency | 024, 044, 059, 085 |
-| Recovery | 022, 029, 045, 060, 080 |
+| Recovery | 022, 029, 045, 060, 080, 088 |
 | Performance | 040, 046, 047, 086, 087 |
 | Deprecated (ADR-014) | 031, 043 |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-028 | NFR-046, NFR-047 | Áp đồng thời voucher gần hết ngân sách khi có 15 khuyến mãi, tạo chương trình thứ 16 | p95 báo giá ≤ 200 ms, từ chối chương trình thứ 16, không vượt lượt hay ngân sách | Planned |
+
+### Mở rộng tích hợp BR-PRC-029 và INV-010
+
+Giữ ghế A1 và khu Z quantity 2. Với hai dòng hold H1 và H2 phải có đúng ba khóa (H1,1), (H2,1), (H2,2). Đảo thứ tự response, áp voucher rồi tạo ba order_items, mỗi khóa gắn đúng một item và còn ACTIVE tới khi hold CONVERTED. Lặp cùng key không thêm khóa. Thiếu (H2,2) phải rollback, không thu hai vé khi mới khóa một giá. Khi hoàn riêng vé thứ hai của Z chỉ xét phần phí tương ứng lý do theo BR-PAY-020. Tên paidAmountVnd của API-PRC-036 ánh xạ final_amount, đã gồm phí.

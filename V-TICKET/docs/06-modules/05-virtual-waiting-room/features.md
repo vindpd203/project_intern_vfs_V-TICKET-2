@@ -391,7 +391,7 @@ Liên quan mục dùng chung (spec v2 §V) và luồng §VI:
 | Actor | System (WRM, Notification Center MOD-14); Customer, Guest (người nhận) |
 | Điều kiện trước | Entry vừa `ADMITTED` (hoặc `SKIPPED`, hoặc chạm ngưỡng cảnh báo chờ tối đa); template của WRM đã đăng ký ở MOD-14 |
 | Điều kiện sau | Mỗi cặp (entry, loại thông báo) tạo tối đa một thông báo ở MOD-14 (khóa chống trùng `entryId:templateCode`); trạng thái gửi do MOD-14 theo dõi |
-| Input | Payload event: `entryId`, `userId?`, `performanceId`, `eventTitle`, `performanceStartsAt`, `tokenExpiresAt`, `deepLink` (`/events/{eventId}/performances/{performanceId}/queue/admitted`) |
+| Input | Payload event: `entryId`, `userId?`, `performanceId`, `eventTitle`, `performanceStartsAt`, `tokenExpiresAt`, `deepLink` (`/events/{eventSlug}/performances/{performanceId}/queue/admitted`) |
 | Output | Thông báo in-app/push/email/SMS mô phỏng; WS `queue.admitted` |
 | Business Rules | BR-WRM-005, BR-WRM-023 |
 | Main Flow | 1. Tick commit `ADMITTED` + outbox `queue.entry.admitted` → 2. Publisher đẩy WS `queue.admitted` → 3. Outbox relay giao event cho Notification Center → 4. MOD-14 đọc tùy chọn nhận thông báo (MOD-01), render `WRM_TURN_ARRIVED` → 5. Gửi; khách bấm deep link về SCR-WRM-002 |

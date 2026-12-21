@@ -14,16 +14,16 @@
 | Trigger | Customer bấm "Tiếp tục" trên SCR-BKG-002 sau khi giữ ghế thành công (checkout nhiều bước [WF-BKG-011](../06-modules/04-booking-engine/workflows.md)) |
 | Input | `holdId`, danh sách mã voucher (0..n), thông tin người tham dự cho từng ghế, header `Idempotency-Key` |
 | Điều kiện trước | Hold `ACTIVE` của chính user, còn ≥ `order.min_remaining_seconds` (15 s, BR-BKG-012), chưa gắn đơn (`orders.hold_id` unique); `price_locks` `ACTIVE` cho mọi item; voucher (nếu dùng) thuộc chương trình đang hiệu lực của sự kiện |
-| Kết quả / điều kiện sau | `orders` `PENDING_PAYMENT` với `total_amount = Σ list_price − Σ discount + Σ fee ≥ 0` (INV-010); `order_items` có `list_price`, `discount_amount`, `paid_amount`; `orders.expires_at = seat_holds.expires_at`; `voucher_redemptions` `RESERVED`. Ghế vẫn `HELD`; hold vẫn `ACTIVE` (không gia hạn) |
+| Kết quả / điều kiện sau | `orders` `PENDING_PAYMENT` với `total_amount = Σ unit_price − Σ discount + Σ fee ≥ 0` (INV-010); `order_items` có `unit_price`, `discount_amount`, `final_amount`; `orders.expires_at = seat_holds.expires_at`; `voucher_redemptions` `RESERVED`. Ghế vẫn `HELD`; hold vẫn `ACTIVE` (không gia hạn) |
 | Phase | Phase 2 — dùng **lát cắt tối thiểu** của MOD-07: bảng giá tĩnh + snapshot giá, voucher cơ bản (giảm %/số tiền, giới hạn lượt). Chương trình khuyến mãi được **cấu hình** ở MOD-02 từ Phase 1 (FEAT-EVT-032) và **áp dụng** từ Phase 2 (quyết định D19). Tổ hợp ưu đãi phức tạp, giá nhóm, định giá động: Phase 4 cùng MOD-07 đầy đủ ([spec-v2-mapping.md §2](../04-requirements/spec-v2-mapping.md)) |
 
 ## 2. Các bước chính
 
-1. **Báo giá xem trước (tùy chọn).** SCR-BKG-002 hiển thị giá từng ghế theo `price_locks` và ô nhập mã; PRC báo giá thử qua API-PRC-010 (không ghi bộ đếm).
+1. **Báo giá xem trước (tùy chọn).** SCR-BKG-002 hiển thị giá từng đơn vị vé theo `price_locks` và ô nhập mã; PRC báo giá thử qua API-PRC-010 (không ghi bộ đếm).
 2. **Gửi tạo đơn** API-BKG-009 với `Idempotency-Key`, `holdId`, `voucherCodes[]` (tùy chọn). Sau đó khách có thể nhập thông tin người tham dự (API-BKG-026, FEAT-BKG-024), thêm/bỏ voucher (API-BKG-027/028, FEAT-BKG-025) và xác nhận (API-BKG-029, FEAT-BKG-026) — mỗi bước một transaction với `If-Match`, giá đổi → `409 BKG_PRICE_CHANGED` ([WF-BKG-011](../06-modules/04-booking-engine/workflows.md)).
 3. **Kiểm tra hold (BKG):** thuộc user, `ACTIVE`, còn ≥ 15 giây, chưa có đơn; hold quá hạn → expire inline và trả `409 BKG_HOLD_EXPIRED`.
 4. **Một transaction BKG** (PRC chạy trong transaction của BKG, thứ tự khóa promotion → voucher):
-   1. Đọc giá đã khóa (`price_locks`); giá client gửi bị bỏ qua (BR-BKG-006, BR-PRC-001).
+   1. Đọc giá đã khóa (`price_locks`), kiểm đủ các cặp (holdItemId, unitIndex) từ 1 đến quantity, kể cả khu đứng và hạng FREE theo [API-PRC-023](../06-modules/07-dynamic-pricing/api-specification.md). Ghép từng cặp với một orderItemId, không dùng zoneInventoryId làm khóa duy nhất. giá client gửi bị bỏ qua (BR-BKG-006, BR-PRC-001).
    2. `applyOffers(tx, {orderId, holdId, userId, codes})` (API-PRC-024): đọc giới hạn từ `promotions`/`vouchers` của MOD-02 (chỉ đọc), lọc ứng viên theo phạm vi sự kiện/suất diễn/hạng vé, thời hạn, điều kiện kết hợp; `UPDATE pricing_usage_counters` **có điều kiện** không vượt giới hạn lượt/số lượng/ngân sách (BR-PRC-015, BR-PRC-025); INSERT `voucher_redemptions` `RESERVED`; phân bổ giảm giá xuống từng item ([WF-PRC-004](../06-modules/07-dynamic-pricing/workflows.md)).
    3. Tính phí dịch vụ theo chính sách phí của MOD-08 (`FeeCalculator`, BR-PAY-019), snapshot `orders.fee_amount`, `fee_policy_version`; PRC gắn ảnh chụp giá bất biến vào đơn (`attachOrderSnapshot`, API-PRC-023, FEAT-PRC-020, [WF-PRC-010](../06-modules/07-dynamic-pricing/workflows.md)).
    4. Tính `total_amount`, chặn âm (INV-010, BR-PRC-022). INSERT `orders` `PENDING_PAYMENT`, `order_items` (một item mỗi `performance_seat_id`), outbox `booking.order.created`, `idempotency_records`.
@@ -50,7 +50,7 @@ sequenceDiagram
     BKG->>EVT: Đọc event_policies
     BKG->>DB: BEGIN
     BKG->>PRC: applyOffers trong transaction
-    PRC->>DB: Đọc price_locks; đọc promotions, vouchers của EVT (chỉ đọc)
+    PRC->>DB: Đọc price_locks, đọc promotions, vouchers của EVT (chỉ đọc)
     PRC->>DB: UPDATE pricing_usage_counters có điều kiện, INSERT voucher_redemptions RESERVED
     PRC-->>BKG: Breakdown theo item, mã bị từ chối
     BKG->>PAY: Tính phí theo fee policy
@@ -113,7 +113,7 @@ flowchart TD
 
 | Bảng (module sở hữu) | Thay đổi |
 |---|---|
-| `orders`, `order_items` (BKG) | INSERT `PENDING_PAYMENT`; `fee_amount`, `fee_policy_version`, `list_price`, `discount_amount`, `paid_amount`, `expires_at` |
+| `orders`, `order_items` (BKG) | INSERT `PENDING_PAYMENT`; `fee_amount`, `fee_policy_version`, `unit_price`, `discount_amount`, `final_amount`, `expires_at` |
 | `price_locks` (PRC) | Đọc (giữ `ACTIVE`; `consumeLocks` khi hold `CONVERTED` ở WF-GEN-013) |
 | `promotions`, `vouchers` (EVT) | Chỉ đọc giới hạn cấu hình; **không** ghi (D18) |
 | `pricing_usage_counters` (PRC) | UPDATE có điều kiện lượt/số lượng/ngân sách trong transaction tạo đơn; trả lại khi redemption `RELEASED`/`REVERSED` |
@@ -152,7 +152,7 @@ flowchart TD
 - **INV-010** tổng tiền tính phía server, ≥ 0; **INV-014** một đơn một suất diễn; **INV-001** không đổi trong luồng này (ghế vẫn thuộc hold).
 - BR-BKG-006, 011, 012, 013, 016, 026; BR-PRC-001, 005, 014, 015, 016, 021, 022, 023, 025, 028, 029, 039, 040, 041; BR-PAY-019.
 - Bộ đếm lượt dùng thuộc PRC (`pricing_usage_counters`), EVT chỉ cấu hình — quyết định D18 (thay ghi chú mâu thuẫn bản trước). Đơn 0 đồng không qua thanh toán — quyết định D7.
-- **Mâu thuẫn ghi nhận:** `promotions`/`vouchers` thuộc MOD-02 theo [domain-model.md §2](../08-system-design/domain-model.md), nhưng [WF-PRC-004](../06-modules/07-dynamic-pricing/workflows.md) cập nhật bộ đếm `quantity_used`/`redeemed_count` trên hai bảng này. Phương án: (a) chuyển bộ đếm sang bảng của PRC (ví dụ tổng hợp từ `voucher_redemptions`); (b) EVT cung cấp port tăng bộ đếm trong cùng transaction. Chưa chốt.
+- D18 phân quyền ghi bộ đếm cho PRC trong `pricing_usage_counters`. EVT giữ cấu hình khuyến mãi và voucher. Đối chiếu [ánh xạ v2](../04-requirements/spec-v2-mapping.md).
 
 ## 11. Liên kết
 

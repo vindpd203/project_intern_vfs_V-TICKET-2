@@ -1,6 +1,6 @@
 # MOD-14 OPS — Features
 
-> 29 chức năng của Infrastructure & DevOps (15 từ vòng 1, 14 bổ sung theo [đặc tả v2](../../04-requirements/product-specification-v2.md) mục M14 và chức năng dùng chung §V.1 Notification Center). Mọi chức năng: **⬜ Not Started (Planned)**.
+> 29 chức năng của Infrastructure & DevOps (15 từ vòng 1, 14 bổ sung theo [đặc tả v2](../../04-requirements/product-specification-v2.md) mục M14 và chức năng dùng chung §V.1 Notification Center). FEAT-OPS-001..004, 008, 011 đang triển khai một phần (Sprint 1 lát cắt dọc, [CI](../../16-devops/ci-cd.md)). Migration dùng runner SQL tự viết theo ADR-015/ADR-022 (Accepted).
 > Ưu tiên ghi theo **Phase** của lộ trình 5 phase ([spec-v2-mapping §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)): MOD-14 có phần **cơ bản ở Phase 1** và được **hoàn thiện ở Phase 5**; mỗi FEAT ghi rõ lát cắt theo phase.
 > FR tương ứng: `FR-OPS-NNN` ↔ `FEAT-OPS-NNN` (cùng số), tổng hợp tại [functional-requirements.md](../../04-requirements/functional-requirements.md).
 > Chi tiết cấu hình nền tảng nằm ở [16-devops](../../16-devops/); file này mô tả năng lực và yêu cầu.
@@ -22,7 +22,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 | 14.1 | Database Indexing | FEAT-OPS-004 | Mở rộng |
 | 14.1 | Caching | FEAT-OPS-005 | Đã có |
 | 14.1 | Message Queue | FEAT-OPS-006 | Đã có |
-| 14.1 | Background Worker | FEAT-OPS-007 | Đã có |
+| 14.1 | Background Worker | FEAT-OPS-007 (job trong process `api` — Proposed, ADR-018; `worker` riêng là đường nâng cấp) | Đã có |
 | 14.1 | Scheduled Jobs | FEAT-OPS-007 (cron singleton, `job_schedules`) | Đã có |
 | 14.1 | Object Storage | FEAT-OPS-017 | Mới |
 | 14.2 | Tự động kiểm tra source code | FEAT-OPS-003 | Đã có |
@@ -80,17 +80,17 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 
 | FEAT | Tên | Phase | Status |
 |---|---|---|---|
-| FEAT-OPS-001 | Environment Management (+ quản lý secrets) | Phase 1 → Phase 5 (rotate secret theo lịch) | ⬜ Not Started (Planned) |
-| FEAT-OPS-002 | Docker | Phase 1 | ⬜ Not Started (Planned) |
-| FEAT-OPS-003 | CI/CD | Phase 1 (CI) → Phase 2 (E2E, deploy staging) → Phase 5 (deploy demo, rollback) | ⬜ Not Started (Planned) |
-| FEAT-OPS-004 | Database Migration Strategy (+ indexing) | Phase 1 → Phase 2 (rà soát index bảng nóng) | ⬜ Not Started (Planned) |
+| FEAT-OPS-001 | Environment Management (+ quản lý secrets) | Phase 1 → Phase 5 (rotate secret theo lịch) | 🔄 In Progress |
+| FEAT-OPS-002 | Docker | Phase 1 | 🔄 In Progress |
+| FEAT-OPS-003 | CI/CD | Phase 1 (CI) → Phase 2 (E2E, deploy staging) → Phase 5 (deploy demo, rollback) | 🔄 In Progress |
+| FEAT-OPS-004 | Database Migration Strategy (+ indexing) | Phase 1 → Phase 2 (rà soát index bảng nóng) | 🔄 In Progress (TASK-031a: runner + `0001`, `0002`; test/shared) |
 | FEAT-OPS-005 | Cache Strategy | Phase 2 (in-process + ETag) → Phase 5 (Redis nếu ADR-008) | ⬜ Not Started (Planned) |
 | FEAT-OPS-006 | Message Queue | Phase 1 | ⬜ Not Started (Planned) |
 | FEAT-OPS-007 | Background Jobs | Phase 1 | ⬜ Not Started (Planned) |
-| FEAT-OPS-008 | Logging | Phase 1 | ⬜ Not Started (Planned) |
+| FEAT-OPS-008 | Logging | Phase 1 | 🔄 In Progress (TASK-089b: `X-Request-Id`, log JSON che PII; chưa pino, chưa Loki) |
 | FEAT-OPS-009 | Metrics | Phase 2 | ⬜ Not Started (Planned) |
 | FEAT-OPS-010 | Tracing | Phase 5 | ⬜ Not Started (Planned) |
-| FEAT-OPS-011 | Health Check | Phase 1 | ⬜ Not Started (Planned) |
+| FEAT-OPS-011 | Health Check | Phase 1 | 🔄 In Progress (TASK-089a: API-OPS-001/002 Implemented; API-OPS-003 Planned) |
 | FEAT-OPS-012 | Alerting | Phase 2 (rule severity P1) → Phase 5 (đầy đủ) | ⬜ Not Started (Planned) |
 | FEAT-OPS-013 | Backup (+ quản lý phiên bản dữ liệu) | Phase 2 (`pg_dump`) → Phase 5 (PITR, `VERIFIED`, object lock) | ⬜ Not Started (Planned) |
 | FEAT-OPS-014 | Restore | Phase 5 | ⬜ Not Started (Planned) |
@@ -122,7 +122,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Input:** Biến môi trường (danh mục: [validations.md §1](validations.md#1-biến-môi-trường)), secret.
 - **Output:** Stack đang chạy; log khởi động in `APP_ENV`, git SHA, phiên bản schema.
 - **Business Rules:** BR-OPS-001, BR-OPS-002, BR-OPS-003, BR-OPS-023.
-- **Main Flow:** 1) Copy `.env.example` → `.env`. 2) `docker compose up`. 3) Service `migrate` chạy `prisma migrate deploy`. 4) Seed theo `APP_ENV`. 5) API/worker validate cấu hình bằng schema Zod, khởi động.
+- **Main Flow:** 1) Copy `.env.example` → `.env`. 2) `docker compose up`. 3) Service `migrate` chạy bước áp dụng migration. 4) Seed theo `APP_ENV`. 5) `api` (kèm job nền — Proposed, ADR-018) validate cấu hình bằng schema Zod, khởi động.
 - **Alternative Flow:** Chạy kèm profile `observability` hoặc `redis` (khi ADR-008 chấp nhận); môi trường `test` dựng bằng Testcontainers thay vì Compose.
 - **Exception Flow:** Thiếu/sai biến → process thoát mã ≠ 0, log liệt kê **tên** biến lỗi (không in giá trị); seed perf-lab trỏ nhầm DB demo → bị chặn bởi kiểm tra `APP_ENV` của DB đích.
 - **Validation:** [validations.md §1](validations.md#1-biến-môi-trường).
@@ -132,20 +132,20 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** FEAT-OPS-002, FEAT-OPS-004.
 - **Phase:** Phase 1 (env, Compose, validate cấu hình, danh mục secret) → Phase 5 (rotate secret theo lịch, diễn tập lộ secret).
 - **Acceptance Criteria:** AC-OPS-001, AC-OPS-033.
-- **Mở rộng theo đặc tả v2 §14.4 (Quản lý secrets):** Danh mục secret trong repo (chỉ tên, môi trường, người giữ, chu kỳ rotate — không chứa giá trị): `JWT_ACCESS_SECRET`/khóa ký JWT, khóa ký admission token phòng chờ (BR-WRM-013), khóa ký QR vé (`ticket_signing_keys` của MOD-09 — OPS chỉ cung cấp nơi lưu bí mật gốc), mật khẩu DB role, credential object storage, SMTP. Rotate định kỳ ≤ 90 ngày (đề xuất) và **ngay lập tức** khi nghi lộ; khóa ký dùng `kid` để khóa cũ còn xác minh được đến khi token cuối cùng ký bằng nó hết hạn. Secret `demo` chỉ `infra-admin` đọc (GitHub Environment secrets / Docker secrets). BR-OPS-040; UC-OPS-019; US-OPS-027; AC-OPS-033.
-- **Implementation Status:** ⬜ Not Started (Planned).
+- **Mở rộng theo đặc tả v2 §14.4 (Quản lý secrets):** Danh mục secret trong repo (chỉ tên, môi trường, người giữ, chu kỳ rotate — không chứa giá trị): `JWT_PRIVATE_KEY` (khóa riêng ES256 ký JWT, ADR-011; bắt buộc ở `staging`/`demo`, thiếu → không khởi động — code hiện còn cho phép khóa tạm, [validations §1](validations.md#1-biến-môi-trường)), khóa ký admission token phòng chờ (BR-WRM-013), khóa ký QR vé (`ticket_signing_keys` của MOD-09 — OPS chỉ cung cấp nơi lưu bí mật gốc), mật khẩu DB role, credential object storage, SMTP. Rotate định kỳ ≤ 90 ngày (đề xuất) và **ngay lập tức** khi nghi lộ; khóa ký dùng `kid` để khóa cũ còn xác minh được đến khi token cuối cùng ký bằng nó hết hạn. Secret `demo` chỉ `infra-admin` đọc (GitHub Environment secrets / Docker secrets). BR-OPS-040; UC-OPS-019; US-OPS-027; AC-OPS-033.
+- **Implementation Status:** 🔄 In Progress (khung tại a73d047, chưa nghiệm thu).
 
 ## FEAT-OPS-002 — Docker (Đóng gói container)
 
-- **Mô tả:** Dockerfile multi-stage cho Backend (một image, hai entrypoint `api` và `worker`) và Frontend (build tĩnh phục vụ bởi Nginx); Docker Compose với profile theo môi trường.
-- **Mục đích:** Cùng một image chạy từ CI đến demo; API và worker luôn cùng phiên bản code.
+- **Mô tả:** Dockerfile multi-stage cho Backend (một image, entrypoint `api` gồm job nền và outbox relay — Proposed, ADR-018; entrypoint `worker` chỉ thêm khi đạt điều kiện tách) và Frontend (build tĩnh phục vụ bởi Nginx); Docker Compose với profile theo môi trường.
+- **Mục đích:** Cùng một image chạy từ CI đến demo; API và job nền luôn cùng phiên bản code.
 - **Actor:** `developer`, `ci-bot`.
 - **Điều kiện trước:** Backend/Frontend đã được khởi tạo (chưa có).
 - **Điều kiện sau:** Image chạy user không phải root, có `HEALTHCHECK`, tag bằng git SHA.
 - **Input:** Mã nguồn, lockfile.
 - **Output:** Image `ghcr.io/<owner>/vticket-backend:<sha>`, `ghcr.io/<owner>/vticket-frontend:<sha>`.
 - **Business Rules:** BR-OPS-002, BR-OPS-004.
-- **Main Flow:** 1) Stage `deps` cài dependency theo lockfile. 2) Stage `build` biên dịch TypeScript, `prisma generate`. 3) Stage `runtime` chỉ chứa `dist/`, `node_modules` production, `prisma/`. 4) Compose khởi động `api`, `worker`, `web`, `postgres`.
+- **Main Flow:** 1) Stage `deps` cài dependency theo lockfile. 2) Stage `build` biên dịch TypeScript, đóng gói SQL. 3) Stage `runtime` chỉ chứa `dist/`, `node_modules` production, `db/`. 4) Compose khởi động `api`, `web`, `postgres` (`worker` chỉ khi đã tách — ADR-018 Proposed).
 - **Alternative Flow:** Local dùng bind mount + hot reload thay vì image runtime.
 - **Exception Flow:** Build fail do lockfile lệch → CI dừng; image có lỗ hổng CRITICAL (Trivy) → không được push lên tag `main`.
 - **Validation:** Không dùng tag `latest` cho image deploy; base image pin theo digest.
@@ -155,7 +155,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** Khởi tạo Backend/Frontend (TASK thuộc [product-backlog.md](../../17-planning/product-backlog.md)).
 - **Phase:** Phase 1.
 - **Acceptance Criteria:** AC-OPS-002.
-- **Implementation Status:** ⬜ Not Started (Planned). Chi tiết: [docker.md](../../16-devops/docker.md).
+- **Implementation Status:** 🔄 In Progress (khung tại a73d047, chưa nghiệm thu). Chi tiết: [docker.md](../../16-devops/docker.md).
 
 ## FEAT-OPS-003 — CI/CD
 
@@ -177,22 +177,22 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** FEAT-OPS-002, FEAT-OPS-004.
 - **Phase:** Phase 1 (lint, typecheck, unit, integration Testcontainers, build, Docker image) → Phase 2 (E2E Playwright luồng mua vé, k6 smoke, deploy staging tự động) → Phase 5 (deploy demo có phê duyệt, rollback).
 - **Acceptance Criteria:** AC-OPS-003.
-- **Implementation Status:** ⬜ Not Started (Planned). Chi tiết: [ci-cd.md](../../16-devops/ci-cd.md), [deployment.md](../../16-devops/deployment.md).
+- **Implementation Status:** 🔄 In Progress (khung tại a73d047, chưa nghiệm thu). Chi tiết: [ci-cd.md](../../16-devops/ci-cd.md), [deployment.md](../../16-devops/deployment.md).
 
 ## FEAT-OPS-004 — Database Migration Strategy (Chiến lược migration)
 
-- **Mô tả:** Prisma Migrate là công cụ duy nhất thay đổi schema; ràng buộc không biểu diễn được trong `schema.prisma` (partial unique index INV-002/INV-004/INV-006, trigger INV-003/INV-008, REVOKE cho INV-013) viết bằng SQL trong file migration; thay đổi phá vỡ dùng expand/contract.
+- **Mô tả:** Thay đổi schema qua migration có phiên bản. Các ràng buộc nâng cao (partial unique index INV-002/INV-004/INV-006, trigger INV-003/INV-008, REVOKE cho INV-013) viết bằng SQL trong file migration; thay đổi phá vỡ dùng expand/contract.
 - **Mục đích:** Deploy không làm gãy phiên bản đang chạy; invariant luôn được DB bảo vệ.
 - **Actor:** `developer`, `ci-bot`.
-- **Điều kiện trước:** `schema.prisma` và thư mục `prisma/migrations`.
-- **Điều kiện sau:** `_prisma_migrations` khớp thư mục migration; app readiness xác nhận schema đủ mới.
+- **Điều kiện trước:** schema SQL và thư mục migration.
+- **Điều kiện sau:** lịch sử migration khớp thư mục migration; app readiness xác nhận schema đủ mới.
 - **Input:** Migration file mới.
 - **Output:** Schema cập nhật; báo cáo drift trong CI.
 - **Business Rules:** BR-OPS-006, BR-OPS-007, BR-OPS-008.
-- **Main Flow:** 1) Dev tạo migration bằng `prisma migrate dev` (local). 2) CI kiểm tra drift và lint migration phá hủy. 3) Deploy: service `migrate` chạy `prisma migrate deploy` bằng DB role `vticket_migrator` **trước** khi app mới nhận traffic.
+- **Main Flow:** 1) Dev tạo migration bằng công cụ đã chọn (local). 2) CI kiểm tra drift và lint migration phá hủy. 3) Deploy: service `migrate` chạy bước áp dụng migration bằng DB role `vticket_migrator` **trước** khi app mới nhận traffic.
 - **Alternative Flow:** Đổi tên/xóa cột → expand (thêm cột mới, ghi cả hai) → migrate dữ liệu bằng job → contract ở release sau.
-- **Exception Flow:** Migration lỗi giữa chừng → deploy dừng, app cũ tiếp tục chạy; xử lý theo `prisma migrate resolve` + runbook (EC-OPS-003).
-- **Validation:** Không `prisma db push` trên môi trường dùng chung; không sửa migration đã merge (checksum).
+- **Exception Flow:** Migration lỗi giữa chừng → deploy dừng, app cũ tiếp tục chạy; xử lý theo quy trình khôi phục + runbook (EC-OPS-003).
+- **Validation:** Không sửa schema trực tiếp trên môi trường dùng chung; không sửa migration đã merge (checksum).
 - **Permissions:** Ngoài RBAC — chỉ `ci-bot` và `infra-admin` có credential `vticket_migrator`.
 - **Màn hình:** Không.
 - **API dự kiến:** Không (readiness API-OPS-002 phản ánh trạng thái schema).
@@ -200,7 +200,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Phase:** Phase 1 (migration, quy tắc index) → Phase 2 (rà soát index bảng nóng trước khi bán vé).
 - **Acceptance Criteria:** AC-OPS-004, AC-OPS-034.
 - **Mở rộng theo đặc tả v2 §14.1 (Database Indexing):** Index theo [indexing-strategy.md](../../09-database/indexing-strategy.md); index trên bảng lớn/nóng (`performance_seats`, `seat_holds`, `orders`, `outbox_messages`, `jobs`, `notifications`) tạo bằng `CREATE INDEX CONCURRENTLY` trong migration riêng không bọc transaction; PR thêm truy vấn mới trên bảng nóng phải kèm `EXPLAIN (ANALYZE)` trên dữ liệu seed `perf-50k` (50.000 ghế — quy mô mục tiêu nghiên cứu); rà soát định kỳ index thừa/thiếu qua `pg_stat_user_indexes` và `pg_stat_statements` trước mỗi đợt mở bán lớn. BR-OPS-026; US-OPS-028; AC-OPS-034.
-- **Implementation Status:** ⬜ Not Started (Planned). Chi tiết: [deployment.md §4](../../16-devops/deployment.md#4-chính-sách-migration).
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-031a, chưa commit): runner [migrations.ts](../../../Backend/src/shared/infrastructure/database/migrations.ts) (advisory lock, mỗi file một transaction, checksum), `0001_identity.sql`, `0002_app_role.sql`, service Compose `migrate`. Chưa có expand/contract, chưa tách role migrator. Chi tiết: [deployment.md §4](../../16-devops/deployment.md#4-chính-sách-migration).
 
 ## FEAT-OPS-005 — Cache Strategy (Hạ tầng cache)
 
@@ -248,22 +248,22 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 
 ## FEAT-OPS-007 — Background Jobs (Tác vụ nền)
 
-- **Mô tả:** Runtime job trong process `worker`: hàng đợi theo tên (`booking.expire-holds`, `payment.refund-batch`…), retry backoff, dead-letter, lịch cron singleton, lease khi worker chết. Logic job do module sở hữu cung cấp.
+- **Mô tả:** Runtime job trong process `api` (Proposed, ADR-018: không dùng pg-boss, mỗi job giữ `pg_try_advisory_lock`, lấy việc bằng `FOR UPDATE SKIP LOCKED`; process `worker` riêng chỉ khi đạt điều kiện tách): job theo tên (`booking.expire-holds`, `payment.refund-batch`…), retry backoff, dead-letter, lịch cron singleton, lease khi process chạy job chết. Logic job do module sở hữu cung cấp.
 - **Mục đích:** Hold 5 phút hết hạn đúng; hoàn tiền hàng loạt 10.000 giao dịch (mục tiêu nghiên cứu) chạy theo lô có checkpoint.
 - **Actor:** Module nghiệp vụ (enqueue), ROLE-07 Operator (retry job DEAD), `on-call`.
-- **Điều kiện trước:** Thư viện job được chọn (pg-boss đề xuất; BullMQ nếu Redis — ADR-008).
+- **Điều kiện trước:** Không dùng thư viện queue (Proposed, ADR-018); pg-boss/BullMQ chỉ xem lại theo số đo (BullMQ phụ thuộc ADR-008).
 - **Điều kiện sau:** Job ở trạng thái kết thúc `SUCCEEDED`/`DEAD`/`CANCELLED` ([state-machine.md](state-machine.md)).
 - **Input:** `queue`, `payload`, `dedupeKey`, `runAt`, `maxAttempts`.
 - **Output:** Kết quả job; event nội bộ `ops.job.dead_lettered` khi vào DEAD.
 - **Business Rules:** BR-OPS-012, BR-OPS-013, BR-OPS-014.
 - **Main Flow:** WF-OPS-003.
 - **Alternative Flow:** Operator retry job DEAD có lý do (API-OPS-007).
-- **Exception Flow:** Worker chết khi đang chạy → lease hết hạn → job quay lại `QUEUED` (EC-OPS-001).
+- **Exception Flow:** Process chạy job (`api`; `worker` nếu đã tách) chết khi đang chạy → lease hết hạn → job quay lại `QUEUED` (EC-OPS-001).
 - **Validation:** [validations.md §2](validations.md#2-tham-số-api-và-job).
 - **Permissions:** PERM-OPS-002, PERM-OPS-003.
 - **Màn hình:** SCR-OPS-002, SCR-OPS-003.
 - **API dự kiến:** API-OPS-005, API-OPS-006, API-OPS-007, API-OPS-008.
-- **Dependencies:** ADR-008; FEAT-OPS-004 (bảng `jobs`).
+- **Dependencies:** ADR-018 (Proposed; ADR-008 chỉ nếu chọn BullMQ); FEAT-OPS-004 (bảng `jobs` là mô hình logic, chưa chốt vì ADR-018 lấy việc từ bảng nghiệp vụ/`outbox_messages`; API-OPS-005..008 giữ Planned, xác nhận lại khi ADR-018 được duyệt).
 - **Phase:** Phase 1.
 - **Acceptance Criteria:** AC-OPS-007, AC-OPS-016.
 - **Implementation Status:** ⬜ Not Started (Planned). Danh mục job: [infrastructure.md §5](../../16-devops/infrastructure.md#5-background-jobs).
@@ -288,11 +288,11 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** Không.
 - **Phase:** Phase 1 (log tập trung là giám sát cơ bản của Phase 1).
 - **Acceptance Criteria:** AC-OPS-008.
-- **Implementation Status:** ⬜ Not Started (Planned).
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089b, chưa commit): middleware `X-Request-Id` + AsyncLocalStorage, `traceId` trong problem+json, logger JSON tự viết che field nhạy cảm ([logger.ts](../../../Backend/src/shared/infrastructure/observability/logger.ts)). Chưa pino, chưa `traceId`/`spanId` OpenTelemetry, chưa Loki.
 
 ## FEAT-OPS-009 — Metrics (Chỉ số)
 
-- **Mô tả:** Xuất metric Prometheus từ API/worker qua OpenTelemetry: RED (rate, error, duration) cho HTTP, metric nghiệp vụ-kỹ thuật của V-TICKET (hold success rate, hold expiry rate, queue admission rate, outbox lag, job queue depth, seat conflict count, allocation latency).
+- **Mô tả:** Xuất metric Prometheus từ `api` (và `worker` nếu đã tách) qua OpenTelemetry: RED (rate, error, duration) cho HTTP, metric nghiệp vụ-kỹ thuật của V-TICKET (hold success rate, hold expiry rate, queue admission rate, outbox lag, job queue depth, seat conflict count, allocation latency).
 - **Mục đích:** Biết trong lúc mở bán hệ thống có đang từ chối người dùng sai cách hay không; cung cấp số đo cho benchmark MOD-13.
 - **Actor:** `on-call`, ROLE-07 Operator (xem tóm tắt trên SCR-OPS-001).
 - **Điều kiện trước:** OTel SDK + endpoint `/metrics` cổng nội bộ.
@@ -314,7 +314,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 
 ## FEAT-OPS-010 — Tracing (Truy vết phân tán)
 
-- **Mô tả:** OpenTelemetry tracing: span HTTP → Prisma query → outbox → job; ngữ cảnh W3C `traceparent` lưu trong outbox/job payload để nối span bất đồng bộ; gửi Tempo.
+- **Mô tả:** OpenTelemetry tracing: span HTTP → truy vấn pg → outbox → job; ngữ cảnh W3C `traceparent` lưu trong outbox/job payload để nối span bất đồng bộ; gửi Tempo.
 - **Mục đích:** Tìm nguyên nhân p95 tăng khi giữ ghế (khóa dòng? pool cạn? allocation chậm?).
 - **Actor:** `developer`, `on-call`.
 - **Điều kiện trước:** FEAT-OPS-008 (correlation id).
@@ -322,7 +322,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Input:** `traceparent` header.
 - **Output:** Trace trong Tempo, link từ log (`traceId`).
 - **Business Rules:** BR-OPS-015.
-- **Main Flow:** Auto-instrumentation HTTP/Prisma/pg + span thủ công cho allocation và job.
+- **Main Flow:** Auto-instrumentation HTTP/pg + span thủ công cho allocation và job.
 - **Alternative Flow:** Perf-lab dùng sampling 1–5 % để giảm overhead (đề xuất, xác nhận bằng đo).
 - **Exception Flow:** Collector quá tải → SDK drop span, không chặn request.
 - **Validation:** Span attribute không chứa PII, không chứa body request.
@@ -337,7 +337,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 ## FEAT-OPS-011 — Health Check (Kiểm tra sức khỏe)
 
 - **Mô tả:** Liveness (process sống), readiness (DB phản hồi, schema đúng phiên bản, Redis nếu bật), trạng thái chi tiết từng thành phần cho Ops Center.
-- **Mục đích:** Docker/reverse proxy chỉ đưa traffic vào replica sẵn sàng; Operator biết ngay khi worker ngừng xử lý hold hết hạn.
+- **Mục đích:** Docker/reverse proxy chỉ đưa traffic vào replica sẵn sàng; Operator biết ngay khi job hết hạn hold ngừng chạy.
 - **Actor:** Docker/reverse proxy, ROLE-07 Operator, ROLE-09 Admin, ROLE-10 Super Admin.
 - **Điều kiện trước:** Không.
 - **Điều kiện sau:** Kết quả health phản ánh thời điểm gọi (cache tối đa 2 giây — đề xuất).
@@ -345,7 +345,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Output:** `200/503` + JSON thành phần.
 - **Business Rules:** BR-OPS-016, BR-OPS-008.
 - **Main Flow:** Probe gọi API-OPS-001/002; Ops Center gọi API-OPS-003.
-- **Alternative Flow:** Worker không có HTTP công khai → health qua lệnh `node dist/healthcheck.js` đọc heartbeat.
+- **Alternative Flow:** `worker` (chỉ khi đã tách — ADR-018 Proposed) không có HTTP công khai → health qua lệnh `node dist/healthcheck.js` đọc heartbeat.
 - **Exception Flow:** DB timeout > 500 ms → readiness 503 `OPS_DEPENDENCY_UNAVAILABLE`.
 - **Validation:** Endpoint public không trả version chi tiết dependency hay hostname.
 - **Permissions:** API-OPS-001/002: không xác thực, chỉ mạng nội bộ/proxy; API-OPS-003: PERM-OPS-001.
@@ -354,7 +354,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** FEAT-OPS-004.
 - **Phase:** Phase 1.
 - **Acceptance Criteria:** AC-OPS-011.
-- **Implementation Status:** ⬜ Not Started (Planned).
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089a, chưa commit): API-OPS-001/002 Implemented ([health.routes.ts](../../../Backend/src/modules/platform/presentation/http/health.routes.ts), test/platform/health.spec.ts), SIGTERM tắt êm, healthcheck Dockerfile gọi `/ready`, nginx trả 404. API-OPS-003 Planned.
 
 ## FEAT-OPS-012 — Alerting (Cảnh báo)
 
@@ -398,12 +398,12 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** Công cụ backup (pgBackRest vs WAL-G — mở).
 - **Phase:** Phase 2 (`pg_dump` hằng ngày cho staging) → Phase 5 (PITR demo, kiểm chứng `VERIFIED`, manifest phiên bản, object lock).
 - **Acceptance Criteria:** AC-OPS-013, AC-OPS-035.
-- **Mở rộng theo đặc tả v2 §14.5 (Quản lý phiên bản dữ liệu):** Mỗi backup set có manifest ghi `schemaVersion` (migration cuối trong `_prisma_migrations`), `appSha` (image đang chạy), thời điểm, WAL range, checksum; bucket `backup` (FEAT-OPS-017) bật object versioning + object lock theo retention nên không thể xóa/ghi đè trong retention, kể cả bằng credential ứng dụng; khôi phục chọn image theo `appSha` tương thích `schemaVersion` (EC-OPS-028). Phiên bản dữ liệu nghiệp vụ (event log, cột `version`) thuộc shared kernel/MOD-20, không thuộc phạm vi này. BR-OPS-041; US-OPS-029; AC-OPS-035.
+- **Mở rộng theo đặc tả v2 §14.5 (Quản lý phiên bản dữ liệu):** Mỗi backup set có manifest ghi `schemaVersion` (migration cuối trong lịch sử migration), `appSha` (image đang chạy), thời điểm, WAL range, checksum; bucket `backup` (FEAT-OPS-017) bật object versioning + object lock theo retention nên không thể xóa/ghi đè trong retention, kể cả bằng credential ứng dụng; khôi phục chọn image theo `appSha` tương thích `schemaVersion` (EC-OPS-028). Phiên bản dữ liệu nghiệp vụ (event log, cột `version`) thuộc shared kernel/MOD-20, không thuộc phạm vi này. BR-OPS-041; US-OPS-029; AC-OPS-035.
 - **Implementation Status:** ⬜ Not Started (Planned). RPO/RTO đề xuất: [backup-recovery.md](../../16-devops/backup-recovery.md).
 
 ## FEAT-OPS-014 — Restore (Khôi phục)
 
-- **Mô tả:** Khôi phục PITR vào **instance mới**, chạy bộ truy vấn kiểm tra invariant (INV-001..INV-005, INV-013), xử lý hậu khôi phục (hold quá hạn, outbox phát lại, đối soát thanh toán mô phỏng), rồi mới chuyển traffic; diễn tập hằng tháng.
+- **Mô tả:** Khôi phục PITR vào **instance mới**, chạy bộ truy vấn kiểm tra invariant (INV-001..INV-005, INV-013), xử lý hậu khôi phục (hold quá hạn, outbox phát lại, đối soát thanh toán mô phỏng), rồi mới chuyển traffic; diễn tập hằng tháng. Kiểm INV-002 tách hai pha: tiền kiểm ngay sau restore (mỗi ghế/item có **tối đa một** vé hợp lệ, vé trùng chặn; PAID chưa vé không là lỗi) và hậu hội tụ sau replay outbox cô lập cùng đối soát WF15 (**đúng một** vé cho mỗi ghế `SOLD`); chỉ mở bán lại sau pha hậu hội tụ ([backup-recovery §6–7](../../16-devops/backup-recovery.md#6-bộ-truy-vấn-kiểm-tra-sau-khôi-phục)).
 - **Mục đích:** Đảm bảo backup thật sự dùng được và đo RTO thực tế thay vì giả định.
 - **Actor:** `infra-admin`, `on-call`.
 - **Điều kiện trước:** Backup `VERIFIED`; runbook.
@@ -425,10 +425,10 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 
 ## FEAT-OPS-015 — Horizontal Scaling (Mở rộng ngang)
 
-- **Mô tả:** Chạy N replica `api` sau reverse proxy và M replica `worker`; PgBouncer giới hạn kết nối DB; WebSocket fan-out giữa replica; scheduler singleton.
+- **Mô tả:** Chạy N replica `api` sau reverse proxy (và M replica `worker` chỉ khi đã tách theo ADR-018 Proposed); PgBouncer giới hạn kết nối DB; WebSocket fan-out giữa replica; scheduler singleton.
 - **Mục đích:** Hướng tới mục tiêu nghiên cứu 50.000 người dùng đồng thời mà không tăng nguy cơ bán trùng (vẫn dựa vào DB — ADR-002).
 - **Actor:** `infra-admin`, `on-call`.
-- **Điều kiện trước:** API/worker stateless (BR-OPS-020); kết quả benchmark MOD-13 cho biết nút thắt.
+- **Điều kiện trước:** `api` (và `worker` nếu tách) stateless (BR-OPS-020); kết quả benchmark MOD-13 cho biết nút thắt.
 - **Điều kiện sau:** Thêm replica không cần đổi code; client WS ở replica khác vẫn nhận `seat.status_changed`.
 - **Input:** Số replica (`docker compose up --scale api=N`).
 - **Output:** Stack đã scale; metric theo `instance`.
@@ -485,7 +485,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Alternative Flow:** Ảnh công khai (`media`) phục vụ qua proxy có HTTP cache/ETag, không cần presigned URL.
 - **Exception Flow:** Storage không sẵn sàng → API của module trả 503 `OPS_STORAGE_UNAVAILABLE`; giữ ghế, đặt vé, thanh toán **không** phụ thuộc storage. Object upload sai loại/vượt kích thước → module xóa object và trả lỗi của module.
 - **Validation:** [validations.md §5](validations.md#5-edge-rate-limit-và-object-storage).
-- **Permissions:** Không có PERM riêng — module sở hữu dữ liệu kiểm tra quyền trước khi cấp URL; credential storage chỉ nằm ở `api`/`worker` (bucket `media`, `private`) và `infra-admin`.
+- **Permissions:** Không có PERM riêng — module sở hữu dữ liệu kiểm tra quyền trước khi cấp URL; credential storage chỉ nằm ở `api` (và `worker` nếu đã tách; bucket `media`, `private`) và `infra-admin`.
 - **Màn hình:** Không.
 - **API dự kiến:** Không công khai (port nội bộ).
 - **Dependencies:** FEAT-OPS-001, FEAT-OPS-016; tiêu thụ: MOD-02 (ảnh sự kiện), MOD-09 (tệp hỗ trợ, vé PDF), MOD-11 (file xuất CSV/Excel/PDF).
@@ -569,7 +569,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Input:** Migration kernel; retention (BR-OPS-029).
 - **Output:** Bảng + GRANT + job dọn + metric `vticket_kernel_table_rows{table}`.
 - **Business Rules:** BR-OPS-029, BR-OPS-021, BR-OPS-011.
-- **Main Flow:** 1) Migration tạo bảng kernel trong schema `kernel`. 2) Migration GRANT theo BR-OPS-021. 3) Worker đăng ký job `ops.prune-kernel` (hằng giờ, singleton). 4) Metric kích thước và số bản ghi hết hạn.
+- **Main Flow:** 1) Migration tạo bảng kernel trong schema `kernel`. 2) Migration GRANT theo BR-OPS-021. 3) Job nền trong process `api` (ADR-018 Proposed) đăng ký job `ops.prune-kernel` (hằng giờ, singleton). 4) Metric kích thước và số bản ghi hết hạn.
 - **Alternative Flow:** Không có.
 - **Exception Flow:** Job dọn lỗi → `idempotency_records` phình nhưng không ảnh hưởng đúng-sai (bản ghi hết hạn bị bỏ qua khi tra cứu); cảnh báo P3.
 - **Validation:** CI lint SQL: không có `UPDATE`/`DELETE` trên `audit_logs`, `domain_events` trong mã nguồn.
@@ -673,7 +673,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 
 - **Mô tả:** Notification Service giao một thông báo tới các kênh: **in-app** (bản ghi `notifications` + WS `notification.created` tới room riêng của người dùng), **email** (SMTP; mọi môi trường của dự án dùng SMTP sink như Mailpit — không gửi tới hộp thư thật), **SMS mô phỏng** (adapter ghi vào sink nội bộ, không qua nhà mạng), **push** (adapter mô phỏng + WS ở Phase 5; Web Push thật là quyết định mở). Mỗi kênh ngoài in-app là một bản ghi `notification_deliveries` có vòng đời riêng, retry tự động theo backoff; thất bại cuối cùng phát `notification.delivery.failed`; Operator **gửi lại** delivery `FAILED`.
 - **Mục đích:** Khách không bỏ lỡ "đến lượt mua" hay "vé đã phát hành" khi một kênh lỗi; lỗi gửi có dấu vết và xử lý được.
-- **Actor:** Hệ thống (worker); ROLE-07 Operator, ROLE-10 Super Admin (xem, gửi lại).
+- **Actor:** Hệ thống (job nền trong `api` — ADR-018 Proposed); ROLE-07 Operator, ROLE-10 Super Admin (xem, gửi lại).
 - **Điều kiện trước:** Notification đã được tạo (FEAT-OPS-027); kênh được bật (cờ `notification.<channel>_enabled`) và tùy chọn của người nhận (`notification_preferences`, MOD-01) cho phép.
 - **Điều kiện sau:** Delivery ở `SENT`, `FAILED` hoặc `SKIPPED` (người dùng tắt kênh, không có địa chỉ, kênh bị tắt).
 - **Input:** `notificationId`, kênh; địa chỉ đích lấy từ MOD-01 **tại thời điểm gửi**.

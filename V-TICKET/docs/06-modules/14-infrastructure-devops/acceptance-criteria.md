@@ -70,8 +70,8 @@
 
 ### AC-OPS-007 — Job tin cậy
 - **Given** handler lỗi liên tục với `max_attempts=5`, **When** hết lần thử, **Then** job `DEAD` và phát `ops.job.dead_lettered`.
-- **Given** worker bị kill khi job `RUNNING`, **When** lease hết hạn, **Then** job chạy lại và tác dụng nghiệp vụ xảy ra đúng một lần.
-- **Given** 3 replica worker, **When** cron tick, **Then** job lịch chạy đúng một lần mỗi tick.
+- **Given** process chạy job (`api`; `worker` nếu đã tách — ADR-018 Proposed) bị kill khi job `RUNNING`, **When** lease hết hạn, **Then** job chạy lại và tác dụng nghiệp vụ xảy ra đúng một lần.
+- **Given** 3 replica chạy job, **When** cron tick, **Then** job lịch chạy đúng một lần mỗi tick.
 
 ### AC-OPS-008 — Log truy vết được, không lộ dữ liệu
 - **Given** một thanh toán thành công, **When** lọc log theo `correlationId`, **Then** thấy log của request thanh toán, relay và job phát hành vé.
@@ -96,7 +96,7 @@
 
 ### AC-OPS-014 — Khôi phục không phá bản đang chạy
 - **Given** yêu cầu restore, **When** đích là instance đang phục vụ, **Then** script từ chối.
-- **Given** drill hằng tháng, **When** restore PITR, **Then** 0 vi phạm INV-001..INV-005, INV-013 và RTO đo được được ghi vào nhật ký drill.
+- **Given** drill hằng tháng, **When** restore PITR, **Then** 0 vi phạm INV-001, INV-003..INV-005, INV-013; INV-002 đạt hai pha: tiền kiểm ngay sau restore (mỗi ghế/item có tối đa một vé hợp lệ, fixture PAID chưa vé vẫn qua) và hậu hội tụ sau replay cô lập cùng đối soát WF15 (đúng một vé cho ghế `SOLD`); chỉ mở bán sau pha hậu hội tụ; RTO, RPO đo được (có marker commit, ca mất host) được ghi vào nhật ký drill và có người phê duyệt.
 
 ### AC-OPS-015 — Scale ngang không đổi đúng-sai
 - **Given** hold `ACTIVE`, **When** restart mọi replica `api`, **Then** hold giữ nguyên `expires_at`.
@@ -108,7 +108,7 @@
 - **Given** job `SUCCEEDED` hoặc người dùng không có PERM-OPS-003, **Then** lần lượt 409 `OPS_JOB_NOT_RETRYABLE` hoặc 403.
 
 ### AC-OPS-017 — Ops Center hiển thị suy giảm
-- **Given** outbox lag vượt ngưỡng hoặc worker mất heartbeat > 30 giây, **When** Operator mở SCR-OPS-001, **Then** thành phần tương ứng hiển thị `DEGRADED`/`DOWN` bằng màu, chữ và icon.
+- **Given** outbox lag vượt ngưỡng hoặc job nền mất heartbeat > 30 giây, **When** Operator mở SCR-OPS-001, **Then** thành phần tương ứng hiển thị `DEGRADED`/`DOWN` bằng màu, chữ và icon.
 
 ### AC-OPS-018 — Không bão cảnh báo
 - **Given** `DbDown` đang kích hoạt, **When** các rule latency/hold success rate cũng khớp, **Then** chỉ `DbDown` được gửi (inhibition).

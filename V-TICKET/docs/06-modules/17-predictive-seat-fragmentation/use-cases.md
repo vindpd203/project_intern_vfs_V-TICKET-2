@@ -105,8 +105,8 @@ flowchart LR
 | Preconditions | Ghế ứng viên `AVAILABLE`, cùng performance, 1..6 ghế |
 | Postconditions | Không thay đổi dữ liệu |
 | Main flow | 1. Caller truyền trạng thái hàng + ứng viên. 2. FRG tìm segment bị ảnh hưởng, tách, tính Δ. 3. Trả `fragmentationCriterion` và chi tiết Δ. |
-| Alternative | A1. Ứng viên trải 2 hàng → cộng Δ từng hàng. |
-| Exception | E1. Ghế không `AVAILABLE` → `FRG_CANDIDATE_INVALID`. E2. SSA hết ngân sách thời gian → giá trị trung tính (EC-FRG-013). |
+| Alternative | A1. Ứng viên tách → cộng Δ từng run bị ảnh hưởng đúng một lần. |
+| Exception | E1. Ghế không `AVAILABLE` → `FRG_CANDIDATE_INVALID`. E2. Cổng quá hạn → SSA dùng `orphanDelta` cục bộ cho toàn pool, `fragmentationSource=LOCAL` (EC-FRG-013). |
 | BR | BR-FRG-001, 004, 010 |
 | Permissions | In-process: không; API: PERM-FRG-004 |
 | Requirements | FR-FRG-006 |

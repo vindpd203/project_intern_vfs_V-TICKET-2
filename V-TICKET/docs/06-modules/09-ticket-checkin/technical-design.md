@@ -22,22 +22,22 @@
 |---|---|---|
 | Module `ticketing` trong Modular Monolith | Service interface + event; port tới MOD-04/10 | [Đã chốt] ADR-001 |
 | Consumer idempotent | Inbox `processed_events(event_id)` + partial unique | [Đề xuất] ADR-007 |
-| Token QR ký số | `VT1.<b64url(JSON)>.<b64url(Ed25519 sig)>`; payload `{r, p, v, t, k}`; ~110–130 ký tự → QR version ≈ 6–7, mức sửa lỗi M | [Đề xuất] — cần ADR riêng nếu đổi thuật toán |
+| Token QR | **Mặc định — Proposed (ADR-021):** token mờ ngẫu nhiên ≥128 bit (base64url), DB chỉ lưu băm, cổng luôn xác thực online. **Phương án offline (chờ QR-OD-1):** `VT1.<b64url(JSON)>.<b64url(Ed25519 sig)>`, payload `{r, p, v, t, k}`, ~110–130 ký tự → QR version ≈ 6–7, mức sửa lỗi M; chỉ dùng nếu PO đưa check-in offline vào phạm vi | Proposed (ADR-021) |
 | QR theo phase | Phase 2: token ký số tĩnh `t = 0` cho app và PDF (BR-TKT-048). Phase 4 (cờ `dynamic_qr_enabled`): `t = floor(serverTime/60)`; app tải 180 token (3 giờ) — hiển thị offline; server chấp nhận `t ± 1` | [Đề xuất] |
 | Chuyển nhượng có chấp nhận | `ticket_transfers` + vé `LOCKED(TRANSFER)`; chấp nhận mới VOID + ISSUE (§13) | [Đề xuất] theo domain-model §3.9, WF18 |
 | Ngoại lệ check-in | `checkin_exceptions` + engine phê duyệt MOD-01; thực thi qua guard nguyên tử (§14) | [Đề xuất] |
 | Tải cổng và điều phối | Job 1 phút tính tốc độ/backlog; `gate_dispatches` mở rộng tập khu được phép (§15) | [Đề xuất] |
 | Customer Support | Bounded context con `support` trong module TKT: `support_cases/messages/attachments`, định tuyến theo scope, job SLA (§16) | [Đề xuất] — chức năng dùng chung đặt ở MOD-09 theo docs/README §4 |
 | Check-in nguyên tử | `UPDATE tickets SET status='CHECKED_IN' … WHERE id=$1 AND status='ISSUED' AND qr_version=$2` + INSERT `checkins` ACCEPTED (partial unique) trong một TX | [Đã chốt] INV-006 |
-| Unit of Work liên module | Thu hồi/đổi ghế gọi port MOD-04 trong cùng TX DB | [Đề xuất] — phụ thuộc consistency-strategy |
+| Unit of Work liên module | Thu hồi ngoài refund/đổi ghế gọi port MOD-04 trong cùng TX DB | [Đề xuất] — phụ thuộc consistency-strategy |
 | Offline (Phase 2 mở rộng) | Bundle không PII + khóa công khai; đồng bộ, phát hiện trùng | [Đề xuất] OD-TKT-1 |
 
 ## 3. Alternatives & trade-offs
 
 | Chủ đề | Chọn | Phương án khác | Lý do |
 |---|---|---|---|
-| Nội dung QR | Token ký số, opaque `ticketRef` | QR chứa UUID vé thuần | UUID thuần dễ làm giả nếu lộ định dạng; token ký số xác minh được offline |
-| Thuật toán ký | Ed25519 | HMAC-SHA256 | HMAC cần chia sẻ secret cho thiết bị offline (lộ = làm giả); Ed25519 chỉ phát khóa công khai |
+| Nội dung QR | Proposed (ADR-021): token mờ ngẫu nhiên ≥128 bit, lưu băm, xác thực online | Token ký số `VT1.*.*` (giữ làm phương án offline, chờ QR-OD-1); QR chứa UUID vé thuần | Token mờ thu hồi tức thì, không cần quản lý khóa; token ký số chỉ có lợi khi phải xác minh offline; UUID thuần dễ đoán nếu lộ định dạng |
+| Thuật toán ký (chỉ áp dụng nếu chọn phương án offline) | Ed25519 | HMAC-SHA256 | HMAC cần chia sẻ secret cho thiết bị offline (lộ = làm giả); Ed25519 chỉ phát khóa công khai |
 | QR động | Server ký trước theo cửa sổ | Thiết bị khách tự tính TOTP từ secret riêng | TOTP cần secret trên máy khách và server lưu secret từng vé; ký sẵn đơn giản hơn, đổi lại token tải trước 3 giờ có thể bị trích xuất bởi chính chủ (chấp nhận: vẫn chỉ vào được một lần) |
 | Chống dùng hai lần | DB constraint + UPDATE có điều kiện | Redis `SETNX` | PostgreSQL là nguồn sự thật (ADR-002); tải check-in (≈ 14 lượt/giây mục tiêu) không cần Redis |
 | Cấp lại | VOID + vé mới | Chỉ tăng `qr_version` | Theo yêu cầu domain (vé cũ `VOIDED`, có vé thay thế); `qr_version` dành cho sự cố khóa ký hàng loạt |
@@ -83,7 +83,7 @@ flowchart TB
         AP["ApprovalPort MOD-01"]
         NP["NotificationPort MOD-14"]
         FS["Object storage MOD-14"]
-        REPO["Repositories Prisma"]
+        REPO["Repositories pg"]
         OB["Outbox writer"]
     end
     SC --> VS
@@ -124,11 +124,13 @@ flowchart TB
 | Check-in | UPDATE có điều kiện + INSERT checkin + outbox | Partial unique `ACCEPTED`; unique `scan_id` (retry) |
 | Chuyển nhượng | (Cập nhật ADR-014, chi tiết §13) Saga: (1) PAY charge [TX PAY] → (2) TX TKT: khóa vé `LOCKED(TRANSFER)` + `ticket_transfers PENDING` → (3) người nhận chấp nhận: TX VOID, INSERT, ownership; không thành → mở khóa + PAY refund | Khóa dòng vé chặn đồng thời với check-in/refund (EC-TKT-008/009/021); `UPDATE ticket_transfers … WHERE status='PENDING'` |
 | Cấp lại/đổi ghế | Một TX gồm TKT + port MOD-04 | Khóa vé rồi khóa ghế (thứ tự cố định: ticket → performance_seat) |
-| Thu hồi | Một TX gồm TKT + port MOD-04 | Như trên |
+| Thu hồi | Refund ghi vé + outbox rồi BKG theo WF16. Ngoài refund xem BR-TKT-027 | Không nhả khi còn quyền vào cửa |
 
 Thứ tự trong TX VOID + INSERT: UPDATE vé cũ trước, INSERT vé mới sau để partial unique `performance_seat_id` không xung đột.
 
 ## 6. Xác minh token (VerificationService)
+
+> Proposed (ADR-021): với token mờ mặc định, bước 1–3 thay bằng "băm token, tra vé theo băm" (không có `kid`/chữ ký/cửa sổ); bước 4–6 giữ nguyên. Bảng dưới mô tả phương án ký số, chỉ áp dụng nếu QR-OD-1 duyệt offline.
 
 | Bước | Kiểm tra | Kết quả nếu sai |
 |---|---|---|

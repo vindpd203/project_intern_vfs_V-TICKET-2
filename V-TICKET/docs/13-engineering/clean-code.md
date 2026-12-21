@@ -1,7 +1,7 @@
 # Clean Code — áp dụng cho V-TICKET 2.0
 
 > 8 nguyên tắc Clean Code trong báo cáo [Day 1 §4](../../../report/Day1_18_12_2026.md) áp vào các điểm cụ thể của V-TICKET.
-> Trạng thái: **hướng dẫn cho giai đoạn code** — chưa có code để đối chiếu.
+> Trạng thái: **hướng dẫn cho giai đoạn code**.
 > Nhắc lại: **Clean Code ⊂ Code Quality** — code đẹp chưa chắc đúng invariant. Cổng chất lượng: [code-quality.md](code-quality.md).
 
 ## 1. Tám nguyên tắc trong ngữ cảnh V-TICKET

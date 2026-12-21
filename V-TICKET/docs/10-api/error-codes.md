@@ -52,7 +52,7 @@
 
 ## 3. Mã chung `GEN_*`
 
-Do middleware/exception filter dùng chung sinh ra; mọi module dùng lại thay vì tạo mã riêng cùng nghĩa. Status của `GEN_*` là chuẩn — module ghi khác status là mâu thuẫn (§4.7).
+Do middleware/error middleware dùng chung sinh ra; mọi module dùng lại thay vì tạo mã riêng cùng nghĩa. **Current (21/12/2026):** `Backend/src/shared/presentation/http/problem-handler.ts` sinh `GEN_NOT_FOUND`, `GEN_VALIDATION_FAILED`, `GEN_INTERNAL_ERROR`; `GEN_FORBIDDEN` dùng ở API-ACC-006 (thiếu `X-Requested-With`). Các mã `GEN_*` còn lại chưa có nơi sinh. Status của `GEN_*` là chuẩn — module ghi khác status là mâu thuẫn (§4.7).
 
 | Mã | HTTP | Ý nghĩa | Thông điệp tiếng Việt | Module đang tham chiếu trong api-specification |
 |---|---|---|---|---|
@@ -334,8 +334,8 @@ Nguồn: [api-specification](../06-modules/01-account-identity/api-specification
 | `ACC_SESSION_NOT_FOUND` | 404 | Không tồn tại hoặc ngoài scope (không phân biệt) |  |
 | `ACC_STEP_UP_REQUIRED` | 403 | Thiếu/hết hạn `stepUpToken` |  |
 | `ACC_TEMPORARILY_LOCKED` | 423 | Khóa tạm BR-ACC-006 |  |
-| `ACC_TOKEN_EXPIRED` | 410 | Token một lần không hợp lệ/hết hạn |  |
-| `ACC_TOKEN_INVALID` | 400 | Token một lần không hợp lệ/hết hạn |  |
+| `ACC_TOKEN_EXPIRED` | 410 | Token một lần (email, đặt lại mật khẩu) đã hết hạn |  |
+| `ACC_TOKEN_INVALID` | 400 | Token một lần không tồn tại hoặc đã được dùng |  |
 | `ACC_TRANSFER_PENDING_EXISTS` | 409 | Chuyển quyền sở hữu, thao tác lên owner (BR-ACC-046, BR-ACC-047) |  |
 | `ACC_TRANSFER_TARGET_INVALID` | 422 | Chuyển quyền sở hữu, thao tác lên owner (BR-ACC-046, BR-ACC-047) |  |
 | `ACC_UNAUTHENTICATED` | 401 | Thiếu / hết hạn access token (FE gọi refresh một lần). `ACC_TOKEN_EXPIRED` 410 chỉ dùng cho token một lần (email, reset, mfaToken) |  |
@@ -640,7 +640,7 @@ Nguồn: [api-specification](../06-modules/08-wallet-payment/api-specification.m
 | `PAY_ACCOUNT_NOT_CLOSABLE` | 422 | *(module chưa mô tả — suy từ tên mã)* |  |
 | `PAY_ACCOUNT_NOT_EMPTY` | 409 | *(module chưa mô tả — suy từ tên mã)* |  |
 | `PAY_ALREADY_REFUNDED` | 409 | *Đã đã hoàn tiền* |  |
-| `PAY_AMOUNT_MISMATCH` | 422 | *Số tiền không khớp* |  |
+| `PAY_AMOUNT_MISMATCH` | 422 | *Số tiền không khớp* | Với API-PAY-006 (callback): đề xuất **không** trả 422 cho provider (provider sẽ gửi lại vô hạn) — lưu event `FAILED`, mở item đối soát `AMOUNT_MISMATCH`, trả 204; giữ 422 cho API khác. Chờ chốt ([PAY state-machine §12](../06-modules/08-wallet-payment/state-machine.md#12-ma-trận-15-tình-huống-thanh-toán-phase-3)) |
 | `PAY_BATCH_ALREADY_ACTIVE` | 409 | *Lô đã đang hiệu lực* |  |
 | `PAY_BATCH_SOURCE_INVALID` | 422 | *Lô nguồn không hợp lệ* |  |
 | `PAY_BATCH_TOO_LARGE` | 422 | *Lô vượt kích thước cho phép* |  |
@@ -653,7 +653,7 @@ Nguồn: [api-specification](../06-modules/08-wallet-payment/api-specification.m
 | `PAY_FEE_POLICY_INVALID` | 422 | *Phí chính sách không hợp lệ* |  |
 | `PAY_FEE_POLICY_RETROACTIVE` | 422 | *Phí chính sách hồi tố* |  |
 | `PAY_FORBIDDEN` | 403 | Đối tượng trong scope nhưng role thiếu permission hành động (cùng nghĩa `GEN_FORBIDDEN`, MT-11); ngoài scope trả 404 |  |
-| `PAY_HOLD_TOO_CLOSE_TO_EXPIRY` | 409 | *Hold quá sát tới hạn* |  |
+| `PAY_HOLD_TOO_CLOSE_TO_EXPIRY` | 409 | *Hold quá sát tới hạn* — không phát nữa theo Proposed ADR-017; biên 15 s trả `BKG_HOLD_TOO_CLOSE_TO_EXPIRY` ở checkout |  |
 | `PAY_INSUFFICIENT_FUNDS` | 402 | *Không đủ số dư* |  |
 | `PAY_INVALID_ORDER_ITEM` | 422 | *Đơn hàng mục không hợp lệ* |  |
 | `PAY_INVALID_SIGNATURE` | 401 | *Chữ ký không hợp lệ* |  |

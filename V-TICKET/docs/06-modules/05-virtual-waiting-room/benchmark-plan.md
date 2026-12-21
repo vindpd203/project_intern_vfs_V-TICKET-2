@@ -62,3 +62,9 @@
 | Kịch bản | Lần chạy | Cấu hình | Kết quả | Bằng chứng |
 |---|---|---|---|---|
 | B1–B10 | — | — | Chưa thực hiện | — |
+
+## Kiểm tra trước khi công bố kết quả
+
+Đối chiếu thứ tự cấp quyền với hàng đợi tham chiếu theo chính sách, kiểm token trùng, khách bỏ hàng và reconnect. Tách thời gian xếp hàng khỏi thời gian vào booking.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

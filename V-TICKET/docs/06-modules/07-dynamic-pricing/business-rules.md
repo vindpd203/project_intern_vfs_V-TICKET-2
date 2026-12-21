@@ -73,8 +73,8 @@
 
 ### BR-PRC-005 — Giá khóa tại thời điểm tạo hold
 - **Loại:** Business Rule (hỗ trợ INV-010). **Trigger:** BKG tạo hold.
-- **Mô tả:** `price_locks` ghi list price cho từng hold item; giữ nguyên tới khi hold `CONVERTED` (lock `CONSUMED`) hoặc `RELEASED/EXPIRED` (lock `RELEASED`), bao gồm `PAYMENT_PENDING` grace. Hold mới → giá mới. Thay đổi trần/sàn, phiên bản, đóng băng không ảnh hưởng lock.
-- **Enforcement:** Domain; unique `price_locks(seat_hold_item_id)`.
+- **Mô tả:** `price_locks` ghi list price cho từng đơn vị vé (seat_hold_item_id, unit_index); giữ nguyên tới khi hold `CONVERTED` (lock `CONSUMED`) hoặc `RELEASED/EXPIRED` (lock `RELEASED`), bao gồm `PAYMENT_PENDING` grace. Hold mới → giá mới. Với hạng FREE theo BR-EVT-048, lưu khóa tĩnh 0, không dùng bảng giá động, kiểm đăng nhập, quota và miễn phí dịch vụ. Tách trường hợp giảm 100% từ giá dương và vé mời từ tồn RESERVED theo BR-BKG-041. Thay đổi trần/sàn, phiên bản, đóng băng không ảnh hưởng lock.
+- **Enforcement:** Domain; unique `price_locks(seat_hold_item_id, unit_index)`.
 
 ### BR-PRC-006 — Xác nhận lại khi giá đổi
 - **Loại:** Business Rule. Khi tạo hold, client gửi `expectedPriceVersion` (id `price_history` đã hiển thị). Nếu khác giá hiện hành → 409 `PRC_PRICE_CHANGED` kèm giá mới; không tự áp giá cao hơn khách chưa thấy.
@@ -147,7 +147,7 @@
 - **Loại:** Technical Constraint. BIGINT VND; phần trăm lưu basis point (1% = 100 bp); `discount = floor(price × bp / 10.000)`; không float.
 
 ### BR-PRC-029 — Hoàn tiền theo giá đã trả
-- **Loại:** Business Rule. Discount ORDER phân bổ về item theo tỉ lệ list price (largest-remainder để tổng khớp đúng); PAY hoàn theo `paid_amount` từng item (lưu ở `order_items`), không theo giá hiện hành.
+- **Loại:** Business Rule. Discount ORDER phân bổ về item theo tỉ lệ list price (largest-remainder để tổng khớp đúng); PAY hoàn theo final_amount sau khi loại phí không được hoàn theo BR-PAY-020 từng item (lưu ở `order_items`), không theo giá hiện hành.
 
 ### BR-PRC-030 — Audit
 - **Loại:** Invariant ref **INV-013**. Ghi qua `AuditService` (bảng kernel `audit_logs`; tra cứu/xuất ở MOD-20): tạo/sửa/publish bảng giá, kết quả phê duyệt, đổi rule, tạo/sửa/gửi/rút/ngừng chính sách định giá, đóng băng/gỡ, đọc ảnh chụp giá đơn của người khác, thay đổi giới hạn nền tảng.
@@ -177,10 +177,10 @@
 - **Loại:** Configurable Policy (theo chính sách). Chỉ xét sau `minHoursOnSale`; giảm từng bước `stepBp`, tổng giảm ≤ `maxDiscountBp` (≤ 5.000) và không dưới sàn; gỡ giảm khi sell-through ≥ ngưỡng + `recoveryMarginBp` (chống dao động). Mọi bước chịu BR-PRC-036.
 
 ### BR-PRC-039 — Không thay đổi giá đơn đã xác nhận
-- **Loại:** Business Rule (hỗ trợ INV-010). Từ khi đơn được tạo (`PENDING_PAYMENT`) và sau `PAID`: list price, discount, phí, `paid_amount` của item không đổi bởi bất kỳ thay đổi giá, chính sách, khuyến mãi, biến thể hay phí nào sau đó. Hoàn tiền, đổi ghế phục hồi, đối soát dùng ảnh chụp. Điều chỉnh sai sót chỉ qua giao dịch bù trừ (MOD-20) — không sửa đơn. **Kết quả lỗi:** `PRC_ORDER_PRICE_IMMUTABLE` (409).
+- **Loại:** Business Rule (hỗ trợ INV-010). Từ khi đơn được tạo (`PENDING_PAYMENT`) và sau `PAID`: list price, discount, phí, final_amount sau khi loại phí không được hoàn theo BR-PAY-020 của item không đổi bởi bất kỳ thay đổi giá, chính sách, khuyến mãi, biến thể hay phí nào sau đó. Hoàn tiền, đổi ghế phục hồi, đối soát dùng ảnh chụp. Điều chỉnh sai sót chỉ qua giao dịch bù trừ (MOD-20) — không sửa đơn. **Kết quả lỗi:** `PRC_ORDER_PRICE_IMMUTABLE` (409).
 
 ### BR-PRC-040 — Ảnh chụp giá
-- **Loại:** Business Rule. Ảnh chụp (`price_locks.snapshot`, ghi một lần khi BKG tạo đơn) gồm: điểm giá và nguồn (hạng/khu/hàng/ghế), `price_table_id` + `table_version`, `sales_phase_id`, biến thể + `eligibility_snapshot`, `pricing_policy_id` + nhân tố, list price, discount theo khuyến mãi (`promotionId`, tên, điều khoản tại lúc áp), phần phí (`feePolicyVersion`), `paid_amount`. Bất biến (trigger chặn UPDATE); giữ theo thời hạn chứng từ kế toán.
+- **Loại:** Business Rule. Ảnh chụp (`price_locks.snapshot`, ghi một lần khi BKG tạo đơn) gồm: điểm giá và nguồn (hạng/khu/hàng/ghế), `price_table_id` + `table_version`, `sales_phase_id`, biến thể + `eligibility_snapshot`, `pricing_policy_id` + nhân tố, list price, discount theo khuyến mãi (`promotionId`, tên, điều khoản tại lúc áp), phần phí (`feePolicyVersion`), `final_amount`. Bất biến (trigger chặn UPDATE); giữ theo thời hạn chứng từ kế toán.
 
 ### BR-PRC-041 — Phí trước thanh toán
 - **Loại:** Business Rule (hỗ trợ INV-010). Checkout phải hiển thị từng dòng phí do MOD-08 tính trước khi khách bấm thanh toán; tổng hiển thị = tổng đơn. Báo giá mang `quoteHash`; BKG tạo đơn với hash khác kết quả tính lại → `PRC_QUOTE_STALE` (409) và breakdown mới, không âm thầm tính tiền khác.

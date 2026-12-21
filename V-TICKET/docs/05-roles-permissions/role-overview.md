@@ -192,9 +192,17 @@ Quyền liên quan (MOD-01): PERM-ACC-051 `approval.read`, PERM-ACC-052 `approva
 | `RECOMMENDATION_PRESET` | MOD-18 | Analyst (PERM-REC-008/009) | Theo module: Organizer (tổ chức) hoặc Super Admin (nền tảng) | PERM-REC-009 | Không |
 | `TWIN_CONFIG_PROMOTION` | MOD-19 | Organizer, Operator (PERM-TWN-014) | Theo module: người khác người tạo, quyền duyệt định nghĩa ở MOD-01 | PERM-ACC-052 | Không |
 | `TTM_COMPENSATION` | MOD-20 | Operator, Accountant (PERM-TTM-012) | Theo module: Accountant khác / Admin / Super Admin (SOD-06) | PERM-TTM-013 | Không |
-| `PROMOTION_BUDGET` ⚠ | MOD-02 | Organizer kích hoạt khuyến mãi ngân sách ≥ ngưỡng (PERM-EVT-035) | Accountant | PERM-EVT-036 | Không |
 
-⚠ `PROMOTION_BUDGET` được MOD-02 sử dụng nhưng **chưa có** trong registry BR-ACC-052 — mâu thuẫn mở MT-12 ([permission-matrix §4.2](permission-matrix.md#42-mt-12mt-19-đồng-bộ-sau-đặc-tả-v2)). "Theo module" = số cấp/người duyệt do module sở hữu đặc tả (BR-ACC-054 chỉ cố định các loại có ghi số cấp).
+“Theo module” dùng số cấp và người duyệt trong đặc tả module. **MT-19 · NEEDS_DECISION** — bốn hàng gắn MT-19 giữ lại phương án đề xuất để PO so sánh, chưa đủ điều kiện tạo policy ACTIVE. Quy tắc tạm thời: khi chưa có policy ACTIVE thì áp dụng BR-ACC-052 (`ACC_APPROVAL_POLICY_NOT_FOUND`, không gửi duyệt được). Không cấp thêm quyền từ bảng này.
+
+| Loại | Bước chưa khớp | Cần PO xác nhận trước khi áp dụng |
+|---|---|---|
+| PRICE_TABLE | OR cấp 1 thiếu PRC-005 | Chọn AC độc lập trong scope như ma trận, hoặc sửa quyền sau phê chuẩn |
+| PRICING_POLICY | OR cấp 1 thiếu PRC-023 | Chốt người cấp 1. AD chỉ xét cấp 2 khi vượt 2.000 bp |
+| REFUND_BATCH | OR cấp 1 thiếu PAY-014 | Chốt vai trò cấp 1 và cách giữ hai người duyệt độc lập |
+| SETTLEMENT | AD cấp 2 thiếu PAY-032 | Chốt vai trò cấp 2 và cách giữ hai người duyệt độc lập |
+
+Kiểm từng bước bằng tài khoản chỉ có vai trò dự kiến, có ACC-052, có permission của bước trong scope và khác người yêu cầu. Với hai cấp, người thứ hai phải khác người thứ nhất. Tài khoản đa vai trò không thay thế kiểm thử này. Không có người hợp lệ thì không tự chuyển sang AD/SA hoặc giảm số cấp. Xem [quy tắc](../06-modules/01-account-identity/business-rules.md) và [tiêu chí kiểm thử](../06-modules/01-account-identity/test-cases.md).
 
 Vòng đời request, hạn, hủy, lịch sử: [ACC state-machine](../06-modules/01-account-identity/state-machine.md) và BR-ACC-055/056. Luồng tổng quát: các workflow WF-GEN có bước duyệt (ví dụ [WF21 đổi sơ đồ sau mở bán](../07-workflows/wf21-seat-map-change-after-sale.md), [WF24 hoàn tiền hàng loạt](../07-workflows/wf24-bulk-refund.md), [WF25 đối soát và quyết toán](../07-workflows/wf25-reconciliation-settlement.md)).
 

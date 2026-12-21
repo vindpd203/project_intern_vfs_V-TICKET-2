@@ -122,3 +122,9 @@ Không bỏ qua file nào trong bộ chuẩn.
 
 - Quy ước chung: [docs/README.md](../../README.md) · Domain model §3.10: [domain-model.md](../../08-system-design/domain-model.md) · Invariants: [business-invariants.md](../../03-business-analysis/business-invariants.md) · Role: [role-overview.md](../../05-roles-permissions/role-overview.md)
 - Luồng liên module: [WF07 (WF-GEN-007) Tham gia phòng chờ](../../07-workflows/wf07-waiting-room.md) · [WF05 (WF-GEN-005)](../../07-workflows/wf05-sales-configuration.md) · Đặc tả: [product-specification-v2.md](../../04-requirements/product-specification-v2.md), [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md) · Thuật toán chung: [queue-management.md](../../11-algorithms/queue-management.md) · Redis (chờ PoC-01): [ADR-008](../../18-decisions/ADR-008-redis-usage.md)
+
+### Nghiệm thu lát cắt đầu tiên
+
+Thử TC-WRM-001/002 với cả hai cấu hình đăng nhập. Admission chỉ mở quyền thử giữ chỗ cho đúng suất. Lặp join ở hai tab và thử dùng token ở suất khác, không được tạo thêm quyền mua hoặc bỏ qua hàng đợi. BKG vẫn kiểm tồn khi giữ.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

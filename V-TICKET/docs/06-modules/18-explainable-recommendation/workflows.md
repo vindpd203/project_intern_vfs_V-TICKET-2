@@ -50,7 +50,7 @@ flowchart TD
 |---|---|
 | DB changes | INSERT `recommendation_logs` (`COMPUTED`, kèm `reason_codes` khi rỗng) — append-only; không ghi bảng BKG |
 | Events | Không publish domain event (khối lượng lớn); metric `rec_topk_duration_seconds` |
-| Failure | SSA/FRG lỗi → tiêu chí trung tính + cờ; cache lỗi → tính trực tiếp; log ghi lỗi → vẫn trả kết quả, ghi metric `rec_log_write_failures_total` (log là phụ, không chặn khách) |
+| Failure | Cổng FRG lỗi → giữ Δ cục bộ SSA, ghi `fragmentationSource=LOCAL`; cache lỗi → tính trực tiếp; log ghi lỗi → vẫn trả kết quả, ghi metric `rec_log_write_failures_total` (log là phụ, không chặn khách) |
 
 ## WF-REC-002 — Giải thích và so sánh
 
@@ -135,7 +135,7 @@ Sửa preset `ACTIVE` = tạo bản mới `DRAFT` (version + 1); phiên đang m�
 |---|---|---|---|
 | Mất cache phiên (restart) | Cache miss với `recommendationId` hợp lệ trong log | Dựng lại từ log `COMPUTED` (request + presetVersion) và tính lại | Kết quả mới, `resultVersion` reset kèm cờ `rebuilt` |
 | WS mất kết nối | Client heartbeat | Client gọi API-REC-005 `sinceVersion` | Đồng bộ đầy đủ |
-| FRG/tiêu chí Fragmentation không sẵn sàng | Lỗi/timeout trong SSA | Giá trị trung tính, cờ `fragmentationNeutral` | Giải thích ghi "chưa đánh giá được ghế lẻ" |
+| Cổng FRG không sẵn sàng | Lỗi/timeout đối chiếu trong SSA | Giữ Δ và điểm SSA, ghi `fragmentationSource=LOCAL` | Giải thích đúng mức tăng hoặc giảm ghế lẻ theo Δ |
 | Quá tải lúc mở bán | p95 > ngân sách, CPU cao | Tự động `degraded`; Operator chuyển `DEGRADED_ONLY` hoặc `DISABLED` (WF qua API-REC-017) | Kết quả rút gọn hoặc chọn thủ công |
 | Performance tạm dừng/đóng bán | `catalog.performance.sales_paused`/`sales_closed`/`cancelled` | Đóng mọi phiên (`CLOSED`) | Thông báo "Suất diễn tạm dừng bán" |
 

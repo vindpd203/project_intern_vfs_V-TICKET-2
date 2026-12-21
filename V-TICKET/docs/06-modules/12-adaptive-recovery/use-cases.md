@@ -372,11 +372,11 @@ flowchart LR
 |---|---|
 | Actors | Primary: System; Secondary: Customer, Operator, MOD-08, MOD-04, MOD-09 |
 | Trigger | `payment.payment.orphaned` |
-| Preconditions | Payment `SUCCEEDED`, chưa có vé hợp lệ |
+| Preconditions | Payment SUCCEEDED, đơn PAID có item thiếu vé |
 | Postconditions | Khách có vé (`FULFILLED`/`REISSUED`) hoặc được hoàn tiền (`REFUNDED`) |
-| Main Flow | 1. Tạo/gộp incident `PAID_NO_TICKET` của suất. 2. Đơn `PAID` thiếu vé → yêu cầu phát hành vé. 3. Đơn hết hạn, ghế gốc còn trống → giữ bằng hold `RECOVERY`, hoàn tất, phát hành vé. 4. Ghế gốc mất → offer ghế cùng hạng hoặc hoàn tiền. 5. Thông báo kết quả, cập nhật support case nếu có |
-| Alternative Flows | 3a. Ghế gốc bị giữ đúng lúc → sang bước 4 |
-| Exception Flows | 1a. Event trùng → bỏ qua. 2a. Quá thời gian xử lý → hoàn tiền |
+| Main Flow | Kiểm tra quyết định theo item. Tạo/gộp incident theo suất, phát bù qua TKT hoặc đề nghị PAY bồi hoàn. Thông báo kết quả, cập nhật support case. |
+| Alternative Flows | Sai lệch chủ ghế của đơn PAID → dừng và điều tra trước khi đề xuất đổi qua plan. Đơn EXPIRED/CANCELLED → WF14. |
+| Exception Flows | Event trùng bỏ qua. Quá ngưỡng RCV chỉ cảnh báo, không tạo refund. |
 | Business Rules | BR-RCV-036 |
 | Permissions | PERM-RCV-002, PERM-RCV-017; service account |
 | Requirements | FR-RCV-027 |

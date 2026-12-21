@@ -135,3 +135,9 @@ Không bỏ qua file nào: module là module thuật toán nên có đủ 17 fil
 - Ánh xạ đặc tả: [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md), [ADR-014](../../18-decisions/ADR-014-spec-v2-alignment.md)
 - Quyết định: [ADR-009](../../18-decisions/ADR-009-allocation-pure-library.md), [ADR-010](../../18-decisions/ADR-010-simulation-data-isolation.md)
 - Mục tiêu quy mô (50.000 ghế/sự kiện, 200.000 người truy cập khi mở bán…) là **mục tiêu nghiên cứu**, chưa đạt được — xem [benchmark-plan.md](benchmark-plan.md). Bảng ví dụ A/B/C của đặc tả 19.3 là kết quả **giả định**, không phải số đo.
+
+### Nghiệm thu lát cắt đầu tiên
+
+Dùng TC-TWN-001/002, thử sao chép suất khác tổ chức và cấu hình tỷ lệ sai trước khi chạy. Lưu seed, snapshot và version. So hai lần chạy trên cùng đầu vào, đối chiếu số vé và tổng tiền mô phỏng, không phát event vận hành.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

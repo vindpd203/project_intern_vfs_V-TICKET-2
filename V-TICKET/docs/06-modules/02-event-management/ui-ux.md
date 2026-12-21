@@ -7,7 +7,7 @@
 | SCR | Route | Portal | Mục đích | Roles | Entry points | APIs |
 |---|---|---|---|---|---|---|
 | SCR-EVT-001 | `/events` | Customer Portal | Danh mục sự kiện công khai, tìm kiếm, lọc, sắp xếp | Mọi role | Trang chủ, menu | API-EVT-014, API-EVT-044, API-EVT-056 |
-| SCR-EVT-002 | `/events/:slug` | Customer Portal | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán, media, nghệ sĩ, nhà tài trợ, điều khoản, cơ sở vật chất, chia sẻ | Mọi role | SCR-EVT-001, SCR-EVT-016, link chia sẻ | API-EVT-015, API-EVT-044, API-EVT-047, API-EVT-050 |
+| SCR-EVT-002 | `/events/:eventSlug` | Customer Portal | Chi tiết sự kiện, suất, giá, chính sách hoàn tiền, trạng thái bán, media, nghệ sĩ, nhà tài trợ, điều khoản, cơ sở vật chất, chia sẻ | Mọi role | SCR-EVT-001, SCR-EVT-016, link chia sẻ | API-EVT-015, API-EVT-044, API-EVT-047, API-EVT-050 |
 | SCR-EVT-003 | `/organizer/events` | Organizer Portal | Danh sách sự kiện của tổ chức | OR, VM, AC, AN | Menu Organizer | API-EVT-041, API-EVT-004 |
 | SCR-EVT-004 | `/organizer/events/:id` | Organizer Portal | Trình tạo/sửa sự kiện (tab Thông tin) + checklist + nộp duyệt/công khai | OR (sửa); VM/AC/AN (xem) | SCR-EVT-003 | API-EVT-001, API-EVT-002, API-EVT-003, API-EVT-005, API-EVT-008 |
 | SCR-EVT-005 | `/organizer/events/:id/performances` | Organizer Portal | Quản lý suất diễn, lịch venue | OR | Tab trong SCR-EVT-004 | API-EVT-020, API-EVT-021, API-EVT-022 |

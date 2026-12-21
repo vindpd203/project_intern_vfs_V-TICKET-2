@@ -1,7 +1,7 @@
 # Transaction Strategy — V-TICKET 2.0
 
 > Isolation level, ranh giới transaction theo use case, thứ tự khóa chống deadlock, timeout và retry ở tầng PostgreSQL.
-> Trạng thái: **Proposed** — cần PoC-01 (concurrency) và PoC-02 (idempotency) kiểm chứng. Nguyên tắc nhất quán cấp hệ thống: [consistency-strategy.md](../08-system-design/consistency-strategy.md) (strong trong một module, eventual giữa module qua outbox + saga). Cơ chế tranh chấp: [concurrency-strategy.md](../08-system-design/concurrency-strategy.md).
+> Trạng thái: **Accepted một phần (21/12/2026)**. Phần `withTransaction` ở §5 — retry `40001`/`40P01`, `SET LOCAL lock_timeout`/`statement_timeout`, timeout lấy kết nối từ pool — là phần transaction của [ADR-020](../18-decisions/ADR-020-express-authorization-cross-cutting.md), đã có code ([postgres.ts](../../Backend/src/shared/infrastructure/database/postgres.ts)) và test deadlock thật. Phần còn lại (thứ tự khóa §3, đồng hồ `clock_timestamp()` §1, ranh giới transaction §2, ngoại lệ §4) vẫn **Proposed**, chờ PoC-01 (concurrency); PoC-02 đã gộp vào TASK-088a (idempotency). Nguyên tắc nhất quán cấp hệ thống: [consistency-strategy.md](../08-system-design/consistency-strategy.md) (strong trong một module, eventual giữa module qua outbox + saga). Cơ chế tranh chấp: [concurrency-strategy.md](../08-system-design/concurrency-strategy.md).
 
 ## 1. Isolation level
 
@@ -13,6 +13,8 @@
 
 Advisory lock chỉ dùng cho tài nguyên **không phải dòng dữ liệu**: lịch suất diễn theo venue (`pg_advisory_xact_lock(hashtext(venue_id))` — MOD-02), đếm tối thiểu 2 Super Admin (MOD-01), leader của broadcaster WebSocket (MOD-04), tính lại giá động theo performance (MOD-07). Không dùng advisory lock thay khóa ghế ([concurrency-strategy §2 O4](../08-system-design/concurrency-strategy.md#2-c1c2--giữ-ghế)).
 
+**Đồng hồ quyết định:** mọi quyết định cấp hoặc chuyển đổi hold (tạo hold, `beginPayment`, H3/H4) dùng `decision_at = clock_timestamp()` lấy **sau** khi đã có khóa; `now()` (giờ bắt đầu transaction) chỉ chấp nhận cho kiểm tra hết hạn lười phía đọc, vì nó bảo thủ: coi hold còn hiệu lực lâu hơn một chút và không bao giờ cấp hold mới.
+
 ## 2. Ranh giới transaction theo use case
 
 Ký hiệu: **[TX]** = một transaction PostgreSQL; `→` giữa hai [TX] = hai transaction nối bằng event/saga (eventual). Mọi [TX] ghi nghiệp vụ đều INSERT `kernel.domain_events` + `kernel.outbox_messages` trong chính nó (ADR-007, Proposed).
@@ -23,12 +25,14 @@ Ký hiệu: **[TX]** = một transaction PostgreSQL; `→` giữa hai [TX] = hai
 [TX booking] SET LOCAL lock_timeout='2s', statement_timeout='5s'
   1. INSERT idempotency_records (IN_PROGRESS) ON CONFLICT DO NOTHING      -- trùng: trả kết quả cũ
   2. (WRM) xác minh admission token — đọc, không khóa
-  3. WITH c AS (SELECT id FROM performance_seats
+  3. INSERT seat_holds ($h, expires_at = clock_timestamp() + ttl)         -- trước bước 4: FK performance_seats.hold_id
+     (nếu ghế yêu cầu đang thuộc hold quá hạn) ExpireHold tại chỗ, khóa SKIP LOCKED  -- concurrency-strategy §4 S3
+  4. WITH c AS (SELECT id FROM performance_seats
                 WHERE performance_id=$p AND id = ANY($ids) AND status='AVAILABLE'
-                ORDER BY id FOR UPDATE SKIP LOCKED)
+                ORDER BY id FOR NO KEY UPDATE SKIP LOCKED)
      UPDATE performance_seats s SET status='HELD', hold_id=$h, version=version+1
-     FROM c WHERE s.id=c.id RETURNING s.id;                               -- < n dòng → ROLLBACK, 409 BKG_SEAT_UNAVAILABLE
-  4. INSERT seat_holds (expires_at = now() + ttl), seat_hold_items
+     FROM c WHERE s.id=c.id AND s.status='AVAILABLE' RETURNING s.id;     -- < n dòng → ROLLBACK, 409 BKG_SEAT_UNAVAILABLE
+     INSERT seat_hold_items
   5. (FAE, Phase 4) reserve quota_buckets + purchase_allowance_usages
      (PRC, lát cắt Phase 2) INSERT price_locks (+ pricing_usage_counters Early Bird)  -- ngoại lệ §4
   6. INSERT domain_events, outbox_messages (booking.hold.created)
@@ -43,13 +47,13 @@ Số ghế (≤ `order.max_tickets` = 6) và quyền kiểm ở domain **trướ
 | Bước | Transaction | Bảng ghi | Khóa |
 |---|---|---|---|
 | Tạo đơn (T3, API-BKG-009) | [TX booking] | `idempotency_records`, `orders`, `order_items` (giá tính lại từ `price_locks`), `outbox` | `seat_holds FOR UPDATE` |
-| Bắt đầu thanh toán (T4, API-BKG-022) | [TX booking] | `seat_holds` `ACTIVE→PAYMENT_PENDING` có điều kiện `expires_at > now()`, `orders.expires_at` | Conditional UPDATE; thất bại → 409 `BKG_HOLD_EXPIRED` |
+| Bắt đầu thanh toán (T4, API-BKG-022) | [TX booking] | `seat_holds` `ACTIVE→PAYMENT_PENDING` và ghế `HELD→PAYMENT_PENDING` khi `expires_at > decision_at` (`decision_at = clock_timestamp()` lấy **sau** khi có khóa — không dùng `now()` vì là giờ đầu transaction), ghi `payment_deadline_at = expires_at + grace`, `orders.expires_at` | `orders` → `seat_holds` → `performance_seats`; thất bại → 409 `BKG_HOLD_EXPIRED` ([concurrency-strategy §4](../08-system-design/concurrency-strategy.md#4-c4--hold-hết-hạn-vs-thanh-toán)) |
 | Ghi nhận thanh toán ví (PAY TX-1) | [TX payment] | `wallets`, `ledger_accounts` (`balance_cached`), `journal_entries`, `ledger_postings`, `payments` → `SUCCEEDED`, `idempotency_records`, `outbox` (`payment.payment.succeeded`) | `payments` → `wallets` → `ledger_accounts` (id tăng) |
 | Callback provider mô phỏng (PAY TX-2) | [TX payment] | `payments`, `payment_attempts`, entry + postings, `outbox` | `payments FOR UPDATE` |
 | Xác nhận đơn (T5) | → [TX booking] consumer | `processed_events`, `orders` → `PAID`, `order_items` → `CONFIRMED`, `performance_seats` → `SOLD`, `seat_holds` → `CONVERTED`, `outbox` (`booking.order.paid`, `booking.hold.converted`) | `orders` → `seat_holds` → `performance_seats` |
 | Phát hành vé | → [TX ticketing] consumer | `processed_events`, `tickets`, `ticket_ownerships`, `outbox` (`ticket.ticket.issued`) | Partial unique INV-002 |
 
-**Không bao giờ** gọi provider thanh toán khi đang giữ khóa `performance_seats` ([consistency-strategy §1](../08-system-design/consistency-strategy.md#1-mô-hình-nhất-quán) quy tắc 3). Thanh toán thành công **muộn** (đơn đã `EXPIRED`, ghế đã bán cho người khác) → BKG không cấp ghế, ghi `order_anomalies` loại `LATE_PAYMENT` và gọi port đồng bộ `refundLatePayment(paymentId)` của PAY (idempotent) → PAY tạo refund tự động `REQUESTED → APPROVED` (WF-GEN-014).
+**Không bao giờ** gọi provider thanh toán khi đang giữ khóa `performance_seats` ([consistency-strategy §1](../08-system-design/consistency-strategy.md#1-mô-hình-nhất-quán) quy tắc 3). Thanh toán thành công **muộn** (đơn đã `EXPIRED`, ghế đã bán cho người khác) → BKG không cấp ghế, ghi `order_anomalies` loại `LATE_PAYMENT` và ghi lệnh RefundLatePayment qua outbox cho PAY sau commit (idempotent) → PAY tạo refund tự động `REQUESTED → APPROVED` (WF-GEN-014).
 
 **Đơn 0 đồng (D7):** xác nhận checkout (T11) chuyển đơn `PENDING_PAYMENT → PAID`, ghế `HELD → SOLD` (hoặc `RESERVED → SOLD` cho vé mời — T12) trong **một** [TX booking], không có bước PAY; vé phát hành như đơn thường qua `booking.order.paid`.
 
@@ -64,20 +68,21 @@ Số ghế (≤ `order.max_tickets` = 6) và quyền kiểm ở domain **trướ
 | Phía vé | → [TX ticketing] consumer `payment.refund.approved` | Vé `REVOKED` (MOD-09) |
 | Phía ghế | → [TX booking] consumer `payment.refund.succeeded` | Ghế `SOLD → AVAILABLE` hoặc `BLOCKED/WITHHELD_AFTER_REFUND` theo `refund_returns_inventory`; `orders` → `PARTIALLY_REFUNDED`/`REFUNDED` |
 
-Khoảng giữa "vé `REVOKED`" và "ghế còn `SOLD`" là **DM-OPEN-02** (§6).
+Khoảng giữa "vé `REVOKED`" và "ghế còn `SOLD`" là **DM-OPEN-02**, đã chốt phương án A (§6).
 
 ### 2.4. Check-in (MOD-09)
 
 ```
 [TX ticketing] SET LOCAL lock_timeout='1s'
+  SELECT result FROM checkins WHERE scan_id=$s;                      -- đã có → trả kết quả đã lưu, dừng
   UPDATE tickets SET status='CHECKED_IN', checked_in_at=now(), version=version+1
    WHERE id=$t AND status='ISSUED' AND performance_id=$p;           -- 0 dòng → đọc lý do (đã check-in / LOCKED / REVOKED)
-  INSERT checkins(result='ACCEPTED' | 'DUPLICATE' | 'REJECTED', gate_id, received_at, scan_id)
-  INSERT outbox (ticket.ticket.checked_in)
+  INSERT checkins(result='ACCEPTED' | 'REJECTED_ALREADY_CHECKED_IN' | 'REJECTED_<lý do>', gate_id, received_at, scan_id)
+  INSERT outbox (ticket.ticket.checked_in)                          -- chỉ khi ACCEPTED
 COMMIT
 ```
 
-`scan_id` unique giúp thiết bị gửi lại cùng lượt quét an toàn. Partial unique `checkins(ticket_id) WHERE result='ACCEPTED'` là lưới an toàn INV-006 khi hai cổng quét cùng mili-giây.
+Giá trị `result` theo [MOD-09 data-model §2.3](../06-modules/09-ticket-checkin/data-model.md#23-checkins-append-only). `scan_id` unique: bản gửi lại song song gặp `23505` → đọc lại theo `scan_id` và trả kết quả bên trước. Partial unique `checkins(ticket_id) WHERE result='ACCEPTED'` là lưới an toàn INV-006 khi hai cổng quét cùng mili-giây ([concurrency-strategy §6](../08-system-design/concurrency-strategy.md#6-c6--check-in-quét-trùng)).
 
 ### 2.5. Thực thi phương án phục hồi (MOD-12)
 
@@ -130,6 +135,10 @@ Mọi transaction lấy khóa theo **thứ tự toàn cục** dưới đây; tro
 
 Rủi ro đã thấy: nếu DM-OPEN-01 chọn (b), transaction TKT khóa `tickets` rồi `performance_seats` trong khi T5 của BKG khóa `performance_seats` (không khóa `tickets`) → **không** tạo chu trình; nhưng nếu sau này BKG cần đọc khóa `tickets` trong T5 thì vi phạm thứ tự — cấm. Mọi job hàng loạt (expire hold, block ghế, refund chunk) xử lý theo lô nhỏ, mỗi lô một transaction, sắp xếp `id` tăng.
 
+**Ngoại lệ được phép — tạo hold (§2.1 bước 3):** transaction tạo hold INSERT dòng `seat_holds` mới của chính nó trước, rồi có thể chạy ExpireHold tại chỗ cho hold quá hạn của **khách khác**, khóa `orders` → `seat_holds` → `performance_seats` của hold đó **chỉ bằng `SKIP LOCKED`** (không bao giờ chờ). Không thể deadlock: dòng mới chưa commit nên transaction khác không thấy để chờ nó, và phía này không chờ ai.
+
+Sweeper hold (T6) **không** được `SELECT … FROM seat_holds … FOR UPDATE` cả lô rồi mới khóa `orders`: như vậy là `seat_holds` → `orders`, ngược với T3/T4/T5 (`orders` → `seat_holds`) và có thể deadlock. Cách đúng: đọc ứng viên không khóa, rồi mỗi hold một transaction khóa `orders` → `seat_holds` → `performance_seats` bằng `SKIP LOCKED` ([concurrency-strategy §4 S3](../08-system-design/concurrency-strategy.md#kịch-bản-s3--hold-hết-hạn-đồng-hồ-lazy-check-sweeper-đua-với-thanh-toán-restart)). Mức khóa dòng ghế dùng `FOR NO KEY UPDATE` (đủ cho `UPDATE`, không chặn kiểm tra FK `KEY SHARE`).
+
 ## 4. Ngoại lệ transaction xuyên module
 
 Quy tắc chung: một transaction chỉ ghi bảng của **một** module. Các ngoại lệ dưới đây được chấp nhận có chủ đích vì cần atomic với việc giữ ghế; code ghi bảng vẫn thuộc module sở hữu (gọi service in-process truyền `tx`).
@@ -147,13 +156,16 @@ Hệ quả: các ngoại lệ này làm hai module khó tách service sau này �
 
 ## 5. Timeout, retry và idempotency
 
-| Tham số | Giá trị đề xuất (cần đo) | Phạm vi |
+| Tham số | Giá trị (mặc định trong code; hiệu chỉnh theo PoC-01) | Phạm vi |
 |---|---|---|
 | `lock_timeout` | 2 s (hold, đơn — MOD-04 T1); 1 s (check-in) | `SET LOCAL` trong transaction |
 | `statement_timeout` | 5 s (đường khách hàng); 60 s (job hàng loạt theo lô) | `SET LOCAL` |
 | `idle_in_transaction_session_timeout` | 10 s | Role `vticket_app` — chặn transaction treo giữ khóa ghế |
 | Retry serialization failure / deadlock | Tối đa 3 lần, backoff 20–100 ms có jitter, chạy lại **toàn bộ** transaction | Backend ([error-handling §4](../13-engineering/error-handling.md#4-retry)) |
+| Timeout lấy kết nối từ pool | 5 s (`connectionTimeoutMillis` của `createPool`) | Backend; hết hạn thì lỗi, không chờ vô hạn |
 | Không retry | 409 `BKG_SEAT_UNAVAILABLE` | Retry chỉ tăng tranh chấp |
+
+**Phần Accepted (ADR-020, 21/12/2026)** là cơ chế `withTransaction`; giá trị mặc định hiện cố định trong code là `lock_timeout` 2 s, `statement_timeout` 5 s, tối đa 3 lần chạy lại, backoff 20–100 ms có jitter, timeout pool 5 s; `idle_in_transaction_session_timeout` 10 s do migration runner đặt cho role app. Mức 1 s (check-in) và 60 s (job theo lô) truyền qua tùy chọn của `withTransaction`, chưa có caller. Lỗi `55P03` (lock_timeout) và `57014` (statement_timeout) không retry. Hiệu chỉnh số liệu sau PoC-01 không đổi cơ chế nhưng phải ghi lại ở ADR-020.
 
 ### 5.1. Bản ghi idempotency: một hay hai transaction?
 
@@ -171,11 +183,13 @@ Bản ghi lưu 24 giờ (đề xuất, [error-handling §5](../13-engineering/er
 | DM-OPEN-01 | Bảo đảm INV-002 khi TKT thu hồi/phát hành lại vé | (a) Hai transaction + outbox + job đối soát (07-workflows, domain-model §3.4); (b) TKT gọi port BKG trong **cùng** transaction (MOD-09 BR-TKT-027) | (a): chấp nhận cửa sổ vài giây "ghế SOLD không có vé hợp lệ", job đối soát bỏ qua ghế có hold/refund đang xử lý; (b): thêm ngoại lệ §4, thứ tự khóa §3 mục 8 |
 | DM-OPEN-02 | Thứ tự thu hồi vé vs trả ghế khi hoàn tiền | MOD-09 thu hồi vé khi refund `APPROVED`; MOD-04 trả ghế khi `payment.refund.succeeded` | Trong khoảng giữa, ghế `SOLD` không có vé hợp lệ → vi phạm tạm INV-002 theo chiều "SOLD ⇒ có vé" |
 
-**Đề xuất tạm của 09-database — DM-OPEN-01/02 vẫn mở, chờ Product Owner (D8, D17; chốt tại [consistency-strategy.md](../08-system-design/consistency-strategy.md)):** chọn (a) cho DM-OPEN-01; với DM-OPEN-02, BKG chuyển ghế sang trạng thái chờ ngay khi nhận `payment.refund.approved` — cụ thể `SOLD → BLOCKED` lý do `WITHHELD_AFTER_REFUND`, sau đó khi `payment.refund.succeeded` và `refund_returns_inventory=true` thì `BLOCKED → AVAILABLE`. Cách này không cần trạng thái mới và loại bỏ khoảng "SOLD không có vé". Cần bổ sung chuyển trạng thái `BLOCKED(WITHHELD_AFTER_REFUND) → AVAILABLE` vào domain-model §3.4 (hiện chưa liệt kê).
+**DM-OPEN-02 đã chốt 21/12/2026 — phương án A (D8, [consistency-strategy.md](../08-system-design/consistency-strategy.md)):** ghế giữ `SOLD` từ lúc vé `REVOKED` đến khi `payment.refund.succeeded`, sau đó BKG chuyển `SOLD → AVAILABLE` hoặc `SOLD → BLOCKED` theo `refund_returns_inventory` ([WF16](../07-workflows/wf16-order-cancellation-refund.md) bước 7). Không chuyển ghế khi mới `APPROVED`; job đối soát loại trừ ghế có refund `APPROVED`/`PROCESSING`. Đề xuất cũ "`SOLD → BLOCKED` ngay khi APPROVED" không áp dụng.
+
+**Đề xuất tạm của 09-database — DM-OPEN-01 vẫn mở, chờ Product Owner (D17):** chọn (a).
 
 ## 7. Kiểm chứng (dự kiến, chưa thực thi)
 
 - PoC-01: N người dùng ảo cùng giữ một ghế → đúng 1 thành công, 0 vi phạm INV-001, 0 deadlock; hai hold chồng lấn một phần (C2) không deadlock nhờ thứ tự `id`.
-- PoC-02: gửi lặp cùng `Idempotency-Key` cho hold/đơn/thanh toán → một kết quả; khác payload → 422.
+- PoC-02 (gộp vào TASK-088a): gửi lặp cùng `Idempotency-Key` cho hold/đơn/thanh toán → một kết quả; khác payload → 422.
 - Test hold hết hạn đúng lúc thanh toán thành công (C4) và refund đồng thời (C7).
 Kế hoạch: [concurrency-testing.md](../14-testing/concurrency-testing.md), [failure-simulation.md](../14-testing/failure-simulation.md).

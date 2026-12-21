@@ -222,9 +222,9 @@ Tổng: 3 `Đã có`, 10 `Mở rộng`, 16 `Mới`, 0 `Thuộc module khác`. M�
 | Mục đích | Khách không bị đổi giá khi đang thanh toán; tổng tiền tính phía server |
 | Actor | Customer (gián tiếp), System (BKG gọi) |
 | Điều kiện trước | Hold đang tạo trong transaction BKG; client gửi `expectedPriceVersion` theo tier (giá đã xem) |
-| Điều kiện sau | Mỗi hold item có đúng một lock `ACTIVE` |
-| Input | `holdId`, `items[{holdItemId, performanceSeatId, ticketTierId}]`, `expectedPriceVersions{tierId: priceHistoryId}` |
-| Output | `locks[{holdItemId, listPriceVnd, priceHistoryId}]` hoặc `PRC_PRICE_CHANGED` kèm giá mới |
+| Điều kiện sau | Mỗi đơn vị vé trong hold item có đúng một lock ACTIVE |
+| Input | `holdId`, `items[{holdItemId, quantity, performanceSeatId?, zoneInventoryId?, ticketTierId}]`, `expectedPriceVersions{tierId: priceHistoryId}` |
+| Output | `locks[{holdItemId, unitIndex, listPriceVnd, priceHistoryId}]` hoặc `PRC_PRICE_CHANGED` kèm giá mới |
 | Business Rules | BR-PRC-001, BR-PRC-005, BR-PRC-006, BR-PRC-007 |
 | Main Flow | 1. Khách chọn ghế, thấy giá. 2. BKG tạo hold, gọi API-PRC-023 `lockPrices` trong cùng transaction. 3. So `expectedPriceVersion` với giá hiện hành. 4. Khớp → INSERT locks. 5. Hold `CONVERTED` → `consumeLocks`; `RELEASED/EXPIRED` → `releaseLocks` (cùng transaction BKG) |
 | Alternative Flow | A1. Giá đổi giữa lúc xem và giữ → `PRC_PRICE_CHANGED` (409) với giá mới; BKG rollback; khách xác nhận lại |
@@ -568,7 +568,7 @@ Tổng: 3 `Đã có`, 10 `Mở rộng`, 16 `Mới`, 0 `Thuộc module khác`. M�
 | Trường | Nội dung |
 |---|---|
 | Tên chức năng | Ảnh chụp giá (price snapshot) và bảo vệ giá đơn đã xác nhận |
-| Mô tả | Khi BKG tạo đơn (`PENDING_PAYMENT`) từ hold, `attachOrderSnapshot` ghi vào từng `price_locks` của hold ảnh chụp bất biến (lock vẫn `ACTIVE` tới khi hold `CONVERTED` thì `CONSUMED`): giá tĩnh đã phân giải (hạng/khu/hàng/ghế), đợt mở bán, biến thể, phiên bản bảng giá, chính sách `ACTIVE` và nhân tố tại thời điểm khóa, list price, discount phân bổ (theo khuyến mãi), phần phí phân bổ (từ PAY), `paid_amount`. Mọi thay đổi giá/chính sách/khuyến mãi sau đó **không** sửa đơn hoặc ảnh chụp; hoàn tiền, đổi ghế phục hồi, đối soát dùng ảnh chụp (BR-PRC-039, BR-PRC-040) |
+| Mô tả | Khi BKG tạo đơn (`PENDING_PAYMENT`) từ hold, `attachOrderSnapshot` ghi vào từng `price_locks` của hold ảnh chụp bất biến (lock vẫn `ACTIVE` tới khi hold `CONVERTED` thì `CONSUMED`): giá tĩnh đã phân giải (hạng/khu/hàng/ghế), đợt mở bán, biến thể, phiên bản bảng giá, chính sách `ACTIVE` và nhân tố tại thời điểm khóa, list price, discount phân bổ (theo khuyến mãi), phần phí phân bổ (từ PAY), final_amount sau khi loại phí không được hoàn theo BR-PAY-020. Mọi thay đổi giá/chính sách/khuyến mãi sau đó **không** sửa đơn hoặc ảnh chụp; hoàn tiền, đổi ghế phục hồi, đối soát dùng ảnh chụp (BR-PRC-039, BR-PRC-040) |
 | Mục đích | Bằng chứng giá tại thời điểm mua cho khách, kế toán, khiếu nại (MOD-09 Support) và truy vết (MOD-20) |
 | Actor | System (BKG gọi trong transaction tạo đơn), Customer/Accountant (xem) |
 | Điều kiện trước | Hold có lock `ACTIVE` cho mọi item |
@@ -576,10 +576,10 @@ Tổng: 3 `Đã có`, 10 `Mở rộng`, 16 `Mới`, 0 `Thuộc module khác`. M�
 | Input | `orderId`, `holdId`, breakdown từ `applyOffers`, phí từ PAY |
 | Output | Ảnh chụp theo item; API-PRC-036 trả cho người có quyền |
 | Business Rules | BR-PRC-029, BR-PRC-039, BR-PRC-040 |
-| Main Flow | 1. BKG tạo đơn → `applyOffers` (API-PRC-024) → `attachOrderSnapshot(tx, holdId, orderId, breakdown)` (API-PRC-023) ghi ảnh chụp. 2. BKG ghi `order_items.list_price`, `discount_amount`, `paid_amount` từ cùng breakdown. 3. Khách/Accountant xem qua API-PRC-036 |
+| Main Flow | 1. BKG tạo đơn → `applyOffers` (API-PRC-024) → `attachOrderSnapshot(tx, holdId, orderId, breakdown)` (API-PRC-023) ghi ảnh chụp. 2. BKG ghi `order_items.unit_price`, `discount_amount`, `fee_amount`, `final_amount` từ cùng breakdown. 3. Khách/Accountant xem qua API-PRC-036 |
 | Alternative Flow | A1. Đơn `EXPIRED`/`CANCELLED` → ảnh chụp giữ lại làm lịch sử (không xóa). A2. Recovery đổi ghế (MOD-12) → ghế mới gắn đơn gốc, giá áp dụng theo phương án được duyệt; ảnh chụp gốc giữ nguyên, chênh lệch xử lý qua PAY |
 | Exception Flow | E1. Yêu cầu sửa giá đơn đã xác nhận (API nội bộ bất kỳ) → `PRC_ORDER_PRICE_IMMUTABLE`. E2. Không tìm thấy ảnh chụp → `PRC_SNAPSHOT_NOT_FOUND` |
-| Validation | Σ `paid_amount` item = tổng đơn (INV-010) |
+| Validation | Σ `final_amount` item = tổng đơn (INV-010) |
 | Permissions | PERM-PRC-030 |
 | Màn hình liên quan | SCR-PRC-018, SCR-PRC-017 |
 | API dự kiến | API-PRC-023, API-PRC-024, API-PRC-036 |
@@ -618,7 +618,7 @@ Tổng: 3 `Đã có`, 10 `Mở rộng`, 16 `Mới`, 0 `Thuộc module khác`. M�
 | Trường | Nội dung |
 |---|---|
 | Tên chức năng | So sánh hiệu quả các chính sách giá |
-| Mô tả | So sánh hai hay nhiều chính sách (các phiên bản đã `ACTIVE` trên cùng hoặc khác suất diễn) theo cùng bộ chỉ số trong khoảng thời gian chúng có hiệu lực: doanh thu (Σ `paid_amount` từ ảnh chụp), số vé, giá bình quân, tốc độ bán, tỷ lệ lấp đầy, tỷ lệ hold → đơn đã thanh toán, số lần đổi giá, biên độ đổi. Dữ liệu từ `price_locks`, `price_history`, `price_adjustments` và read model phân tích của MOD-11. Kết quả mang cờ `insufficientData` khi mỗi bên < `pricing.analytics_min_orders` (30) đơn |
+| Mô tả | So sánh hai hay nhiều chính sách (các phiên bản đã `ACTIVE` trên cùng hoặc khác suất diễn) theo cùng bộ chỉ số trong khoảng thời gian chúng có hiệu lực: doanh thu (Σ giá sau giảm trước phí từ ảnh chụp), số vé, giá bình quân, tốc độ bán, tỷ lệ lấp đầy, tỷ lệ hold → đơn đã thanh toán, số lần đổi giá, biên độ đổi. Dữ liệu từ `price_locks`, `price_history`, `price_adjustments` và read model phân tích của MOD-11. Kết quả mang cờ `insufficientData` khi mỗi bên < `pricing.analytics_min_orders` (30) đơn |
 | Mục đích | Chọn chính sách dựa trên dữ liệu, không cảm tính |
 | Actor | Analyst, Organizer, Accountant |
 | Điều kiện trước | Có ≥ 2 chính sách đã từng `ACTIVE` trong scope |

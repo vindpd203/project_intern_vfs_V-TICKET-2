@@ -13,7 +13,7 @@ erDiagram
     PRICE_TABLES ||--o{ PRICE_RULES : has
     PRICE_TABLES ||--o{ PRICE_HISTORY : records
     PRICE_HISTORY ||--o{ PRICE_LOCKS : snapshot_of
-    SEAT_HOLD_ITEMS ||--o| PRICE_LOCKS : locked_by
+    SEAT_HOLD_ITEMS ||--o{ PRICE_LOCKS : locked_by
     ORDER_ITEMS ||--o| PRICE_LOCKS : snapshot_for
     PERFORMANCES ||--o{ PRICING_POLICIES : governed_by
     PRICING_POLICIES ||--o{ PRICE_ADJUSTMENTS : proposes
@@ -64,11 +64,13 @@ erDiagram
         uuid id PK
         uuid seat_hold_id FK
         uuid seat_hold_item_id FK
+        smallint unit_index
         uuid price_history_id FK
         varchar price_point_key
         varchar variant
         uuid sales_phase_id
         uuid pricing_policy_id
+        uuid zone_inventory_id
         bigint list_price_vnd
         varchar status
         uuid order_id
@@ -190,11 +192,14 @@ Index: `(performance_id, price_point_key, created_at DESC)` (giá hiện hành c
 | Cột | Kiểu | Null | Ràng buộc / ghi chú |
 |---|---|---|---|
 | `id` | uuid | N | PK |
-| `seat_hold_id`, `seat_hold_item_id` | uuid | N | FK (MOD-04); `UNIQUE (seat_hold_item_id)` |
-| `performance_seat_id`, `ticket_tier_id`, `price_table_id`, `price_history_id` | uuid | N | FK |
-| `list_price_vnd` | bigint | N | CHECK > 0; bất biến |
+| `seat_hold_id`, `seat_hold_item_id` | uuid | N | FK (MOD-04); `UNIQUE (seat_hold_item_id, unit_index)` |
+| `unit_index` | smallint | N | CHECK ≥ 1, bắt đầu từ 1 trong từng hold item. Kiểm ≤ quantity dưới khóa hold. UNIQUE(order_item_id) khi đã gắn đơn |
+| `performance_seat_id`, `zone_inventory_id` | uuid | Y | XOR theo seat_hold_item_id, cùng suất, không đặt unique trên khu |
+| `performance_id`, `ticket_tier_id` | uuid | N | Cùng suất và hạng của dòng hold |
+| `price_table_id`, `price_history_id` | uuid | Y | Cả hai null khi và chỉ khi variant FREE, cả hai bắt buộc với giá bán thông thường |
+| `list_price_vnd` | bigint | N | CHECK ≥ 0 và (list_price_vnd = 0) = (variant = FREE), bất biến |
 | `price_point_key` | varchar(80) | N | Điểm giá đã dùng; `priceVersion` client gửi so theo khóa này |
-| `variant` | varchar(12) | N | CHECK IN (`STANDARD`,`MEMBER`,`GROUP`,`EARLY_BIRD`) |
+| `variant` | varchar(12) | N | CHECK IN (`STANDARD`,`MEMBER`,`GROUP`,`EARLY_BIRD`,`FREE`) |
 | `eligibility_snapshot` | jsonb | Y | Ví dụ `{membershipTier:"GOLD", groupSize:4}` |
 | `sales_phase_id` | uuid | Y | Đợt mở bán áp dụng (MOD-02) |
 | `pricing_policy_id` | uuid | Y | Chính sách `ACTIVE` lúc khóa |
@@ -330,7 +335,7 @@ Dòng tạo lười (INSERT … ON CONFLICT DO NOTHING) ở lần áp đầu ti�
 | Publish | `price_tables`, `price_history`, `outbox_messages` | |
 | Tính lại giá động | `price_history`, `outbox_messages` | Advisory lock theo performance |
 | Tạo hold (BKG sở hữu tx) | `seat_holds`, `seat_hold_items`, `performance_seats`, **`price_locks`**, **`pricing_usage_counters`** (Early Bird) | D-PRC-02 |
-| Tạo đơn (BKG sở hữu tx) | `orders`, `order_items`, **`pricing_usage_counters`, `voucher_redemptions`, `price_locks` (CONSUMED + snapshot)**; đọc `promotions`, `vouchers` (EVT) | Thứ tự khóa PROMOTION → VOUCHER |
+| Tạo đơn (BKG sở hữu tx) | `orders`, `order_items`, **`pricing_usage_counters`, `voucher_redemptions`, `price_locks` (ACTIVE + snapshot, chỉ CONSUMED khi hold CONVERTED)**; đọc `promotions`, `vouchers` (EVT) | Thứ tự khóa PROMOTION → VOUCHER |
 | Commit/release | `voucher_redemptions`, `pricing_usage_counters` (+ outbox) | Consumer event |
 | Gửi duyệt chính sách | `pricing_policies` (+ gọi engine MOD-01 tạo `approval_requests` cùng transaction) | |
 | Kết quả phê duyệt | `pricing_policies` hoặc `price_tables`, `price_history`, outbox (`pricing.policy.approved`, `pricing.price.changed`) | Consumer idempotent |
@@ -342,4 +347,4 @@ Dòng tạo lười (INSERT … ON CONFLICT DO NOTHING) ở lần áp đầu ti�
 | `price_locks` | `RELEASED`: 24 tháng rồi lưu trữ lạnh; `CONSUMED` (chứa ảnh chụp giá): theo thời hạn chứng từ kế toán (cần xác nhận pháp lý) |
 | `voucher_redemptions` | Theo thời hạn lưu chứng từ kế toán (cần xác nhận pháp lý) |
 
-Cột BKG liên quan (MOD-04 sở hữu): `order_items.list_price`, `discount_amount`, `paid_amount` (tên theo domain-model §7) — PRC trả breakdown để BKG ghi (BR-PRC-029); ảnh chụp đầy đủ nằm ở `price_locks.snapshot` (BR-PRC-040). Phí: `orders.fee_amount`, `fee_policy_version` (PAY → BKG).
+Cột BKG liên quan (MOD-04 sở hữu): `order_items.unit_price`, `discount_amount`, `fee_amount`, `final_amount` (DD-01) — PRC trả breakdown để BKG ghi (BR-PRC-029); ảnh chụp đầy đủ nằm ở `price_locks.snapshot` (BR-PRC-040). Phí: `orders.fee_amount`, `fee_policy_version` (PAY → BKG).

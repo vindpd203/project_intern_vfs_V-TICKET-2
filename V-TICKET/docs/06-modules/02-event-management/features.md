@@ -409,7 +409,7 @@ Vòng đời sự kiện 14 trạng thái (đặc tả v2, domain-model §3.1) v
 
 | Mục | Nội dung |
 |---|---|
-| Mô tả | Organizer công khai sự kiện APPROVED → PUBLISHED: xuất hiện trên danh mục công khai; suất diễn tự ON_SALE khi đợt mở bán đầu tiên bắt đầu. Bao gồm API/màn hình danh mục công khai cho Guest/Customer. **Mở rộng (đặc tả v2 §2.1):** trang chi tiết hiển thị media, nghệ sĩ, nhà tài trợ, điều khoản, nhãn trạng thái bán theo 14 trạng thái; **chia sẻ sự kiện** bằng liên kết chuẩn `/events/:slug` kèm thẻ Open Graph (BR-EVT-060). Trang chủ, tìm kiếm/lọc: FEAT-EVT-017, FEAT-EVT-018 |
+| Mô tả | Organizer công khai sự kiện APPROVED → PUBLISHED: xuất hiện trên danh mục công khai; suất diễn tự ON_SALE khi đợt mở bán đầu tiên bắt đầu. Bao gồm API/màn hình danh mục công khai cho Guest/Customer. **Mở rộng (đặc tả v2 §2.1):** trang chi tiết hiển thị media, nghệ sĩ, nhà tài trợ, điều khoản, nhãn trạng thái bán theo 14 trạng thái; **chia sẻ sự kiện** bằng liên kết chuẩn `/events/:eventSlug` kèm thẻ Open Graph (BR-EVT-060). Trang chủ, tìm kiếm/lọc: FEAT-EVT-017, FEAT-EVT-018 |
 | Mục đích | Tách thời điểm "được duyệt" và "công bố" (BTC chọn ngày công bố) |
 | Actor | ROLE-03 Organizer; ROLE-01 Guest, ROLE-02 Customer (xem) |
 | Điều kiện trước | Event APPROVED; tổ chức ACTIVE; mọi suất SCHEDULED có seat map PUBLISHED và mọi ghế bán được có hạng (BR-EVT-014) |

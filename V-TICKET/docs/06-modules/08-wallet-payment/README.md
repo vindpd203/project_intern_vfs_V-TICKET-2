@@ -149,7 +149,7 @@ Các con số trên là **mục tiêu nghiên cứu/benchmark** (kiểm chứng 
 | [validations.md](validations.md) | Validation 4 tầng |
 | [edge-cases.md](edge-cases.md) | 35 edge case |
 | [dependencies.md](dependencies.md) | Upstream/downstream, events, fallback |
-| [test-cases.md](test-cases.md) | 119 test case dự kiến |
+| [test-cases.md](test-cases.md) | 120 test case dự kiến |
 | [acceptance-criteria.md](acceptance-criteria.md) | 74 AC |
 | [technical-design.md](technical-design.md) | Adapter, ledger, idempotency, concurrency, bulk refund, recovery |
 
@@ -165,3 +165,7 @@ Các con số trên là **mục tiêu nghiên cứu/benchmark** (kiểm chứng 
 - Kiến trúc: [consistency-strategy.md](../../08-system-design/consistency-strategy.md), [event-driven-design.md](../../08-system-design/event-driven-design.md), [ADR-007](../../18-decisions/ADR-007-transactional-outbox-event-log.md), [ADR-013](../../18-decisions/ADR-013-simulated-payment-provider.md)
 - Invariant: [business-invariants.md](../../03-business-analysis/business-invariants.md) (INV-003, INV-004, INV-005, INV-010, INV-012, INV-015)
 - Module liên quan: [MOD-01 Identity](../01-account-identity/README.md), [MOD-04 Booking](../04-booking-engine/README.md), [MOD-07 Pricing](../07-dynamic-pricing/README.md), [MOD-09 Ticket](../09-ticket-checkin/README.md), [MOD-12 Recovery](../12-adaptive-recovery/README.md)
+
+## Kiểm tra trước triển khai
+
+Kiểm chứng khoản thu muộn, hoàn và thiếu vé. Đọc [quy tắc](business-rules.md), đối chiếu [chuyển trạng thái](state-machine.md) và chạy [ca kiểm thử](test-cases.md) theo chuỗi BR-PAY-010/036 → TC-PAY-049, TC-PAY-079–081. WF14 khác WF15. Chờ PO chốt SLA và quyền lợi khi hoàn bị gián đoạn trước khi tự động hóa. Đối chiếu kết quả liên module với [bảng nghiệm thu](../../07-workflows/README.md).

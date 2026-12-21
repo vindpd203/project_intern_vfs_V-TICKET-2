@@ -24,7 +24,7 @@ flowchart LR
 | Module | Dữ liệu | Sync/Async | Khi lỗi | Fallback |
 |---|---|---|---|---|
 | MOD-06 SSA | Ứng viên, c_i, `scoringVersion`, kết quả greedy | Sync in-process | Lỗi thư viện → 500 nội bộ (bug) | Không có fallback riêng — REC không tự chấm điểm (BR-REC-006) |
-| MOD-17 FRG | c_fragmentation (qua SSA) | Sync | Timeout | Trung tính + cờ (EC-REC-005) |
+| MOD-17 FRG | c_fragmentation (qua SSA) | Sync | Timeout | Dùng Δ cục bộ từ SSA, `fragmentationSource=LOCAL` (EC-REC-005) |
 | MOD-04 BKG | Trạng thái ghế; `seat.status_changed`; `booking.*` | Sync read + Async | Đọc lỗi → 503 tạm; event trễ → dữ liệu cũ | BKG kiểm tra lại khi giữ ghế (nguồn sự thật) |
 | MOD-07 PRC | Giá | Sync read + Async | Timeout | Giá tier từ EVT + `priceFallback` trong response |
 | MOD-02 EVT | Trạng thái performance, tier mở bán, `order.max_tickets`; danh sách suất diễn `ON_SALE` cùng sự kiện (What-if `OTHER_PERFORMANCE`) | Sync + Async | Lỗi → từ chối gợi ý; What-if suất khác → `NOT_EVALUATED` | — |

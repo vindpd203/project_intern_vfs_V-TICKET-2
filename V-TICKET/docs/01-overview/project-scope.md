@@ -10,7 +10,7 @@
 | Danh tính & phân quyền | Đăng ký, đăng nhập (JWT + refresh token xoay vòng, xác thực hai lớp, OTP mô phỏng, Google OIDC sandbox), tổ chức, scoped RBAC 10 role, engine phê duyệt chung | ACC | 1 |
 | Sự kiện | Khám phá sự kiện, sự kiện 14 trạng thái, địa điểm, suất diễn, hạng vé, đợt mở bán, cấu hình khuyến mãi/voucher, vé mời | EVT | 1 |
 | Sơ đồ ghế | Seat Map Studio (editor kéo thả, vòng cung, layer, undo/redo), vùng giá, trạng thái mặc định của ghế, phiên bản bất biến khi publish, đổi sơ đồ sau mở bán có phê duyệt, render Canvas 2D | MAP | 1 (một phần ở 2, 3) |
-| Bán vé | 8 trạng thái ghế, giữ ghế có TTL, khu đứng không số, đơn hàng, chống bán trùng, realtime qua WebSocket, vé mời từ ghế `RESERVED` | BKG | 2 |
+| Bán vé | 8 trạng thái ghế, giữ ghế có TTL, khu đứng không số (mỗi item một vé riêng, soát theo vé), đơn hàng, chống bán trùng, realtime qua WebSocket, vé mời từ ghế `RESERVED` | BKG | 2 |
 | Phân phối | Phòng chờ ảo, admission token (Phase 2); pre-queue ngẫu nhiên, lottery, quota, chống gian lận (Phase 4) | WRM, FAE | 2, 4 |
 | Tối ưu | Chọn k ghế liền nhau, 8 chế độ chọn ghế, phân bổ toàn cục, dự báo phân mảnh, gợi ý có giải thích | SSA, GSO, FRG, REC | 3 |
 | Giá | Bảng giá tĩnh + voucher cơ bản (lát cắt Phase 2); định giá động, chính sách giá có phê duyệt, phân tích giá (Phase 4) | PRC | 2 (lát cắt), 4 |
@@ -84,7 +84,7 @@ Mọi 10 role đều được bật dần theo module của phase: Phase 1 cần
 | C-01 | Dự án thực tập, **một lập trình viên** | Triển khai tuần tự theo phase; phase sau chỉ bắt đầu khi phase trước đạt Definition of Done |
 | C-02 | Benchmark trên **một máy** | Kết quả là quy đổi, ghi rõ cấu hình (R07) |
 | C-03 | Không có tiền thật | Mọi luồng thanh toán dùng provider mô phỏng |
-| C-04 | Tech stack cố định theo mindmap (React/NestJS/PostgreSQL/Prisma) | Thay đổi cần ADR mới |
+| C-04 | React, Express, PostgreSQL và pg theo ADR-015 (Accepted 21/12/2026) | Thay đổi cần ADR mới |
 | C-05 | Thời gian theo Phase 0–5 (mốc MS-0..MS-5) | Xem [milestones.md](../17-planning/milestones.md) |
 | C-06 | Phạm vi lớn (20 module, 466 dòng FEAT sau đặc tả v2 so với 275 ở vòng 1) | Rủi ro R01 / RISK-001, RISK-023 — kiểm soát bằng thứ tự phase, lát cắt tối thiểu và Definition of Done |
 
@@ -97,7 +97,7 @@ Mọi 10 role đều được bật dần theo module của phase: Phase 1 cần
 | OD-03 | Vị trí thư viện allocation (`packages/allocation` theo mindmap vs trong `V-TICKET/Backend`) | Chốt tại ADR-009 sau PoC-04/05 (đầu Phase 3) |
 | OD-04 | Redis dùng cho gì | Chốt sau PoC-01 (Phase 0, ADR-008) |
 | OD-05 | Đăng nhập Google thật hay IdP mô phỏng; nguồn GeoIP cho cảnh báo đăng nhập | Mở — chờ người dùng/PO (D17) |
-| OD-06 | Thời điểm trả ghế về bán sau hoàn tiền (DM-OPEN-02) | Mở — theo `event_policies.refund_returns_inventory`, mặc định chưa chốt |
+| OD-06 | Thời điểm trả ghế về bán sau hoàn tiền (DM-OPEN-02) | Thời điểm đã chốt 21/12/2026 (phương án A): chỉ sau thu hồi vé và chi `SUCCEEDED`. Trả về bán hay giữ lại theo `event_policies.refund_returns_inventory`; giá trị mặc định của cờ này vẫn chưa chốt |
 
 ## 7. Liên kết
 

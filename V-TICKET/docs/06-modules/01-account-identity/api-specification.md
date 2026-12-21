@@ -1,6 +1,6 @@
 # API Specification — MOD-01 ACC
 
-> Base `/api/v1`, JSON camelCase, lỗi RFC 9457 `application/problem+json` với `code` `ACC_*`. API chưa ghi khác là **⬜ Planned**. 15 API xác thực/phiên đã có code trong `Backend/src/modules/identity` và test tích hợp trên PostgreSQL (Jest 32/32 đạt ngày 20/12/2026). Code chưa commit, chưa có review, nên trạng thái là 🔍 In Review / 🔄 In Progress, chưa phải Completed. `204 {revokedCount}` của API-ACC-018/049: bản cài đặt trả 204 không có body.
+> Base `/api/v1`, JSON camelCase, lỗi RFC 9457 `application/problem+json` với `code` `ACC_*`. API chưa ghi khác là **⬜ Planned**. 15 API xác thực/phiên đã có code trong `Backend/src/modules/identity` và test tích hợp trên PostgreSQL (Jest 32/32 đạt ngày 20/12/2026). Commit `a73d047`, [hợp đồng đang chạy](../../10-api/openapi.json), chưa có review, nên trạng thái là 🔍 In Review / 🔄 In Progress, chưa phải Completed. API-ACC-018/049: bản cài đặt trả 204 không có body.
 > Auth: `Bearer` = JWT access token (ES256, 15 phút, claim `sub`, `sid`, `ver`); `Cookie` = `vt_refresh` (httpOnly, Secure, SameSite=Strict, Path=`/api/v1/auth`); `None` = công khai.
 > `Idempotency-Key` theo quy ước chung chỉ bắt buộc cho hold/đơn/thanh toán/hoàn tiền — ACC không tạo các đối tượng đó; các API ACC được thiết kế idempotent tự nhiên hoặc có unique constraint. Ngoại lệ (spec v2): API-ACC-074 tạo yêu cầu phê duyệt **bắt buộc** `Idempotency-Key` vì thường được gọi từ luồng hoàn tiền hàng loạt/thanh quyết toán.
 > API-ACC-044..080 bổ sung theo đặc tả v2. API-ACC-025, API-ACC-034, API-ACC-035 **Deprecated (ADR-014) → API-ACC-077** (quyết định qua engine phê duyệt chung).
@@ -11,29 +11,29 @@
 
 | API | Method & Path | Auth | Permission | Request | Response | BR | Lỗi chính | Transaction | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| API-ACC-001 | `POST /auth/register` | None | PERM-ACC-001 | body `{email, password, fullName, phone?, acceptTerms}` | 202 `{message}` | BR-ACC-001, 002, 003, 007, 029 | 422 `ACC_VALIDATION_FAILED`, 422 `ACC_WEAK_PASSWORD`, 429 `ACC_RATE_LIMITED` | 1 TX + outbox | 🔄 In Progress — thiếu `phone`, rate limit; lỗi validation trả 400 `GEN_VALIDATION_FAILED` (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-002 | `POST /auth/verify-email` | None | PERM-ACC-004 | body `{token}` | 200 `{status:"ACTIVE"}` | BR-ACC-004, 005 | 400 `ACC_TOKEN_INVALID`, 410 `ACC_TOKEN_EXPIRED` | 1 TX + outbox | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-003 | `POST /auth/verify-email/resend` | None | PERM-ACC-004 | body `{email}` | 202 | BR-ACC-005, 007 | 429 | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-004 | `POST /auth/login` | None | PERM-ACC-002 | body `{identifier, password}` — `identifier` là email hoặc SĐT E.164 đã xác minh (spec v2; trường `email` cũ vẫn nhận); header `X-Device-Key?`; phản hồi có thể là `{challengeRequired:true, otpId}` khi rủi ro `HIGH` (BR-ACC-044) | 200 `{accessToken, expiresIn, user}` + cookie, hoặc 200 `{mfaRequired:true, mfaToken}` | BR-ACC-006, 007, 008, 013, 015, 029 | 401 `ACC_INVALID_CREDENTIALS`, 423 `ACC_TEMPORARILY_LOCKED`, 423 `ACC_ACCOUNT_LOCKED`, 403 `ACC_MFA_ENROLLMENT_REQUIRED`, 429 | 1 TX | 🔄 In Progress — chỉ nhận `email` (chưa `identifier`/SĐT), chưa MFA, `X-Device-Key`, rate limit (`Backend/test/identity.api.spec.ts`) |
+| API-ACC-001 | `POST /auth/register` | None | PERM-ACC-001 | body `{email, password, fullName, phone?, acceptTerms}` | 202 `{message}` | BR-ACC-001, 002, 003, 007, 029 | 422 `ACC_VALIDATION_FAILED`, 422 `ACC_WEAK_PASSWORD`, 429 `ACC_RATE_LIMITED` | 1 TX + outbox | 🔄 In Progress — thiếu outbox, `phone`, rate limit; lỗi validation trả 400 `GEN_VALIDATION_FAILED` (`Backend/test/identity/`) |
+| API-ACC-002 | `POST /auth/verify-email` | None | PERM-ACC-004 | body `{token}` | 200 `{status:"ACTIVE"}` | BR-ACC-004, 005 | 400 `ACC_TOKEN_INVALID`, 410 `ACC_TOKEN_EXPIRED` | 1 TX + outbox | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-003 | `POST /auth/verify-email/resend` | None | PERM-ACC-004 | body `{email}` | 202 kể cả hết quota, email lạ hoặc không chờ xác minh | BR-ACC-005, 007 | 400 nếu body sai, không trả 429 cho quota email | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-004 | `POST /auth/login` | None | PERM-ACC-002 | body `{identifier, password}` — `identifier` là email hoặc SĐT E.164 đã xác minh (spec v2; trường `email` cũ vẫn nhận); header `X-Device-Key?`; phản hồi có thể là `{challengeRequired:true, otpId}` khi rủi ro `HIGH` (BR-ACC-044) | 200 `{accessToken, expiresIn, user}` + cookie, hoặc 200 `{mfaRequired:true, mfaToken}` | BR-ACC-006, 007, 008, 013, 015, 029 | 401 `ACC_INVALID_CREDENTIALS`, 423 `ACC_TEMPORARILY_LOCKED`, 423 `ACC_ACCOUNT_LOCKED`, 403 `ACC_MFA_ENROLLMENT_REQUIRED`, 429 | 1 TX | 🔄 In Progress — chỉ nhận `email` (chưa `identifier`/SĐT), chưa MFA, `X-Device-Key`, rate limit (`Backend/test/identity/`) |
 | API-ACC-005 | `POST /auth/mfa/verify` | None (mfaToken) | PERM-ACC-002 | body `{mfaToken, code?, recoveryCode?}` | 200 như API-ACC-004 | BR-ACC-014 | 401 `ACC_MFA_INVALID_CODE`, 410 `ACC_TOKEN_EXPIRED` | 1 TX | ⬜ Planned |
-| API-ACC-006 | `POST /auth/refresh` | Cookie | — | header `X-Requested-With: vticket` | 200 `{accessToken, expiresIn}` + cookie mới | BR-ACC-008, 009, 012 | 401 `ACC_SESSION_EXPIRED`, 401 `ACC_REFRESH_REUSED`, 409 `ACC_REFRESH_CONFLICT`, 423 `ACC_ACCOUNT_LOCKED` | 1 TX, `FOR UPDATE` | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-007 | `POST /auth/logout` | Cookie hoặc Bearer | PERM-ACC-003 | — | 204 | BR-ACC-011 | — (idempotent) | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-008 | `POST /auth/password/forgot` | None | PERM-ACC-005 | body `{email}` | 202 | BR-ACC-007, 010, 029 | — (luôn 202) | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-009 | `POST /auth/password/reset` | None | PERM-ACC-005 | body `{token, newPassword}` | 204 | BR-ACC-002, 010 | 400 `ACC_TOKEN_INVALID`, 410 `ACC_TOKEN_EXPIRED`, 422 `ACC_WEAK_PASSWORD` | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-010 | `PUT /me/password` | Bearer | PERM-ACC-006 | body `{currentPassword, newPassword}` | 204 | BR-ACC-002, 006, 010 | 401 `ACC_INVALID_CREDENTIALS`, 422 `ACC_WEAK_PASSWORD` | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
+| API-ACC-006 | `POST /auth/refresh` | Cookie | — | header `X-Requested-With: vticket` | 200 `{accessToken, expiresIn}` + cookie mới | BR-ACC-008, 009, 012 | 401 `ACC_SESSION_EXPIRED`, 401 `ACC_REFRESH_REUSED`, 409 `ACC_REFRESH_CONFLICT`, 423 `ACC_ACCOUNT_LOCKED` | 1 TX, `FOR UPDATE` | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-007 | `POST /auth/logout` | Cookie hoặc Bearer | PERM-ACC-003 | — | 204 | BR-ACC-011 | — (idempotent) | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-008 | `POST /auth/password/forgot` | None | PERM-ACC-005 | body `{email}` | 202 | BR-ACC-007, 010, 029 | — (luôn 202) | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-009 | `POST /auth/password/reset` | None | PERM-ACC-005 | body `{token, newPassword}` | 204 | BR-ACC-002, 010 | 400 `ACC_TOKEN_INVALID`, 410 `ACC_TOKEN_EXPIRED`, 422 `ACC_WEAK_PASSWORD` | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-010 | `PUT /me/password` | Bearer | PERM-ACC-006 | body `{currentPassword, newPassword}` | 204 | BR-ACC-002, 006, 010 | 401 `ACC_INVALID_CREDENTIALS`, 422 `ACC_WEAK_PASSWORD` | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
 
 ### 1.2. Tài khoản cá nhân
 
 | API | Method & Path | Auth | Permission | Request | Response | BR | Lỗi chính | Transaction | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| API-ACC-011 | `GET /me` | Bearer | PERM-ACC-007 | — | 200 hồ sơ (+ `ETag: "<version>"`) | BR-ACC-030 | 401 `ACC_UNAUTHENTICATED` | Read | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-012 | `PATCH /me` | Bearer | PERM-ACC-008 | header `If-Match`; body `{fullName?, phone?, locale?, accessibilityNeeds?, email?, currentPassword?}` | 200 hồ sơ | BR-ACC-001, 017 | 409 `ACC_VERSION_CONFLICT`, 428 `ACC_PRECONDITION_REQUIRED`, 422 | 1 TX | 🔄 In Progress — chỉ sửa `fullName` (`Backend/test/identity.api.spec.ts`) |
+| API-ACC-011 | `GET /me` | Bearer | PERM-ACC-007 | — | 200 hồ sơ (+ `ETag: "<version>"`) | BR-ACC-030 | 401 `ACC_UNAUTHENTICATED` | Read | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-012 | `PATCH /me` | Bearer | PERM-ACC-008 | header `If-Match`; body `{fullName?, phone?, locale?, accessibilityNeeds?, email?, currentPassword?}` | 200 hồ sơ | BR-ACC-001, 017 | 409 `ACC_VERSION_CONFLICT`, 428 `ACC_PRECONDITION_REQUIRED`, 422 | 1 TX | 🔄 In Progress — chỉ sửa `fullName` (`Backend/test/identity/`) |
 | API-ACC-013 | `POST /me/mfa/totp` | Bearer | PERM-ACC-009 | — | 201 `{factorId, otpauthUri}` | BR-ACC-014 | 409 `ACC_MFA_ALREADY_ENABLED` | 1 TX | ⬜ Planned |
 | API-ACC-014 | `POST /me/mfa/totp/confirm` | Bearer | PERM-ACC-009 | body `{factorId, code}` | 200 `{recoveryCodes[10]}` | BR-ACC-014 | 401 `ACC_MFA_INVALID_CODE` | 1 TX | ⬜ Planned |
 | API-ACC-015 | `DELETE /me/mfa/totp` | Bearer | PERM-ACC-009 | body `{password, code}` | 204 | BR-ACC-013 | 403 `ACC_MFA_REQUIRED_FOR_ROLE`, 401 | 1 TX | ⬜ Planned |
-| API-ACC-016 | `GET /me/sessions` | Bearer | PERM-ACC-010 | — | 200 `[{id, deviceName, ipPrefix, createdAt, lastUsedAt, current}]` | BR-ACC-015 | — | Read | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-017 | `DELETE /me/sessions/{sessionId}` | Bearer | PERM-ACC-010 | path `sessionId` | 204 | — | 404 `ACC_SESSION_NOT_FOUND` | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
-| API-ACC-018 | `DELETE /me/sessions?scope=others` | Bearer | PERM-ACC-010 | query `scope=others` | 204 `{revokedCount}` | — | — | 1 TX | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
+| API-ACC-016 | `GET /me/sessions` | Bearer | PERM-ACC-010 | — | 200 `[{id, deviceName, ipPrefix, createdAt, lastUsedAt, current}]` | BR-ACC-015 | — | Read | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-017 | `DELETE /me/sessions/{sessionId}` | Bearer | PERM-ACC-010 | path `sessionId` | 204 | — | 404 `ACC_SESSION_NOT_FOUND` | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
+| API-ACC-018 | `DELETE /me/sessions?scope=others` | Bearer | PERM-ACC-010 | query `scope=others` | 204 | — | — | 1 TX | 🔍 In Review (`Backend/test/identity/`) |
 | API-ACC-019 | `GET /me/devices` | Bearer | PERM-ACC-011 | — | 200 danh sách thiết bị | BR-ACC-016 | — | Read | ⬜ Planned |
 | API-ACC-020 | `PATCH /me/devices/{deviceId}` | Bearer | PERM-ACC-011 | body `{name}` | 200 | — | 404 `ACC_DEVICE_NOT_FOUND` | 1 TX | ⬜ Planned |
 | API-ACC-021 | `DELETE /me/devices/{deviceId}` | Bearer | PERM-ACC-011 | — | 204 (revoke mọi phiên của thiết bị) | — | 404 | 1 TX | ⬜ Planned |
@@ -85,7 +85,7 @@
 | API-ACC-046 | `GET /auth/oauth/google/start` | None | PERM-ACC-034 | query `returnUrl?` | 302 tới IdP (cookie `vt_oauth` chứa `state`, PKCE verifier, `nonce`, TTL 10 phút) | BR-ACC-036 | 404 khi `auth.google.enabled=false` | — | ⬜ Planned (IdP sandbox) |
 | API-ACC-047 | `POST /auth/oauth/google/callback` | None (cookie `vt_oauth`) | PERM-ACC-034 | body `{code, state}` | 200 như API-ACC-004; 409 `{linkRequired:true, linkToken}` | BR-ACC-036, 007 | 400 `ACC_OAUTH_STATE_INVALID`, 403 `ACC_OAUTH_EMAIL_UNVERIFIED`, 409 `ACC_OAUTH_LINK_REQUIRED`, 502 `ACC_OAUTH_PROVIDER_ERROR`, 423 `ACC_ACCOUNT_LOCKED` | 1 TX + outbox (user mới) | ⬜ Planned (IdP sandbox) |
 | API-ACC-048 | `POST /auth/oauth/google/link` | None (`linkToken`) | PERM-ACC-034 | body `{linkToken, password}` | 200 như API-ACC-004 | BR-ACC-036, 006 | 401 `ACC_INVALID_CREDENTIALS`, 410 `ACC_TOKEN_EXPIRED` | 1 TX | ⬜ Planned (IdP sandbox) |
-| API-ACC-049 | `POST /auth/logout-all` | Bearer | PERM-ACC-035 | — | 204 `{revokedCount}` + xóa cookie | BR-ACC-037 | 401 | 1 TX + outbox `identity.session.revoked` × n | 🔍 In Review (`Backend/test/identity.api.spec.ts`) |
+| API-ACC-049 | `POST /auth/logout-all` | Bearer | PERM-ACC-035 | — | 204 + xóa cookie | BR-ACC-037 | 401 | 1 TX + outbox `identity.session.revoked` × n | 🔍 In Review (`Backend/test/identity/`) |
 
 ### 1.7. Bổ sung spec v2 — Hồ sơ mở rộng, tùy chọn, đóng tài khoản, lịch sử đăng nhập, phiên
 
@@ -169,21 +169,29 @@ Content-Type: application/problem+json
 
 ### API-ACC-032 — Gán STAFF cho một suất diễn
 
-```json
-POST /api/v1/role-assignments
-{"userId":"0190f3b1-...","role":"STAFF","scopeType":"PERFORMANCE","scopeId":"0190e7c4-..."}
+`POST /api/v1/role-assignments`
 
-201 Created
+```json
+{"userId":"0190f3b1-...","role":"STAFF","scopeType":"PERFORMANCE","scopeId":"0190e7c4-..."}
+```
+
+`201 Created`
+
+```json
 {"assignmentId":"0190f3c9-...","status":"ACTIVE","expiresAt":"2026-12-31T17:00:00Z"}
 ```
 
 ### API-ACC-077 — Duyệt cấp 2 một đợt hoàn tiền hàng loạt (spec v2)
 
-```json
-POST /api/v1/approvals/0191a7e2-.../decisions
-{"level":2,"decision":"APPROVE","reason":"Đã đối chiếu 1.240 giao dịch với báo cáo hủy suất 31/12"}
+`POST /api/v1/approvals/0191a7e2-.../decisions`
 
-200 OK
+```json
+{"level":2,"decision":"APPROVE","reason":"Đã đối chiếu 1.240 giao dịch với báo cáo hủy suất 31/12"}
+```
+
+`200 OK`
+
+```json
 {"status":"APPROVED","currentLevel":2,
  "steps":[{"level":1,"status":"APPROVED","decidedBy":"0190f3c1-...","decidedAt":"2026-12-28T03:10:00Z"},
           {"level":2,"status":"APPROVED","decidedBy":"0190f3d7-...","decidedAt":"2026-12-28T04:02:00Z"}]}

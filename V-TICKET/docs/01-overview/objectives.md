@@ -1,7 +1,7 @@
 # Objectives — V-TICKET 2.0
 
 > Mục tiêu nghiệp vụ, mục tiêu kỹ thuật và chỉ số thành công đo được.
-> **Mọi con số quy mô dưới đây là mục tiêu nghiên cứu/benchmark, CHƯA đạt được.** Chưa có source code nên chưa có số đo nào.
+> **Mọi con số quy mô dưới đây là mục tiêu nghiên cứu/benchmark, CHƯA đạt được.** Chưa có số đo benchmark.
 > Mã `BO-NN` (business objective), `TO-NN` (technical objective), `KPI-NN` chỉ dùng trong tài liệu tổng quan để tham chiếu.
 
 ## 1. Mục tiêu nghiệp vụ (Business Objectives)
@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | BO-01 | Bán vé có ghế đánh số end-to-end: sự kiện → suất diễn → giữ ghế → đơn → thanh toán mô phỏng → vé → check-in | VĐ-02 | EVT, MAP, BKG, PAY, TKT | Kịch bản E2E Playwright chạy qua toàn luồng |
 | BO-02 | Phân phối vé công bằng khi cầu vượt cung: hàng đợi có thứ tự, không ưu tiên người F5 nhanh hay bot | VĐ-01 | WRM, FAE | Mô phỏng phân bố cơ hội mua theo thời điểm vào pre-queue |
-| BO-03 | Xếp nhóm ngồi liền nhau và giảm ghế lẻ | VĐ-03, VĐ-04 | SSA, GSO, FRG | So sánh orphan rate, group satisfaction với baseline trên cùng seed |
+| BO-03 | Xếp nhóm ngồi liền nhau và giảm ghế lẻ | VĐ-03, VĐ-04 | SSA, GSO, FRG | So sánh orphan rate, group satisfaction với baseline trên cùng seed. Đây là đánh giá thuật toán trên mô phỏng, không kết luận về sở thích người mua. Nghiên cứu người dùng theo [product-vision.md](product-vision.md) chỉ chạy khi PO duyệt (OD-REM-08), chưa có kết quả |
 | BO-04 | Cho BTC thử chính sách bán vé trước khi mở bán | VĐ-05 | TWN, PRC | Báo cáo so sánh ≥ 2 kịch bản chính sách trên cùng seed |
 | BO-05 | Xử lý sự cố đóng khu ghế / đổi sơ đồ sau khi bán có quy trình: phân tích tác động → phương án → phê duyệt → khách xác nhận → phát hành lại/hoàn tiền | VĐ-06 | RCV, GSO, PAY, TKT | Demo kịch bản "đóng một khu ghế" end-to-end (Phase 4), mở rộng các loại sự cố của đặc tả v2 §12.2 |
 | BO-06 | Mọi giao dịch tiền và vé truy vết được, sai sót sửa bằng giao dịch bù trừ có phê duyệt | VĐ-07 | PAY, TTM | Replay event log tái dựng đúng trạng thái một đơn |

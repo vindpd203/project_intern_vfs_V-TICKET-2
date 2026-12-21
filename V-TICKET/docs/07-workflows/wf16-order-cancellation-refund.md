@@ -28,15 +28,15 @@
 ### Nhánh B — Hoàn vé đơn đã thanh toán
 
 1. **Yêu cầu hoàn** — khách xem trước điều kiện và phí hủy (API-PAY-045, API-PAY-046, FEAT-PAY-020) rồi gửi API-PAY-008; thủ công: API-PAY-009 (bắt buộc lý do/`supportCaseId`). PAY khóa dòng payment `FOR UPDATE`, kiểm tra INV-005 (Σ refund đang mở + đã hoàn + mới ≤ số đã thu), hỏi MOD-09 trạng thái và chủ của vé từng item.
-2. **Tính số tiền:** Σ `order_items.paid_amount` của item hoàn − phí hủy theo chính sách phí hủy của sự kiện (API-PAY-047, FEAT-PAY-020); phí nền tảng **không hoàn** khi lý do `CUSTOMER_REQUEST` (BR-PAY-020); giảm giá đã phân bổ theo item (BR-PRC-029). INSERT `refunds` `REQUESTED` → `payment.refund.requested`. Vé giữ `ISSUED` trong lúc chờ (domain-model §6).
+2. **Tính số tiền:** Σ `order_items.final_amount` của item hoàn − phí nền tảng không hoàn − phí hủy theo chính sách phí hủy của sự kiện (API-PAY-047, FEAT-PAY-020); phí nền tảng **không hoàn** khi lý do `CUSTOMER_REQUEST` (BR-PAY-020); giảm giá đã phân bổ theo item (BR-PRC-029). INSERT `refunds` `REQUESTED` → `payment.refund.requested`. Vé giữ `ISSUED` trong lúc chờ (domain-model §6).
 3. **Duyệt:** khách yêu cầu và số tiền ≤ `refund.approval_threshold_vnd` của tổ chức → `APPROVED` ngay; vượt ngưỡng hoặc refund thủ công → `PENDING_APPROVAL` + `approval_request` loại `REFUND` trong engine MOD-01 (BR-PAY-044); Accountant scope Organization duyệt/từ chối qua hộp duyệt MOD-01 (API-ACC-077, liên kết từ SCR-PAY-006); PAY chuyển trạng thái khi nhận `identity.approval.approved`/`identity.approval.rejected` (người tạo không tự duyệt — SOD-01, BR-PAY-016).
 4. **APPROVED:** entry Nợ escrow / Có phải trả hoàn tiền, outbox `payment.refund.approved` (kèm `orderItemIds`).
 5. **Thu hồi vé (TKT):** tiêu thụ `payment.refund.approved` → vé `ISSUED → REVOKED` (`revoke_reason = REFUND`), outbox `ticket.ticket.revoked` (BR-TKT-019). Vé bị check-in trong khoảng giữa → không đổi, đưa refund vào đối soát.
-6. **Chi tiền:** job đưa refund `APPROVED → PROCESSING`, gọi provider/ghi ví với khóa idempotent `refunds.id` → `SUCCEEDED` (bút toán đảo, INV-003) → `payment.refund.succeeded`.
-7. **Cập nhật đơn và ghế (BKG):** tiêu thụ `payment.refund.succeeded` → đơn `PARTIALLY_REFUNDED`/`REFUNDED`; ghế của item hoàn `SOLD → AVAILABLE` hoặc `SOLD → BLOCKED` (`WITHHELD_AFTER_REFUND`) theo `refund_returns_inventory` (BR-BKG-029); `booking.seat.status_changed` khi sang `BLOCKED`; delta WS.
+6. **Chi tiền:** chỉ chuyển APPROVED → PROCESSING khi PAY xác nhận đủ bằng chứng từ TKT theo từng item (xem cổng kiểm tra dưới đây). Gọi provider/ghi ví với khóa `refunds.id` → SUCCEEDED, bút toán đảo và outbox `payment.refund.succeeded`.
+7. **Cập nhật đơn và ghế (BKG):** tiêu thụ `payment.refund.succeeded` → đơn `PARTIALLY_REFUNDED`/`REFUNDED`; ghế của item hoàn `SOLD → AVAILABLE` hoặc `SOLD → BLOCKED` (`WITHHELD_AFTER_REFUND`) theo `refund_returns_inventory` (BR-BKG-029); `booking.seat.status_changed` khi sang `BLOCKED`; delta WS. Với zone, chỉ lần đầu chuyển item sang REFUNDED mới giảm sold_qty đúng một đơn vị. Nếu không trả kho thì tăng blocked_qty một đơn vị trong cùng TX, không tăng available. Cập nhật version và phát zone.availability_changed. Sự kiện trùng không thay đổi bộ đếm.
 8. **Hậu xử lý:** PRC đảo redemption `COMMITTED → REVERSED` nếu `restore_on_refund` (cờ `restoreVoucher` trong `payment.refund.succeeded`); Notification Center gửi xác nhận hoàn tiền; khách theo dõi tiến độ tại SCR-PAY-019 (FEAT-PAY-021); SCR-TKT-001 chuyển vé sang mục "Vé đã hủy".
 
-> **Thời điểm trả ghế — DM-OPEN-02 (còn mở theo quyết định D8/D17, chờ Product Owner):** MOD-09 (WF-TKT-005, BR-TKT-027) đề xuất thu hồi vé **và** gọi port MOD-04 trả ghế trong cùng transaction tại `APPROVED`; MOD-04 (BR-BKG-029) trả ghế khi `payment.refund.succeeded`. Bước 7 viết theo phương án MOD-04; nếu chốt phương án MOD-09, bước 7 chỉ còn cập nhật trạng thái đơn. Trong cả hai phương án, ghế không thể được bán lại trước khi vé `REVOKED` (INV-002).
+> **DM-OPEN-02 đã chốt 21/12/2026 — phương án A; DM-OPEN-01 vẫn chờ PO và PoC.** Không trả ghế khi refund mới APPROVED. Trước khi duyệt, khóa và kiểm lại quyền, chủ, trạng thái vé. Khi nhận lệnh thu hồi, TKT kiểm lại trong cùng TX với chuyển trạng thái, cạnh tranh với check-in. PAY phải thấy bằng chứng thu hồi đúng vé hiện hành của từng item hoặc xác nhận chưa phát và đã chặn phát theo WF15. Vé VOIDED có thể có vé kế nhiệm, không dùng làm bằng chứng. Thiếu xác nhận thì dừng chi, giữ tồn, chuyển Accountant đối soát. Sau SUCCEEDED, BKG kiểm đúng order_item_id và điều kiện trả kho, loại item đã hoàn trước khi cập nhật. R5 bỏ qua item đã duyệt hoàn, không cấp lại. Theo phương án A, khi chi thất bại thì ghế tiếp tục bị giữ ngoài bán đến khi Accountant đối soát xong; không tự mở bán hay kích hoạt lại vé.
 
 ## 3. Sơ đồ tuần tự (nhánh B)
 
@@ -64,7 +64,11 @@ sequenceDiagram
     end
     PAY->>OB: payment.refund.approved
     OB->>TKT: Thu hồi vé
-    TKT->>TKT: Vé ISSUED sang REVOKED, ticket.ticket.revoked
+    TKT->>TKT: Kiểm tra và thu hồi đúng item, ghi ticket.ticket.revoked
+    TKT-->>PAY: Xác nhận sau commit theo item
+    break Không đủ bằng chứng
+        PAY->>PAY: Dừng chi, chuyển đối soát
+    end
     PAY->>PAY: PROCESSING, chi tiền, SUCCEEDED, bút toán đảo
     PAY->>OB: payment.refund.succeeded
     OB->>BKG: Cập nhật đơn và ghế
@@ -90,10 +94,12 @@ flowchart TD
     F -->|"Đã chuyển cho người khác"| F3["422 PAY_TICKET_TRANSFERRED"]
     F -->|"ISSUED, chủ là người mua"| G{"Số tiền vượt ngưỡng duyệt?"}
     G -->|"Không"| H["APPROVED tự động"]
+    V -->|Không| W["Chặn chi, đối soát"]
+    V -->|Có| J["Chi theo refundId"]
     G -->|"Có"| I{"Accountant quyết định"}
     I -->|"Từ chối"| I1["REJECTED, vé giữ ISSUED"]
     I -->|"Duyệt"| H
-    H --> J["Vé REVOKED, chi tiền"]
+    H --> V{"Đủ bằng chứng thu hồi?"}
     J --> K{"Chi tiền thành công?"}
     K -->|"Có"| L{"refund_returns_inventory?"}
     L -->|"true"| L1["Ghế SOLD sang AVAILABLE"]
@@ -105,13 +111,13 @@ flowchart TD
 
 | Nhánh | Điều kiện | Xử lý |
 |---|---|---|
-| Success A | Đơn `PENDING_PAYMENT`, hold `ACTIVE` | Đơn `CANCELLED`, ghế trả lại ngay |
+| Success A | Hủy khi hold ACTIVE | Đơn CANCELLED, trả ghế và nhả voucher như bước A2–A3 |
 | Success B | Đủ điều kiện, duyệt, chi tiền thành công | Như bước B1–B8 |
 | Alternative — hoàn một phần | Chọn một số item | Mỗi item hoàn tối đa 1 lần; đơn `PARTIALLY_REFUNDED`; vé các item còn lại giữ `ISSUED` |
 | Alternative — refund thủ công | Organizer/Operator ngoài chính sách (ví dụ khiếu nại có `supportCaseId`) | Luôn `PENDING_APPROVAL`; SOD-01 |
 | Alternative — vé đang niêm yết bán lại | Vé `LOCKED` (`RESALE`) | Khách hủy listing trước ([WF-GEN-017](wf17-ticket-transfer.md)); listing `RESERVED` (đang có người mua thanh toán) → không hủy được tới khi giao dịch kết thúc |
 | Failure — ngoài hạn / vé đã dùng / đã chuyển | Guard bước B1 | Từ chối ngay, không tạo `refunds` |
-| Failure — race với check-in | Vé check-in sau `REQUESTED` nhưng trước thu hồi | TKT không thu hồi vé `CHECKED_IN`; refund chưa `PROCESSING` → `REJECTED`; nếu đã chi → item đối soát cho Accountant ([WF-GEN-020](wf20-used-ticket-handling.md)) |
+| Failure — race với check-in | Vé CHECKED_IN trước thu hồi | Không thu hồi, không chi. Nếu còn chờ duyệt thì từ chối. Nếu đã APPROVED thì chuyển đối soát, xử lý khoản phải trả bằng entry bù có duyệt. Không tự chuyển APPROVED → REJECTED. |
 | Failure — chi tiền lỗi | Provider lỗi | Retry 1/2/4/8/16 phút (BR-PAY-025); timeout không rõ → truy vấn trạng thái trước khi retry; hết lượt → `payment.refund.failed`, Accountant xử lý |
 | Cancellation | Khách rút yêu cầu khi `PENDING_APPROVAL` | Refund `REJECTED` lý do "khách rút", vé không đổi |
 | Expiry | `approval_request` chưa được quyết định tới hạn | Nhắc việc + chuyển cấp theo policy MOD-01; request `EXPIRED` → refund không được duyệt (không tự duyệt tiền khi quá hạn), khách được thông báo và có thể gửi lại |
@@ -130,6 +136,7 @@ flowchart TD
 | B5 | `tickets` (TKT) | `ISSUED → REVOKED`, `revoke_reason = REFUND` |
 | B7 | `orders` (BKG) | `PAID → PARTIALLY_REFUNDED → REFUNDED` hoặc `PAID → REFUNDED` |
 | B7 | `performance_seats` (BKG) | `SOLD → AVAILABLE` (`order_item_id = NULL`) hoặc `SOLD → BLOCKED` (`block_reason = WITHHELD_AFTER_REFUND`) |
+| B7 | `zone_inventories` (BKG) | Mỗi item đứng đã xác minh, sold_qty −1 duy nhất một lần, blocked_qty +1 khi giữ lại, không đổi held_qty hay reserved_qty. |
 | B8 | `voucher_redemptions` (PRC) | `COMMITTED → REVERSED` (chỉ khi `restore_on_refund`) |
 | Mọi bước | `idempotency_records`, `outbox_messages`, `domain_events`, `audit_logs` | Append; audit cho duyệt/từ chối/thủ công |
 
@@ -151,7 +158,7 @@ flowchart TD
 |---|---|
 | Hủy đơn (A) | Guard trạng thái; hủy lặp trả trạng thái hiện tại |
 | Tạo refund | `Idempotency-Key` (BR-PAY-006); `409 PAY_REFUND_ALREADY_OPEN` khi item đã có refund mở; `PAY_ITEM_ALREADY_REFUNDED` |
-| Thu hồi vé | Vé đã `REVOKED`/`VOIDED` → bỏ qua |
+| Thu hồi vé | REVOKED đúng vé và item thì dùng lại bằng chứng. VOIDED phải truy vé kế nhiệm trước quyết định. |
 | Chi tiền | Khóa idempotent `refunds.id` gửi provider |
 | Consumer BKG | Đơn/ghế chuyển có điều kiện theo trạng thái hiện tại; inbox `processed_events` |
 

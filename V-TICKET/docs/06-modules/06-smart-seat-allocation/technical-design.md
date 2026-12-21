@@ -12,7 +12,7 @@ Gợi ý top-K khối ghế cho **một** nhóm trên sơ đồ tới 50.000 gh�
 | Thành phần | Mô tả |
 |---|---|
 | Thư viện `allocation` (TypeScript thuần) | `buildStaticScores`, `findCandidateBlocks`, `scoreBlock`, `countOrphans`, `suggest`. Không I/O, không Date.now (đồng hồ inject), PRNG có seed. Vị trí package: **quyết định mở** (mindmap gợi ý `packages/allocation`; repo hiện có `V-TICKET/Backend`, `V-TICKET/Frontend`) |
-| NestJS `AllocationModule` (application layer) | Controller API-SSA-001..011, guard (quyền, admission, rate limit, suspension), `SnapshotProvider`, `StaticScoreCache`, `PolicyService`, `AllocationLogRepository`, consumer event |
+| Express `AllocationModule` (application layer) | Controller API-SSA-001..011, guard (quyền, admission, rate limit, suspension), `SnapshotProvider`, `StaticScoreCache`, `PolicyService`, `AllocationHistoryPort` (adapter SSA duy nhất dùng `AllocationLogRepository`), consumer event |
 | `SnapshotProvider` | Đọc `performance_seats` qua repository chỉ đọc do MOD-04 cung cấp; cache in-process ≤ 1 giây/performance, single-flight |
 | `StaticScoreCache` | Mảng s_dist, s_angle, d_s (mét), v_s, section index, `seat_type` theo (`seat_map_version_id`, `focalPoint`) — LRU, bất biến |
 | `ModeRegistry` | Bảng 8 chế độ cố định ([algorithms.md §3.3](algorithms.md#33-chế-độ-lựa-chọn-selection-mode)) + `resolveWeights(mode, flags, policy)`; phiên bản theo `scoringVersion` |
@@ -46,7 +46,7 @@ flowchart TB
     subgraph FE["Frontend (React)"]
         PG["SCR-SSA-001/002/003/008"]
     end
-    subgraph API["NestJS AllocationModule"]
+    subgraph API["Express AllocationModule"]
         C["SuggestionController"]
         G["Guards: Auth, Scope, Admission, RateLimit, Suspension"]
         S["SuggestionService"]
@@ -92,7 +92,7 @@ flowchart TB
 2. `SnapshotProvider.get(performanceId)` → mảng trạng thái theo thứ tự ghế của seat map version (typed array `Uint8Array` status, `Uint16Array` tier index).
 3. `StaticScoreCache.get(versionId, focalPoint)` → `Float32Array` s_dist, s_angle, đoạn hàng.
 4. `ModeRegistry.resolve(selectionMode, flags, policy)` → trọng số, ràng buộc cứng của chế độ, `rankingRule`, `splitShapes`.
-5. Thư viện `suggest()` → top-K' → `FragmentationImpactAdapter` (MOD-17) cập nhật s_frag → top-K, nhãn A/B/C, `displayScore`, `reasonCodes`.
+5. Thư viện `suggest()` → hai heap → chọn pool theo AVOID → `FragmentationImpactAdapter` đối chiếu Δ và khóa hòa (MOD-17) → top-K, nhãn A/B/C, `displayScore`, `reasonCodes`.
 6. Map `performance_seat_id` → nhãn hiển thị (section/row/number) từ hình học cache.
 7. Ghi log, trả response.
 8. Khi khách bấm giữ: `AvailabilityChecker` (T6) → `ALL_AVAILABLE` → FE gọi hold MOD-04; ngược lại sinh phương án `REPLACEMENT`.
@@ -166,7 +166,7 @@ flowchart TB
 |---|---|
 | Strategy | `ScoringCriterion` interface — mỗi tiêu chí một class (Distance, ViewingAngle, …); thêm tiêu chí mới không sửa hàm tổng (OCP) |
 | Ports & Adapters | `SnapshotProvider`, `PriceProvider`, `Clock`, `Random` là port → adapter DB/Redis/sim (DIP) |
-| Pure function core | Thư viện không phụ thuộc NestJS/Prisma → dùng lại trong MOD-19 (schema `sim`) và OR-Tools cross-check |
+| Pure function core | Thư viện không phụ thuộc Express/pg → dùng lại trong MOD-19 (schema `sim`) và OR-Tools cross-check |
 | SRP | Tách `CandidateGenerator` (khả thi), `Scorer` (điểm), `Ranker` (top-K, đa dạng hóa, tie-break) |
 | ISP | REC chỉ phụ thuộc `scoreBlock`; GSO phụ thuộc `findCandidateBlocks` + `countOrphans` |
 | Specification | Ràng buộc cứng biểu diễn dạng predicate tổ hợp được, kiểm thử riêng |

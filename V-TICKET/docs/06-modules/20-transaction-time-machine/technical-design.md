@@ -15,7 +15,7 @@ Khi giao dịch dở dang (thanh toán thành công nhưng chưa có vé, hold k
 | Reconstruction service | snapshot ≤ T + fold; hash SHA-256 state chuẩn hóa | [Đề xuất] |
 | Replay worker | Job (MOD-14 job runner) đọc theo batch sequence, ghi schema sandbox bằng DB role `ttm_replay` | [Đề xuất]; schema vs DB instance riêng là quyết định mở |
 | Compensation orchestrator | Saga theo bước, gọi port `PaymentCommands`, `TicketCommands`, `BookingCommands` | [Đề xuất] |
-| Tracing | OpenTelemetry SDK trong NestJS; propagate `traceparent` qua HTTP/WebSocket/job; lưu `trace_id` vào event + audit | OTel [Đề xuất]; backend (Jaeger/Tempo/khác) quyết định mở thuộc MOD-14 |
+| Tracing | OpenTelemetry SDK trong Express; propagate `traceparent` qua HTTP/WebSocket/job; lưu `trace_id` vào event + audit | OTel [Đề xuất]; backend (Jaeger/Tempo/khác) quyết định mở thuộc MOD-14 |
 | PII masking | Serializer theo field metadata `@Pii(kind)`; reveal token ký HMAC, TTL 15 phút, gắn `targetRef` | [Đề xuất] |
 | HistoryCatalog (v2) | Registry tĩnh 10 nhóm lịch sử → event type/audit action; job coverage đếm theo nhóm trên read replica | [Đề xuất] |
 | ContextService (v2) | Facet SEAT_STATE/HOLDER/PRICE/MAP_VERSION/POLICY tại T; ưu tiên giá trị đã snapshot, fallback fold event (`DERIVED`) | [Đề xuất] |

@@ -146,3 +146,9 @@ Không bỏ qua file chuẩn nào. Lý thuyết chung: [11-algorithms/fairness.m
 | D-FAE-06 | BR-FAE-016 yêu cầu mô phỏng MOD-19 (Phase 5) để kích hoạt Weighted/Hybrid, trong khi FAE thuộc Phase 4 | Phase 4 giao FIFO, Lottery, Time Window (+ pre-queue), Priority, Quota; Weighted/Hybrid mở khi MOD-19 có |
 | D-FAE-07 | Thử thách chống bot tương tác: tự xây hay dịch vụ ngoài | Đề xuất OTP lại qua MOD-01 làm mặc định (không phụ thuộc bên thứ ba); thử thách tương tác là tùy chọn cần ADR nếu dùng dịch vụ ngoài |
 | D-FAE-08 | Nguồn `deviceHash` cho khóa cụm (MOD-05 sinh từ cookie ký/visitor id hay dấu vân tay trình duyệt) | Ưu tiên `visitor_id` ký HMAC sẵn có của MOD-05, tránh thu thập dấu vân tay chi tiết |
+
+### Nghiệm thu lát cắt đầu tiên
+
+Kiểm TC-FAE-001/002 với thời gian vào trùng nhau. Lặp lại trên cùng snapshot để đối chiếu thứ tự. Quyết định thứ tự không phải quyền sở hữu ghế. BKG phải kiểm lại suất, hạn và phạm vi trước khi giữ.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

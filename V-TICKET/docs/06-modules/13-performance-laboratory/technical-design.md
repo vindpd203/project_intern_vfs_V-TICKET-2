@@ -12,7 +12,7 @@ Cần biến các mục tiêu quy mô (50.000 ghế, 200.000 truy cập khi mở
 
 | Thành phần | Vai trò | Nơi chạy |
 |---|---|---|
-| LAB control plane (module NestJS `lab`) | Scenario/dataset/run registry, approval, khóa môi trường, ingest, verdict, so sánh, báo cáo, UI Operations Center `/ops/lab` (Lab Settings ở Admin Portal `/admin/lab/settings`); approval qua engine MOD-01 | Instance V-TICKET trong môi trường test (`perf-lab`/`staging`); **không đăng ký** khi `APP_ENV=production` |
+| LAB control plane (module TypeScript `lab`) | Scenario/dataset/run registry, approval, khóa môi trường, ingest, verdict, so sánh, báo cáo, UI Operations Center `/ops/lab` (Lab Settings ở Admin Portal `/admin/lab/settings`); approval qua engine MOD-01 | Instance V-TICKET trong môi trường test (`perf-lab`/`staging`); **không đăng ký** khi `APP_ENV=production` |
 | `lab-runner` (CLI Node) | Poll run sẵn sàng theo `environmentId`, kiểm tra đích, chạy k6 / benchmark script / fault injector, gửi chunk, chạy truy vấn invariant, teardown | Máy tạo tải (khuyến nghị tách khỏi SUT); job GitHub Actions |
 | k6 | Sinh tải HTTP/WebSocket, thresholds | Trong runner |
 | Fault injector | Thực thi fault catalog qua Docker API/Testcontainers (`docker kill`, `docker pause`, restart, ngắt network); v2: điều khiển thử nghiệm của cổng thanh toán mô phỏng (MOD-08), cờ tạm dừng relay/job (MOD-14), driver fault nghiệp vụ gọi API thật bằng tài khoản tổng hợp | Trong runner, chỉ trên môi trường được allowlist |

@@ -1,6 +1,8 @@
 # System Context (C4 Level 1) — V-TICKET 2.0
 
-> Ai dùng V-TICKET và V-TICKET giao tiếp với hệ thống bên ngoài nào. Trạng thái: **Planned**, chưa triển khai.
+> Ai dùng V-TICKET và V-TICKET giao tiếp với hệ thống bên ngoài nào. Trạng thái: sơ đồ §1 là **thiết kế đích (Planned)**. Hiện trạng code và ranh giới tin cậy: §1a.
+>
+> **Mục đích:** chốt ranh giới hệ thống và chỗ dữ liệu đi qua ranh giới tin cậy. **Phạm vi:** mức C4 L1, không đi vào container. Container ở [component-diagram.md](component-diagram.md).
 
 ## 1. Sơ đồ ngữ cảnh
 
@@ -42,6 +44,41 @@ flowchart LR
     VT -->|"logs, metrics, traces"| OBS
     PY -->|"đọc snapshot, ghi kết quả đối chiếu"| VT
 ```
+
+## 1a. Ranh giới tin cậy và hiện trạng (Phase 3, 21/12/2026)
+
+```mermaid
+flowchart LR
+    subgraph INTERNET["Vùng không tin cậy: Internet"]
+        BR["Trình duyệt: Guest, Customer, Staff, nhân sự nội bộ"]
+    end
+    subgraph SYS["Ranh giới V-TICKET: tin cậy, do hệ thống kiểm soát"]
+        VT["V-TICKET: SPA + API + PostgreSQL"]
+    end
+    subgraph EXT["Hệ thống ngoài: tin cậy có điều kiện"]
+        PAYP["Payment provider mô phỏng: callback ký HMAC"]
+        MAIL["Kênh email: hiện ConsoleMailer, đích Mailpit"]
+        IDP["Google IdP: quyết định mở D17"]
+    end
+    BR -->|"TB-1: HTTPS JSON, JWT Bearer, cookie refresh httpOnly"| VT
+    PAYP -->|"TB-2: webhook, kiểm chữ ký + khử trùng eventId"| VT
+    VT -->|"TB-3: chỉ gửi nội dung đã render, không gửi token thô ngoài link"| MAIL
+    VT -.->|"TB-4: OIDC, chưa làm"| IDP
+```
+
+| Ranh giới | Dữ liệu qua ranh giới | Kiểm soát bắt buộc | Hiện trạng code |
+|---|---|---|---|
+| TB-1 Trình duyệt → API | Mọi request người dùng | Validate Zod tại route, JWT ES256, refresh xoay vòng trong cookie httpOnly, header `x-requested-with` cho refresh, giới hạn body 100 kB, quyền theo permission + scope ở backend | Đã có cho MOD-01 ([app.ts](../../Backend/src/app.ts), [auth.routes.ts](../../Backend/src/modules/identity/presentation/http/auth.routes.ts)). Chưa có rate limit, chưa có permission/scope guard |
+| TB-2 Provider mô phỏng → API | Kết quả thanh toán, hoàn tiền | Chữ ký HMAC, khử trùng theo `eventId`, không tin số tiền trong callback (đối chiếu `payments`) | Chưa làm (MOD-08 Planned) |
+| TB-3 API → kênh thông báo | Email xác minh, đặt lại mật khẩu, vé | Gửi sau commit. Token một lần chỉ nằm trong link, DB chỉ lưu hash | Email in ra console ([console-mailer.ts](../../Backend/src/shared/infrastructure/mail/console-mailer.ts)), nên link chứa token nằm trong log container. Chỉ chấp nhận khi chạy thử. Chưa có SMTP sink |
+| TB-4 API ↔ IdP | Danh tính ngoài | OIDC + PKCE, không lộ việc email đã tồn tại | Chưa làm, chờ D17 |
+
+| Phần tử C4 L1 | Hiện trạng | Đã duyệt | Đề xuất (Proposed) |
+|---|---|---|---|
+| V-TICKET (hệ thống) | Một backend Express chỉ có MOD-01, SPA khung Vite | Modular Monolith (ADR-001) | — |
+| Payment provider | Không có | Mô phỏng nội bộ, không có provider thật (ADR-013 Proposed, PO xác nhận thanh toán là mô phỏng) | Adapter in-process + endpoint callback ký HMAC để kiểm thử TB-2 |
+| Email | `ConsoleMailer` | — | Mailpit làm SMTP sink trong Compose khi có MOD-14 cơ bản |
+| Object storage, CDN, Observability, Python | Không có | — | Thêm khi có nhu cầu đo được ([architecture-overview §2b](architecture-overview.md)) |
 
 ## 2. Actor
 

@@ -424,16 +424,16 @@ Tổng: 45 dòng — Đã có 16, Mở rộng 16, Mới 12, Thuộc module khác
 | Thuộc tính | Nội dung |
 |---|---|
 | Tên chức năng | Thanh toán sát hạn và thanh toán muộn (Near-deadline & Late Payment) |
-| Mô tả | Khi MOD-08 bắt đầu thanh toán (trước `expires_at`), BKG chuyển hold `ACTIVE → PAYMENT_PENDING` **và mọi ghế của hold `HELD → PAYMENT_PENDING`** (vé khu đứng giữ nguyên bộ đếm `held_qty`), phát `booking.hold.payment_started`, đặt `payment_deadline_at = expires_at + payment.grace_seconds` (mặc định 120 giây — quyết định mở OD-BKG-2). Sweeper không thu hồi hold PAYMENT_PENDING trước deadline. Payment thành công sau khi hold đã EXPIRED/RELEASED → **không** bán ghế, gọi port đồng bộ `refundLatePayment(paymentId)` (idempotent) để MOD-08 hoàn tiền tự động. |
+| Mô tả | Khi MOD-08 bắt đầu thanh toán (trước `expires_at`), BKG chuyển hold `ACTIVE → PAYMENT_PENDING` **và mọi ghế của hold `HELD → PAYMENT_PENDING`** (vé khu đứng giữ nguyên bộ đếm `held_qty`), phát `booking.hold.payment_started`, đặt `payment_deadline_at = expires_at + payment.grace_seconds` (mặc định 120 giây — quyết định mở OD-BKG-2). Sweeper không thu hồi hold PAYMENT_PENDING trước deadline. Payment thành công sau khi hold đã EXPIRED/RELEASED → **không** bán ghế, ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY (idempotent) để MOD-08 hoàn tiền tự động. |
 | Mục đích | Tránh trường hợp khách đã trả tiền nhưng mất ghế, hoặc ghế bị bán cho người khác trong khi tiền đang xử lý (rủi ro R03). |
 | Actor | System, Customer |
-| Điều kiện trước | Đơn `PENDING_PAYMENT`, hold `ACTIVE`, `now < expires_at`. |
+| Điều kiện trước | Đơn `PENDING_PAYMENT`, hold `ACTIVE`, `decision_at < expires_at`. |
 | Điều kiện sau | Thành công: đơn `PAID`, hold `CONVERTED`, ghế `PAYMENT_PENDING → SOLD`, items `CONFIRMED`, outbox `booking.order.paid`, `booking.hold.converted` (MOD-09 phát hành vé). Muộn: đơn giữ `EXPIRED`, refund bù trừ do MOD-08 thực hiện. |
 | Input | API-BKG-022 `beginPayment(orderId, paymentId)`; event `payment.payment.succeeded` / `payment.payment.failed`. |
 | Output | `paymentDeadlineAt`; trạng thái đơn cuối. |
 | Business Rules | BR-BKG-014, BR-BKG-015, BR-BKG-028 |
 | Main Flow | 1. MOD-08 gọi API-BKG-022 → hold PAYMENT_PENDING. 2. `payment.payment.succeeded` → transaction chuyển đổi (đơn, hold, items, ghế, outbox). 3. WS `order.status_changed`. |
-| Alternative Flow | A1. `payment.payment.failed` khi `now < expires_at` → hold về ACTIVE, ghế `PAYMENT_PENDING → HELD`, khách thử lại. A2. Failed khi `now ≥ expires_at` → hold EXPIRED, ghế `PAYMENT_PENDING → AVAILABLE`, đơn EXPIRED. A3. Event succeeded lặp → idempotent theo `payment_id`. |
+| Alternative Flow | A1. `payment.payment.failed` khi `decision_at < expires_at` → hold về ACTIVE, ghế `PAYMENT_PENDING → HELD`, khách thử lại. A2. Failed khi `now ≥ expires_at` → hold EXPIRED, ghế `PAYMENT_PENDING → AVAILABLE`, đơn EXPIRED. A3. Event succeeded lặp → idempotent theo `payment_id`. |
 | Exception Flow | E1. `beginPayment` khi `now ≥ expires_at` → 409 `BKG_HOLD_EXPIRED`. E2. Succeeded sau deadline/hold không còn hiệu lực → late payment → refund (OD-BKG-3). E3. Lỗi DB khi chuyển đổi → event không ack, redelivery; reconciler FEAT-BKG-015 bắt nếu vẫn lệch. |
 | Validation | `paymentId` khớp `orders.id`; số tiền payment = `orders.total_amount`. |
 | Permissions | Gọi nội bộ từ MOD-08 (service account), không có PERM người dùng |

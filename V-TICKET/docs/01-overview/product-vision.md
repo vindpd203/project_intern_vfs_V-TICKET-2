@@ -50,7 +50,7 @@ Giai đoạn phục vụ theo 5 phase của đặc tả v2 §X ([roadmap.md](../
 - Bài toán: tìm k ghế liền nhau tốt nhất cho một nhóm (SSA); phân bổ nhiều nhóm cùng lúc (GSO); giảm ghế lẻ, tăng lấp đầy.
 - Tiêu chí chấm điểm: Distance, Viewing Angle, Adjacency, Price, Fragmentation, Accessibility.
 - Ràng buộc cứng: số vé, hạng vé, ngân sách, accessibility, liền nhau. Ràng buộc mềm: vị trí trung tâm, góc nhìn, sở thích.
-- Thuật toán: baseline brute force/greedy → sliding window + prefix sum, local search → đối chiếu ILP (OR-Tools); timeout + fallback greedy.
+- Thuật toán: baseline brute force/greedy → quét cửa sổ trượt B1′ (prefix sum chỉ khi p95 > 50 ms, ADR-009 Proposed), local search → đối chiếu ILP (OR-Tools); timeout + fallback greedy.
 - Kiểm chứng: PoC-04, PoC-05.
 
 ### 4.2. Simulation
@@ -103,3 +103,9 @@ MOD-18 REC (gợi ý ghế có giải thích) không thuộc top 8 của đặc 
 ## 7. Liên kết
 
 [problem-statement.md](problem-statement.md) · [objectives.md](objectives.md) · [project-scope.md](project-scope.md) · [product-differentiation.md](../02-product-research/product-differentiation.md) · [mindmap gốc](../mindmap/v-ticket.md)
+
+## Kiểm chứng giá trị qua một buổi mở bán
+
+Một nhóm mua vé cần biết chỗ nào ngồi cùng nhau, tổng chi phí và điều gì xảy ra nếu hai người cùng chọn. Organizer cần giảm khoảng trống khó bán, Staff cần phân biệt quét lại với vé khác cùng khu. Dùng cùng sơ đồ và chuỗi yêu cầu để so chọn tuần tự với gợi ý theo nhóm. Báo cáo tỷ lệ nhóm đủ chỗ, số ghế lẻ còn lại, thời gian phản hồi và số vi phạm ràng buộc. Không coi tăng lấp đầy là thành công nếu bán trùng hoặc vượt ngân sách.
+
+Để kiểm chứng sở thích, đưa hai phương án khác nhau về giá và khoảng cách cho người tham gia tự nguyện, đảo thứ tự trình bày và ghi lựa chọn, lý do, phương án bỏ mua. Công bố cỡ mẫu và giới hạn, tách riêng khỏi mô phỏng. Chưa có kết quả người dùng. Xem [mục tiêu](objectives.md) và [phạm vi](../17-planning/mvp-scope.md).

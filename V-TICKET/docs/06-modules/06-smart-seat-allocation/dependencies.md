@@ -28,7 +28,7 @@ flowchart LR
 |---|---|---|---|---|
 | MOD-01 ACC | Xác thực JWT, role assignment | Sync (guard) | 401/403 | Không |
 | MOD-02 EVT | Trạng thái performance, sales phase, `ticket_tiers` (giá cơ sở khi chưa có bảng giá theo ghế), `order.max_tickets`, `hold.max_active_per_user_per_performance` | Sync đọc (cache 30 giây) + event `catalog.performance.*` | Không đọc được → 503 `SSA_SNAPSHOT_UNAVAILABLE` | Dùng cache còn hạn |
-| MOD-03 MAP | Seat map version PUBLISHED: tọa độ (+ tỉ lệ quy đổi mét), section/row/`order_index`, lối đi (`map_elements` `AISLE`, `map_rows.breaks`), `STAGE`, `seat_type` (`WHEELCHAIR`/`COMPANION`/`EASY_ACCESS`), thuộc tính tầm nhìn hạn chế | Sync đọc 1 lần/version + event `venue.seat_map_version.published` | Không có hình học → không gợi ý | Static score cache (bất biến) |
+| MOD-03 MAP | Seat map version PUBLISHED: tọa độ (+ tỉ lệ quy đổi mét), section/row/`sort_index`, lối đi (`map_elements` `AISLE`, `map_rows.breaks`), `STAGE`, `seat_type` (`WHEELCHAIR`/`COMPANION`/`EASY_ACCESS`), thuộc tính tầm nhìn hạn chế | Sync đọc 1 lần/version + event `venue.seat_map_version.published` | Không có hình học → không gợi ý | Static score cache (bất biến) |
 | MOD-04 BKG | Snapshot `performance_seats` (status 8 giá trị, tier) | Sync đọc trực tiếp DB qua repository chỉ đọc của BKG | Quá 500 ms → 503 | Cache ≤ 1 giây |
 | MOD-04 BKG | Đọc trạng thái k ghế theo khóa chính, không cache (API-SSA-013) | Sync, repository chỉ đọc | Quá 500 ms → 503 | FE gọi hold trực tiếp |
 | MOD-04 BKG | `booking.hold.created` (cần `allocationRequestId`) | Async (outbox) | Chậm → chỉ số trễ | Retry consumer |
@@ -42,7 +42,7 @@ flowchart LR
 | Module | Dùng gì | Kiểu | Ảnh hưởng khi SSA lỗi |
 |---|---|---|---|
 | MOD-04 BKG | Nhận hold với `allocationRequestId` (khách tự chọn phương án) | Gián tiếp qua FE | Không — khách chọn tay |
-| MOD-15 GSO | `findCandidateBlocks`, `scoreBlock`, `countOrphans`; bảng `allocation_requests/results`, `allocation_policies` | Thư viện in-process | GSO đánh dấu nhóm lỗi, fallback ([dependencies MOD-15](../15-global-seat-optimization/dependencies.md)) |
+| MOD-15 GSO | `findCandidateBlocks`, `scoreBlock`, `countOrphans`; `AllocationHistoryPort` của SSA, `allocation_policies` | Thư viện in-process | GSO đánh dấu nhóm lỗi, fallback ([dependencies MOD-15](../15-global-seat-optimization/dependencies.md)) |
 | MOD-18 REC | `scoreBlock` + trọng số; `reasonCodes`, `scoreBreakdown` của API-SSA-001/012/004 để sinh câu giải thích hiển thị trên SCR-SSA-002/003 (WF09) | Thư viện + dữ liệu response | REC không xếp hạng/giải thích được; SSA vẫn hiển thị breakdown dạng số |
 | MOD-12 RCV | `findCandidateBlocks` cho ứng viên ghế thay thế giữ nhóm | Thư viện | RCV dùng thuật toán matching không cần SSA cho ứng viên lẻ |
 | MOD-19 TWN | Toàn bộ thư viện trên snapshot schema `sim` | Thư viện | Mô phỏng không chạy được kịch bản gợi ý |

@@ -369,7 +369,7 @@
 - Giới hạn chuyển nhượng đặt tên transfer.*, do MOD-10 sở hữu
 
 ## Quyết định nghiệp vụ còn mở
-- DM-OPEN-02 Thời điểm trả ghế về bán sau hoàn vé (refund_returns_inventory), mặc định chưa chốt
+- DM-OPEN-02 Thời điểm trả ghế về bán sau hoàn vé: đã chốt A (sau thu hồi vé và chi SUCCEEDED); mặc định refund_returns_inventory chưa chốt
 - DM-OPEN-01 Đảm bảo INV-002 khi thu hồi/phát hành lại vé: outbox + job đối soát hay cùng transaction
 - OD-WRM-8 Mang lượt chờ sang đợt mở bán sau; OD-WRM-9 giới hạn số lần gọi lại
 - Tính lại phương án phục hồi trong giới hạn đã duyệt có cần duyệt lại không (SOD-02)

@@ -54,8 +54,8 @@ journey
 
 | Giai đoạn | Hành động | Touchpoint | Cảm xúc / Pain point | Cơ hội | Module |
 |---|---|---|---|---|---|
-| Chờ mở bán | Xem sự kiện, giá, sơ đồ tổng quan | `/events/{id}` | Hồi hộp, sợ hết vé | Hiển thị rõ giờ mở bán, chính sách tối đa 6 vé/đơn | EVT, MAP |
-| Xếp hàng | Vào phòng chờ, nhận vị trí | Phòng chờ `/events/:eventId/performances/:performanceId/queue`, WS `queue.position_updated` | Lo lắng khi không thấy tiến triển; mở nhiều tab; lỡ lượt khi rời máy | Cập nhật vị trí liên tục; một lượt/người (chống nhiều tab); lỡ lượt được đánh dấu `SKIPPED` và có thể gọi lại | WRM, FAE |
+| Chờ mở bán | Xem sự kiện, giá, sơ đồ tổng quan | `/events/:eventSlug` | Hồi hộp, sợ hết vé | Hiển thị rõ giờ mở bán, chính sách tối đa 6 vé/đơn | EVT, MAP |
+| Xếp hàng | Vào phòng chờ, nhận vị trí | Phòng chờ `/events/:eventSlug/performances/:performanceId/queue`, WS `queue.position_updated` | Lo lắng khi không thấy tiến triển; mở nhiều tab; lỡ lượt khi rời máy | Cập nhật vị trí liên tục; một lượt/người (chống nhiều tab); lỡ lượt được đánh dấu `SKIPPED` và có thể gọi lại | WRM, FAE |
 | Chọn ghế | Được cho vào bằng admission token, chọn ghế | Sơ đồ Canvas, WS `seat.status_changed` | Thất vọng nếu ghế vừa bị giữ | Ghế bị giữ đổi màu ngay; gợi ý ghế tương đương | MAP, BKG, SSA |
 | Giữ ghế | Giữ 2 ghế | Thanh đếm ngược, WS `hold.expiring` | Áp lực thời gian | Đếm ngược rõ, cảnh báo trước khi hết hạn | BKG |
 | Thanh toán | Thanh toán, mạng chập chờn bấm lại | `/checkout` | Sợ bị trừ tiền hai lần; sợ trừ tiền mà không có vé | `Idempotency-Key` → bấm lại trả cùng kết quả; ghế ở `PAYMENT_PENDING` không bị thu hồi trong grace period; thanh toán đến sau khi hold hết hạn được hoàn tự động (WF-GEN-014) | PAY, BKG |
@@ -79,7 +79,7 @@ journey
 
 | Giai đoạn | Hành động | Touchpoint | Cảm xúc / Pain point | Cơ hội | Module |
 |---|---|---|---|---|---|
-| Tìm ghế | Nhập số người, hạng vé, ngân sách, chế độ chọn ghế | Panel gợi ý trên `/events/:eventId/performances/:performanceId/seats` | Mệt khi phải dò sơ đồ thủ công | Smart allocation trả top-k phương án kèm giải thích (MOD-18) và so sánh phương án | SSA, REC, FRG |
+| Tìm ghế | Nhập số người, hạng vé, ngân sách, chế độ chọn ghế | Panel gợi ý trên `/events/:eventSlug/performances/:performanceId/seats` | Mệt khi phải dò sơ đồ thủ công | Smart allocation trả top-k phương án kèm giải thích (MOD-18) và so sánh phương án | SSA, REC, FRG |
 | Giữ ghế | Giữ nguyên khối ghế | Nút "Giữ nhóm ghế" | Thất vọng nếu một ghế bị lấy | Hold nguyên tử: giữ cả nhóm hoặc không giữ ghế nào; đề xuất phương án kế tiếp | BKG, SSA |
 | Thanh toán | Một đơn ≤ 6 vé, áp voucher | `/checkout` | Lo vượt ngân sách | Giá khóa tại thời điểm giữ (bảng giá tĩnh từ Phase 2), tổng tính lại ở server | PAY, PRC |
 | Sau mua | Tặng vé cho thành viên nhóm (Phase 2, giao diện chính sách tối thiểu) | `/me/tickets/transfers` | Muốn mỗi người tự cầm vé | Người nhận chấp nhận → vé mới `ISSUED`, vé cũ `VOIDED`; vé `LOCKED(TRANSFER)` trong lúc chờ | TKT, RSL |

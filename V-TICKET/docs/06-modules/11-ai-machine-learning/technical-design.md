@@ -10,7 +10,7 @@ Cần dự báo và phân tích từ dữ liệu giao dịch mà (1) không có 
 
 ```mermaid
 flowchart LR
-    subgraph Monolith["NestJS Modular Monolith"]
+    subgraph Monolith["Express Modular Monolith"]
         AIMAPI["Module ml: registry, approval, serving API"]
         OUTBOX["Outbox relay"]
     end
@@ -32,8 +32,8 @@ flowchart LR
 
 | Quyết định | Nội dung | Trạng thái |
 |---|---|---|
-| Tách runtime | Python chạy container riêng, **không** nằm trong process NestJS; giao tiếp qua `/internal/ml/*` + đọc DB chỉ qua view | [Đề xuất] |
-| Một writer | Chỉ NestJS ghi bảng `ml.*` (pipeline gửi kết quả qua API) — giữ nguyên tắc module sở hữu dữ liệu | [Đề xuất] |
+| Tách runtime | Python chạy container riêng, **không** nằm trong process Express; giao tiếp qua `/internal/ml/*` + đọc DB chỉ qua view | [Đề xuất] |
+| Một writer | Chỉ Express ghi bảng `ml.*` (pipeline gửi kết quả qua API) — giữ nguyên tắc module sở hữu dữ liệu | [Đề xuất] |
 | Batch-first | Dự báo tính trước, serving chỉ đọc DB; riêng abandonment chấm điểm in-process bằng hệ số logistic (JSON) | [Đề xuất] |
 | Registry | Bảng AIM thay MLflow (OD-AIM-3) | [Đề xuất] |
 | Thư viện | pandas/polars, scikit-learn (HistGradientBoosting, IsolationForest, KMeans, LogisticRegression), joblib; LightGBM tùy chọn | [Đề xuất] |
@@ -44,9 +44,9 @@ flowchart LR
 
 | Phương án | Ưu | Nhược | Kết luận |
 |---|---|---|---|
-| ML trong NestJS (TensorFlow.js/ONNX runtime) | Một ngôn ngữ | Hệ sinh thái DS yếu hơn Python; nặng process chính | Loại (trừ scoring logistic đơn giản) |
+| ML trong Express (TensorFlow.js/ONNX runtime) | Một ngôn ngữ | Hệ sinh thái DS yếu hơn Python; nặng process chính | Loại (trừ scoring logistic đơn giản) |
 | Python service online (FastAPI) phục vụ real-time | Linh hoạt | Thêm service vận hành, latency vào đường găng | Hoãn — chưa cần cho Phase 5 |
-| **Python batch offline + NestJS serving từ DB** | Cô lập tải, đơn giản, tái lập | Dự báo trễ tối đa 1 chu kỳ batch | **Chọn** |
+| **Python batch offline + Express serving từ DB** | Cô lập tải, đơn giản, tái lập | Dự báo trễ tối đa 1 chu kỳ batch | **Chọn** |
 | Feature store chuyên dụng (Feast) | Nhất quán online/offline | Quá nặng cho quy mô đồ án | Loại |
 
 ## 4. Data flow & lineage
@@ -128,7 +128,7 @@ SOLID: SRP — tách extract/clean/feature/train/infer; OCP — thêm thuật to
 
 ```mermaid
 flowchart LR
-    subgraph Monolith["NestJS Modular Monolith — module ml"]
+    subgraph Monolith["Express Modular Monolith — module ml"]
         SCO["AnomalyScoringService (cron 5 phút)"]
         PRJ["AnalyticsProjection (consumer event)"]
         RPT["ReportScheduler + ReportWorker"]
@@ -150,7 +150,7 @@ flowchart LR
 
 | Quyết định | Nội dung | Trạng thái |
 |---|---|---|
-| Chấm điểm bất thường in-process | Mô hình Isolation Forest do pipeline Python huấn luyện, xuất cây quyết định dạng JSON; `AnomalyScoringService` trong NestJS đọc `domain_events` (chỉ đọc), tính đặc trưng theo `user_id` nên không cần đảo bút danh; quy tắc nghiệp vụ (FEAT-AIM-020) là hàm thuần cấu hình bằng `ml.anomaly.*` | [Đề xuất] — thay ingest cảnh báo từ pipeline (WF-AIM-005 Deprecated (ADR-014)) |
+| Chấm điểm bất thường in-process | Mô hình Isolation Forest do pipeline Python huấn luyện, xuất cây quyết định dạng JSON; `AnomalyScoringService` trong Express đọc `domain_events` (chỉ đọc), tính đặc trưng theo `user_id` nên không cần đảo bút danh; quy tắc nghiệp vụ (FEAT-AIM-020) là hàm thuần cấu hình bằng `ml.anomaly.*` | [Đề xuất] — thay ingest cảnh báo từ pipeline (WF-AIM-005 Deprecated (ADR-014)) |
 | Read model phân tích | `analytics_daily_facts` cập nhật bởi consumer idempotent (`processed_events`); dựng lại bằng replay; không đọc bảng vận hành của module khác (BR-AIM-050) | [Đề xuất] — cần bổ sung domain-model |
 | Khung báo cáo | `ReportScheduler` (job MOD-14) tạo run; `ReportWorker` claim `FOR UPDATE SKIP LOCKED`, gọi `ReportDataProvider` (port do module sở hữu dữ liệu triển khai — Dependency Inversion), ghi kết quả chuẩn hóa ra lưu trữ ngoài DB (OD-AIM-2) | [Đề xuất] |
 | Renderer xuất file | CSV: stream thư viện chuẩn Node (UTF-8 BOM); XLSX: thư viện ghi dạng stream (ví dụ ExcelJS streaming writer); PDF: template HTML render bằng trình duyệt headless hoặc thư viện PDF thuần JS — chọn khi bắt đầu Phase 5 | [Đề xuất] — chưa chọn thư viện, chưa cài đặt |

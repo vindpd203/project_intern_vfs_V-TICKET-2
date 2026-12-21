@@ -384,7 +384,7 @@
   - Partial unique index một payment SUCCEEDED mỗi đơn (INV-004)
   - Sổ cái kép append-only (INV-003), đối soát và thanh quyết toán có phê duyệt
 - Truy vết
-  - 27 UC, 55 BR, 119 TC dự kiến — 06-modules/08-wallet-payment/
+  - 27 UC, 55 BR, 120 TC dự kiến — 06-modules/08-wallet-payment/
 
 ## D. Vé điện tử và chuyển nhượng
 ### MOD-09 TKT Ticket Issuance & Check-in — Phase 2

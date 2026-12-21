@@ -1,7 +1,7 @@
 # Test Cases — MOD-09 Ticket Issuance & Check-in (TKT)
 
 > **Dự kiến — chưa thực thi.** Cột "Kết quả" để trống tới khi có bằng chứng. Công cụ: Jest, Jest + Testcontainers PostgreSQL, Playwright (mobile viewport cho Staff app), k6 (MOD-13).
-> Sau mỗi suite integration: chạy truy vấn kiểm INV-002 (ghế `SOLD` ↔ đúng một vé hợp lệ) và INV-006 (≤ 1 `ACCEPTED`/vé).
+> Sau mỗi suite integration: chạy truy vấn kiểm INV-002 (không trùng ở mọi commit, đủ vé sau khi phát hành xong) và INV-006 (≤ 1 `ACCEPTED`/vé).
 
 ## Thống kê
 
@@ -22,14 +22,14 @@
 
 | TC | Loại | Tiêu đề | Tiền điều kiện | Bước | Kết quả mong đợi | Liên kết | Kết quả |
 |---|---|---|---|---|---|---|---|
-| TC-TKT-001 | Positive | Phát hành vé cho đơn 3 ghế | Đơn PAID 3 item | Phát `booking.order.paid` | 3 vé ISSUED, owner = người mua, 3 ownership PURCHASE, 3 `ticket.ticket.issued` | FEAT-TKT-001, BR-TKT-001, AC-TKT-001 | |
+| TC-TKT-001 | Positive | Phát hành cho 3 ghế, lặp fixture với 1 ghế và 2 vé cùng khu đứng | Đơn PAID 3 item | Phát `booking.order.paid` | 3 vé ISSUED, owner = người mua, 3 ownership PURCHASE, 3 `ticket.ticket.issued`. Phát lại không tăng số vé. Fixture có item thiếu hoặc thừa cả hai định danh phải rollback toàn lô, ghi bất thường WF15 | FEAT-TKT-001, BR-TKT-001, AC-TKT-001 | |
 | TC-TKT-002 | Positive | Lấy token QR và xác minh chữ ký | Vé ISSUED | GET qr-tokens count=5; giải mã payload; verify bằng public key `kid` | 5 token hợp lệ; payload chỉ có r, p, v, t, k; không PII | FEAT-TKT-002, BR-TKT-006, AC-TKT-003 | |
 | TC-TKT-003 | Positive | Tải PDF | Vé ISSUED, static QR bật | GET pdf | 200 PDF; QR tĩnh `t=0`, `v` = qr_version; audit ghi tải | FEAT-TKT-003, AC-TKT-005 | |
 | TC-TKT-004 | Positive | Verify vé hợp lệ | Staff được phân công, trong cửa sổ | POST verify | `VALID`; vé vẫn ISSUED; 1 dòng `checkins` action VERIFY | FEAT-TKT-005, AC-TKT-008 | |
 | TC-TKT-005 | Positive | Check-in thành công | Như trên | POST checkins | `ACCEPTED`; vé CHECKED_IN; `ticket.ticket.checked_in` | FEAT-TKT-006, AC-TKT-010 | |
 | TC-TKT-006 | Positive | Chuyển nhượng thành công | Vé ISSUED, trước 30 h, ví đủ phí | POST transfers → người nhận POST accept (API-TKT-030) | Sau request: vé LOCKED (TRANSFER), transfer PENDING; sau accept: vé cũ VOIDED (TRANSFER); vé mới ISSUED của người nhận, `transfer_count`=1; ownership mở duy nhất | FEAT-TKT-010, BR-TKT-003, AC-TKT-018 | |
 | TC-TKT-007 | Positive | Khách cấp lại vé | Vé ISSUED, reissue_count 0 | POST reissue | Vé cũ VOIDED; vé mới ISSUED cùng ghế, ticketRef mới, reissue_count 1 | FEAT-TKT-009, BR-TKT-016, AC-TKT-016 | |
-| TC-TKT-008 | Positive | Thu hồi khi refund duyệt | Vé ISSUED | Phát `payment.refund.approved` | Vé REVOKED (REFUND); ghế không còn SOLD | FEAT-TKT-008, BR-TKT-019, AC-TKT-014 | |
+| TC-TKT-008 | Positive | Thu hồi khi refund duyệt | Vé ISSUED | Phát `payment.refund.approved` | Vé REVOKED (REFUND); BKG chờ đủ điều kiện WF16 trước khi nhả tồn | FEAT-TKT-008, BR-TKT-019, AC-TKT-014 | |
 | TC-TKT-009 | Positive | Tạo cổng và phân công Staff | Organizer, venue của tổ chức có `venue_gates` | Đồng bộ cổng cho suất P (API-TKT-037), cấu hình G1 (khu A, B) (API-TKT-016) → phân công Staff S cho suất P cổng G1 | Gate ACTIVE thuộc suất P, liên kết `venue_gate_id`; assignment ACTIVE `valid_until` = end + 24 h; MOD-01 có role STAFF scope PERFORMANCE | FEAT-TKT-012, AC-TKT-023, AC-TKT-024, AC-TKT-049 | |
 | TC-TKT-010 | Positive | Thống kê cập nhật sau check-in | Dashboard mở, WS kết nối | Check-in 10 vé ở 2 cổng | WS `checkin.stats_updated` trong ≤ 5 s; byGate đúng; không PII trong payload | FEAT-TKT-011, BR-TKT-025, AC-TKT-021 | |
 | TC-TKT-011 | Positive | Lịch sử sở hữu | Vé đã chuyển 1 lần | Organizer GET ownerships | 2 dòng (PURCHASE, TRANSFER), tên che | FEAT-TKT-004, AC-TKT-007 | |
@@ -65,7 +65,7 @@
 | TC-TKT-040 | Business rule | Kiểm INV-002 sau chuỗi thao tác | Seed 100 vé | Chạy ngẫu nhiên phát hành, chuyển, cấp lại, thu hồi, đổi ghế | Truy vấn INV-002 trả 0 dòng | BR-TKT-002, AC-TKT-026 | |
 | TC-TKT-041 | Business rule | INV-007 sau chuyển nhượng | Vé đã chuyển 2 lần | Đếm ownership mở theo vé | Đúng 1/vé hợp lệ; `owner_user_id` NOT NULL | BR-TKT-003, AC-TKT-018 | |
 | TC-TKT-042 | Integration | E2E thanh toán → vé hiển thị | Seed suất diễn | Playwright: mua 2 vé bằng ví → mở "Vé của tôi" | 2 vé ISSUED hiển thị; QR render | FEAT-TKT-001, AC-TKT-001 | |
-| TC-TKT-043 | Integration | Thu hồi cùng TX với trả ghế | `refund_returns_inventory=true` | Refund approved | Vé REVOKED và ghế AVAILABLE trong cùng commit; fault injection lỗi port → cả hai rollback | BR-TKT-027, BR-TKT-002, AC-TKT-014 | |
+| TC-TKT-043 | Integration | Tách thu hồi và quyết định tồn kho theo WF16 | refund_returns_inventory=true | Đảo thứ tự thông báo, lặp approved, giả lập lỗi ghi outbox | Rollback khi lỗi ghi vé. Không nhả khi chưa xác nhận thu hồi. Chỉ một lần cập nhật tồn khi đạt mốc PO duyệt (DM-OPEN-02, chưa nghiệm thu) | BR-TKT-027, BR-TKT-002, AC-TKT-014 | |
 | TC-TKT-044 | Integration | Chuyển nhượng thu phí qua MOD-08 | Ví người chuyển 100.000 | POST transfers → người nhận accept | MOD-08 `wallet_holds` phí với `transferId` lúc tạo yêu cầu; khi người nhận chấp nhận vé chuyển xong và phí được chốt (entry `TRANSFER_FEE`) (D6) | BR-TKT-018, AC-TKT-020 | |
 | TC-TKT-045 | Integration | Lỗi sau giữ phí → nhả phí | Fault injection tại TX chấp nhận chuyển | POST transfers → accept | 409 `TKT_TRANSFER_FAILED_FEE_REFUNDED`; MOD-08 nhả khoản giữ (hoặc hoàn nếu đã chốt); vé cũ trở lại ISSUED (mở khóa TRANSFER) | BR-TKT-018, EC-TKT-016, AC-TKT-020 | |
 | TC-TKT-046 | Integration | Cấp lại có đổi ghế từ MOD-12 | Offer ACCEPTED, ghế mới `RECOVERY_HOLD` (hold RECOVERY của MOD-12) | `reissueForRecovery(offerId)`; thử lại không có offer | Vé cũ VOIDED, vé mới ghế mới; MOD-04 ghế cũ rời SOLD, ghế mới SOLD, cùng TX / 422 `TKT_SEAT_CHANGE_NOT_CONSENTED` | BR-TKT-023, BR-TKT-027 | |
@@ -131,3 +131,11 @@
 | TC-TKT-102 | Integration | Sự kiện cấp lại vé | Vé ISSUED, support case mở | Operator cấp lại (API-TKT-007) kèm `supportCaseId` | Outbox có `ticket.ticket.voided`, `ticket.ticket.issued`, `ticket.ticket.reissued` (old/new ticket, reason, supportCaseId); MOD-14 nhận yêu cầu email vé mới | FEAT-TKT-009, BR-TKT-016, BR-TKT-030, AC-TKT-061 | |
 | TC-TKT-103 | Permission | Khách và Organizer không thấy ghi chú nội bộ / PII đầy đủ | Case có INTERNAL note | Khách GET API-TKT-047; Organizer của sự kiện GET; Organizer khác GET | Khách: không INTERNAL; Organizer: dạng che, không có quyền xử lý (403 khi gửi tin); Organizer khác: 404 | FEAT-TKT-023, FEAT-TKT-024, BR-TKT-045 | |
 | TC-TKT-104 | Negative | Người nhận chuyển nhượng không hợp lệ | Người nhận = chính người chuyển; người nhận bị khóa | POST API-TKT-005 | 422 `TKT_RECIPIENT_INVALID`; vé ISSUED, không thu phí | FEAT-TKT-010, BR-TKT-033, EC-TKT-022 | |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-033 | SEC-015, SEC-016 | Đọc nội dung QR thử, quét sai cổng rồi hai thiết bị hợp lệ quét đồng thời | QR ký số không chứa PII, cổng sai bị từ chối, chỉ một lượt vào thành công | Planned |

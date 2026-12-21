@@ -151,3 +151,7 @@ Không bỏ qua file nào. Lý thuyết dùng chung: [11-algorithms/seat-realloc
 ## 9. Mục tiêu benchmark
 
 Tái phân bổ **500–5.000 ghế** trong một sự cố là **mục tiêu nghiên cứu (target)**, chưa đạt được, sẽ đo trong PoC-06 ([benchmark-plan.md](benchmark-plan.md)). Ví dụ 500 ghế của đặc tả v2 (350 đổi ghế / 80 nâng hạng / 40 hoàn tiền / 30 yêu cầu khác) là kịch bản minh họa, không phải kết quả đo.
+
+## Kiểm tra trước triển khai
+
+Phục hồi theo item PAID. Đọc [quy tắc](business-rules.md), đối chiếu [chuyển trạng thái](state-machine.md) và chạy [ca kiểm thử](test-cases.md) theo chuỗi BR-RCV-036 → AC-RCV-042/043 → TC-RCV-080–082. Không tái giữ đơn hết hạn. PAY quản lý thời hạn bồi hoàn theo WF15, RCV chỉ cảnh báo. Đối chiếu kết quả liên module với [bảng nghiệm thu](../../07-workflows/README.md).

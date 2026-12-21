@@ -1,6 +1,6 @@
 # Database Overview — V-TICKET 2.0
 
-> Tổng quan thiết kế dữ liệu của V-TICKET 2.0. Trạng thái: **Proposed** — chưa có database, chưa có Prisma schema, chưa có migration.
+> Thiết kế đích PostgreSQL. Hiện có [migration](../../Backend/db/migrations/) `0001` (Identity), `0002` (role `vticket_app`) áp bằng runner riêng, bảng `schema_migrations` (TASK-031a). [ADR-015](../18-decisions/ADR-015-backend-express-pg.md) Accepted 21/12/2026; migration versioned theo ADR-022 (TASK-031a).
 > Chỉ [ADR-002](../18-decisions/ADR-002-postgresql-seat-source-of-truth.md) (PostgreSQL là nguồn sự thật trạng thái ghế) là **Accepted**. Mọi quyết định khác trong thư mục `09-database/` là đề xuất, cần PoC-01 (concurrency) và PoC-02 (idempotency) kiểm chứng.
 > Nguồn tên thực thể và owner: [domain-model.md](../08-system-design/domain-model.md). Invariant: [business-invariants.md](../03-business-analysis/business-invariants.md).
 
@@ -23,14 +23,14 @@
 | Hạng mục | Lựa chọn | Trạng thái | Lý do gắn với V-TICKET |
 |---|---|---|---|
 | DBMS | PostgreSQL (phiên bản chốt khi khởi tạo repo; cần ≥ 15 cho `UNIQUE NULLS NOT DISTINCT` mà MOD-08 `ledger_accounts` sử dụng) | Accepted (ADR-002) | Transaction ACID, `SELECT … FOR UPDATE SKIP LOCKED`, partial unique index, `EXCLUDE USING gist` (lịch suất diễn MOD-02), constraint trigger deferrable (sổ cái MOD-08) |
-| ORM / migration | Prisma (mindmap gốc) | Accepted theo mindmap | Type-safe với NestJS + TypeScript |
+| Driver / migration | pg và SQL tham số hóa | Đang dùng | Công cụ migration chưa chốt |
 | Cache / lock phụ | Redis | **Chờ PoC-01** ([ADR-008](../18-decisions/ADR-008-redis-usage.md)) | Không được là nguồn sự thật; mọi invariant vẫn chặn ở PostgreSQL |
 | Event log | `kernel.domain_events` + `kernel.outbox_messages` | Proposed ([ADR-007](../18-decisions/ADR-007-transactional-outbox-event-log.md)) | Ghi cùng transaction nghiệp vụ, replay cho MOD-20 |
-| Job queue | `ops.jobs` (bảng logic) hoặc pg-boss | Chờ ADR-008 | Enqueue cùng transaction với thay đổi nghiệp vụ (MOD-14) |
+| Job queue | Không thư viện queue: bảng nghiệp vụ/`outbox_messages` + `pg_try_advisory_lock` + `FOR UPDATE SKIP LOCKED` trong process `api`; không dùng pg-boss | Proposed ([ADR-018](../18-decisions/ADR-018-in-process-jobs-outbox-relay.md)) | Enqueue cùng transaction với thay đổi nghiệp vụ (MOD-14) |
 
-### 2.1. Giới hạn của Prisma cần xử lý bằng SQL thủ công trong migration
+### 2.1. Ràng buộc cần kiểm tra khi migration
 
-Prisma schema **không** biểu diễn được nhiều ràng buộc mà V-TICKET phụ thuộc. Đề xuất: sinh migration bằng `prisma migrate dev --create-only`, sau đó bổ sung SQL thủ công và review bắt buộc.
+Kiểm thử migration trên DB sạch và bản sao dữ liệu cũ, đặc biệt các ràng buộc sau.
 
 | Ràng buộc cần | Ví dụ V-TICKET | Cách làm |
 |---|---|---|
@@ -39,14 +39,14 @@ Prisma schema **không** biểu diễn được nhiều ràng buộc mà V-TICKE
 | `EXCLUDE USING gist` | `sales_phases` không chồng lấn theo performance | Cần extension `btree_gist` |
 | Constraint trigger deferrable | Cân bằng Nợ/Có `ledger_postings` (INV-003) | SQL function + `CREATE CONSTRAINT TRIGGER … DEFERRABLE INITIALLY DEFERRED` |
 | Trigger chặn UPDATE | `seat_map_versions` đã `PUBLISHED` (INV-008) | SQL trigger |
-| Partitioning | `checkins`, `audit_logs`, `predictions`, `allocation_requests` theo tháng | SQL `PARTITION BY RANGE`; Prisma chỉ thấy bảng cha |
+| Partitioning | `checkins`, `audit_logs`, `predictions`, `allocation_requests` theo tháng | SQL `PARTITION BY RANGE`; ứng dụng truy vấn bảng cha |
 | GRANT theo DB role | INSERT-only trên bảng append-only (INV-013) | Migration riêng chạy bằng `vticket_migrator` |
 
 Hệ quả: test migration bắt buộc chạy trên PostgreSQL thật bằng Testcontainers (không dùng SQLite/in-memory), kèm test kiểm tra từng constraint ở [constraints.md](constraints.md).
 
-### 2.2. Multi-schema với Prisma
+### 2.2. Multi-schema với PostgreSQL
 
-Đề xuất dùng nhiều schema PostgreSQL (§3) qua tính năng `multiSchema` của Prisma (`schemas = [...]` trong datasource, `@@schema("booking")` trên model). Trạng thái tính năng (preview hay GA) phụ thuộc phiên bản Prisma sẽ chốt khi khởi tạo repo — **cần kiểm tra lại**; nếu không dùng được, phương án dự phòng là một schema `public` với tiền tố tên bảng theo context.
+Đề xuất dùng schema riêng theo context (§3), gọi tên bảng kèm schema trong repository pg. Chờ DB-OPEN-01.
 
 ## 3. Schema theo bounded context
 
@@ -91,7 +91,7 @@ Số liệu lấy từ khối `erDiagram` của `06-modules/*/data-model.md` (b�
 
 **Lý do tách schema:** (1) quyền DB theo schema làm INV-012 trở thành ràng buộc cứng (`sim`/`lab` không có quyền ghi schema vận hành); (2) nhìn tên schema biết owner, phục vụ kiểm tra kiến trúc; (3) nếu sau này tách service, ranh giới dữ liệu đã có sẵn.
 
-**DB-OPEN-01 (còn mở về cơ chế Prisma):** [MOD-14 data-model §5](../06-modules/14-infrastructure-devops/data-model.md#5-db-roles-đề-xuất-tạo-bằng-migration) đã cập nhật GRANT theo schema-per-context (không còn giả định bảng nghiệp vụ nằm trong `public`; bảng MOD-14 thuộc schema `ops`). Điều còn phải chốt là khả năng `multiSchema` của Prisma (§2.2). Nếu không dùng được schema-per-context, `sim`, `lab`, `ops`, `kernel` vẫn phải tách riêng vì INV-012/INV-013.
+**DB-OPEN-01 (còn mở về cách tách schema):** [MOD-14 data-model §5](../06-modules/14-infrastructure-devops/data-model.md#5-db-roles-đề-xuất-tạo-bằng-migration) đã cập nhật GRANT theo schema-per-context (không còn giả định bảng nghiệp vụ nằm trong `public`; bảng MOD-14 thuộc schema `ops`). Điều còn phải chốt là quyền truy cập theo schema khi dùng chung pool (§2.2). Nếu không dùng được schema-per-context, `sim`, `lab`, `ops`, `kernel` vẫn phải tách riêng vì INV-012/INV-013.
 
 ## 4. Môi trường và dữ liệu
 
@@ -110,7 +110,7 @@ Danh sách môi trường đầy đủ: [environments.md](../16-devops/environme
 3. Bảng Shared Kernel (`kernel.*`) mọi module được INSERT trong transaction của mình, không UPDATE/DELETE (trừ relay cập nhật `outbox_messages.published_at`).
 4. Đọc trực tiếp bảng của module khác (JOIN chéo schema) chỉ được phép cho: view báo cáo chỉ-đọc đã che PII, job đối soát của chính module sở hữu invariant, và pipeline ML qua view ẩn danh (`ml_src.v_events_pseudonymized` — [MOD-11](../06-modules/11-ai-machine-learning/technical-design.md)).
 
-**Vi phạm quy tắc đang tồn tại trong tài liệu module (cần xử lý trước khi viết Prisma schema):**
+**Vi phạm quy tắc đang tồn tại trong tài liệu module (cần xử lý trước khi viết schema PostgreSQL):**
 
 | ID | Vi phạm | Đề xuất |
 |---|---|---|
@@ -126,7 +126,7 @@ Danh sách môi trường đầy đủ: [environments.md](../16-devops/environme
 | Chủ đề | Quy ước | Ghi chú V-TICKET |
 |---|---|---|
 | Tên bảng | `snake_case`, số nhiều (`seat_holds`) | Bảng trong `sim`/`lab`/`ops` luôn viết kèm schema trong tài liệu |
-| Tên cột | `snake_case`; FK đặt `<thực thể số ít>_id` (`performance_seat_id`) | Prisma map sang camelCase bằng `@map` / `@@map` |
+| Tên cột | `snake_case`, FK dạng `performance_seat_id` | Alias SQL hoặc mapper sang camelCase |
 | Khóa chính | `uuid`, ưu tiên UUIDv7 (sắp theo thời gian, giảm phân mảnh B-tree khi chèn dày lúc mở bán) | Ngoại lệ: `domain_events.sequence` bigint (thứ tự toàn cục), `outbox_messages.id` bigint identity, bảng ánh xạ có PK tổ hợp (`role_permissions`, `processed_events`, `tier_quotas`) |
 | Trạng thái | `varchar`/`text` + `CHECK IN (...)` với giá trị **UPPER_SNAKE** đúng domain-model §3 | Không dùng PostgreSQL ENUM: thêm trạng thái (ví dụ `CREATED → CANCELLED` của Simulation Run) không cần `ALTER TYPE` |
 | Tiền | `BIGINT` VND, không số thực, CHECK `>= 0` (hoặc `> 0` với `ledger_postings.amount`); `currency char(3) CHECK = 'VND'` khi bảng có cột tiền tệ | Cột mới đề xuất hậu tố `_vnd` (`price_vnd`); cột đã đặt tên không hậu tố trong MOD-04/MOD-08 (`total_amount`, `amount`) giữ nguyên (DD-08 tại [data-dictionary §5.2](data-dictionary.md#52-xung-đột-tên--định-nghĩa-giữa-các-nguồn)) |
@@ -134,6 +134,7 @@ Danh sách môi trường đầy đủ: [environments.md](../16-devops/environme
 | Thời gian | `timestamptz`, lưu UTC; hiển thị `Asia/Ho_Chi_Minh` | Hạn chót (`seat_holds.expires_at`, `admission_tokens`, `recovery_offers.deadline_at`) tính bằng `now()` **của DB**, API trả kèm `serverNow` để client tính đếm ngược |
 | Khoảng thời gian | `tstzrange` khi cần chống chồng lấn | `sales_phases`, lịch suất diễn theo venue |
 | Audit fields | `created_at, created_by, updated_at, updated_by` + `version int` khi cần optimistic lock | Bảng append-only **không** có `updated_*` (DD-07) |
+| Xóa | **Không** dùng soft delete chung (`deleted_at`/`is_deleted`): bảng nghiệp vụ dùng trạng thái kết thúc (`ARCHIVED`, `CANCELLED`, `EXPIRED`…) + `archived_at`; xóa vật lý chỉ theo retention của [data-lifecycle.md](data-lifecycle.md) | Tránh mọi truy vấn và partial unique phải nhớ thêm `WHERE deleted_at IS NULL` |
 | JSON | `jsonb` cho snapshot/payload bất biến (`pricing_snapshot`, `assignment_payload`) | Không dùng jsonb cho dữ liệu cần ràng buộc/khóa ngoại |
 | Hash | `char(64)` hex SHA-256 (`request_hash`, `state_hash`, `assignment_hash`) | |
 
@@ -152,15 +153,15 @@ Danh sách hợp nhất (giải quyết DD-09 tại [data-dictionary §5.2](data
 | `vticket_readonly` | SELECT trên view đã che PII | — |
 | `vticket_backup` | `pg_read_all_data` + replication | — |
 
-Ứng dụng NestJS chạy một role `vticket_app` cho mọi schema vận hành (Modular Monolith, một connection pool). Ranh giới "chỉ module sở hữu ghi" vì vậy **không** được DB chặn giữa các module vận hành — được kiểm bằng kiến trúc: mỗi module chỉ import Prisma model của schema mình (quy tắc lint ranh giới module, xem [coding-conventions.md](../13-engineering/coding-conventions.md)). DB role tách riêng chỉ bắt buộc ở nơi invariant đòi hỏi (INV-003, INV-012, INV-013).
+Ứng dụng Express chạy một role `vticket_app` cho mọi schema vận hành (Modular Monolith, một connection pool). Ranh giới "chỉ module sở hữu ghi" vì vậy **không** được DB chặn giữa các module vận hành — được kiểm bằng kiến trúc: mỗi module chỉ ghi qua repository pg của schema mình (quy tắc lint ranh giới module, xem [coding-conventions.md](../13-engineering/coding-conventions.md)). DB role tách riêng chỉ bắt buộc ở nơi invariant đòi hỏi (INV-003, INV-012, INV-013).
 
 ## 8. Quyết định mở
 
 | ID | Nội dung | Phụ thuộc |
 |---|---|---|
-| DB-OPEN-01 | Schema-per-context hay `public` + tiền tố (§3) | MOD-14, khả năng `multiSchema` của Prisma |
+| DB-OPEN-01 | Schema-per-context hay `public` + tiền tố (§3) | MOD-14, quyền của role PostgreSQL |
 | DB-OPEN-02 | ~~`idempotency_records` chuyển về Shared Kernel~~ — **đã chốt** (DB-OWN-01); còn mở: thời hạn lưu 24 giờ ([transaction-strategy §5.1](transaction-strategy.md)) | MOD-04, MOD-08 |
 | DB-OPEN-03 | Phân vùng `performance_seats` (LIST theo performance vs không phân vùng) | Benchmark PoC-01 — [indexing-strategy §4](indexing-strategy.md#4-phân-vùng-performance_seats) |
 | DB-OPEN-04 | ~~Bảng đếm khu đứng `performance_ga_counters` cho INV-009~~ — **đã đóng**: MOD-04 định nghĩa `performance_zone_inventories` ([constraints INV-009](constraints.md#inv-009--không-bán-vượt-sức-chứa-hạng-vé)) | MOD-04 |
 | DB-OPEN-05 | Thời hạn lưu chứng từ tài chính (đơn, thanh toán, sổ cái) | Xác nhận pháp lý — [data-lifecycle.md](data-lifecycle.md) |
-| DM-OPEN-01, DM-OPEN-02 | INV-002 khi thu hồi vé; thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền — vẫn mở, chờ Product Owner | [domain-model §6–7](../08-system-design/domain-model.md#mâu-thuẫn-còn-mở), xử lý tạm tại [transaction-strategy §6](transaction-strategy.md#6-dm-open-01-và-dm-open-02) |
+| DM-OPEN-01, DM-OPEN-02 | INV-002 khi thu hồi vé — vẫn mở, chờ Product Owner; thứ tự thu hồi vé ↔ trả ghế khi hoàn tiền — đã chốt phương án A (21/12/2026) | [domain-model §6–7](../08-system-design/domain-model.md#mâu-thuẫn-còn-mở), xử lý tạm tại [transaction-strategy §6](transaction-strategy.md#6-dm-open-01-và-dm-open-02) |

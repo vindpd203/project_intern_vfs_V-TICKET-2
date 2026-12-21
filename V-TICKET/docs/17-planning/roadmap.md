@@ -2,15 +2,15 @@
 
 > Lộ trình theo **5 phase của đặc tả v2** ([product-specification-v2.md §X](../04-requirements/product-specification-v2.md#x-thứ-tự-ưu-tiên-phát-triển), quyết định ánh xạ tại [spec-v2-mapping.md §2](../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2), ADR-014), cộng **Phase 0** cho tài liệu, nền tảng kỹ thuật và PoC rủi ro cao.
 > Thay cho lộ trình 24 phase (Phase 00–23, MVP/P1/P2) của vòng 1; bảng gán lại task: [product-backlog.md §4](product-backlog.md#4-gán-lại-phase-cho-task-001086).
-> Đây là **kế hoạch**, không phải tiến độ thực tế. Trạng thái thực tế: [PROGRESS.md](../../../PROGRESS.md). Cập nhật: 20/12/2026.
+> Đây là **kế hoạch**, không phải tiến độ thực tế. Trạng thái thực tế: [PROGRESS.md](../../../PROGRESS.md). Cập nhật: 21/12/2026.
 
 ## 1. Nguyên tắc lập lộ trình
 
 | Nguyên tắc | Áp dụng |
 |---|---|
 | Thứ tự theo đặc tả v2 | Phase 1–5 và module của từng phase lấy nguyên từ mục X của đặc tả; không đổi module sang phase khác. Phần module phase sau cần dùng sớm được làm dưới dạng **lát cắt tối thiểu** ([mvp-scope.md §2](mvp-scope.md#2-nền-tảng-dùng-chung-và-lát-cắt-tối-thiểu)) |
-| Risk-driven Development | Rủi ro bán trùng ghế (RISK-002), thanh toán trùng (RISK-003) và render sơ đồ lớn (RISK-008) được kiểm chứng bằng PoC-01/02/03 **trước** khi khởi tạo framework. PoC còn lại chạy ở đầu phase cần đến nó: PoC-04/05 đầu Phase 3, PoC-06 đầu Phase 4, PoC-07 đầu Phase 5 |
-| Nền tảng sớm | Theo ghi chú cuối mục X của đặc tả: ghi nhận lịch sử giao dịch, kiểm thử và giám sát cơ bản bắt đầu từ Phase 1 (`domain_events` + outbox, `audit_logs`, `idempotency_records`, Jest/Testcontainers, health check + log tập trung) để Phase 5 (MOD-20 TTM, MOD-13 LAB, MOD-11 AIM) có dữ liệu |
+| Risk-driven Development | Rủi ro bán trùng ghế (RISK-002), thanh toán trùng (RISK-003) và render sơ đồ lớn (RISK-008) được kiểm chứng bằng PoC-01/02/03 **trước** khi chốt thiết kế chịu tải. PoC còn lại chạy ở đầu phase cần đến nó: PoC-04/05 đầu Phase 3, PoC-06 đầu Phase 4, PoC-07 đầu Phase 5 |
+| Nền tảng sớm | Theo ghi chú cuối mục X của đặc tả: ghi nhận lịch sử giao dịch, kiểm thử và giám sát cơ bản bắt đầu từ Phase 1 (`domain_events` + outbox, `audit_logs`, `idempotency_records`, Jest trên PostgreSQL service container (D-VS-12), health check + log tập trung) để Phase 5 (MOD-20 TTM, MOD-13 LAB, MOD-11 AIM) có dữ liệu |
 | Bottom-up Validation | Quyết định kiến trúc còn mở (ADR-008, ADR-009, ADR-012) chỉ chốt khi có số đo PoC tương ứng |
 | Evidence-based Decision | Phase chỉ được đánh dấu ✅ khi đủ exit criteria **và** có bằng chứng theo [definition-of-done.md](definition-of-done.md) |
 | Thời lượng | Chỉ ghi **thời lượng tương đối (tuần, ước lượng)** cho 1 intern, không cam kết ngày lịch. Giả định năng lực: [sprint-planning.md §2](sprint-planning.md#2-giả-định-năng-lực) |
@@ -36,8 +36,8 @@ SP và số tuần là **ước lượng**: tổng SP của các TASK trong [pro
 
 | Phase | Tên | Task | SP ước lượng (toàn bộ / chỉ Must) | Thời lượng ước lượng (toàn bộ / chỉ Must) | Trạng thái |
 |---|---|---|---|---|---|
-| Phase 0 | Tài liệu, nền tảng kỹ thuật & PoC rủi ro cao | 26 | 119 / 116 (53 SP tài liệu không tính velocity) | ~11 tuần cho phần còn lại sau tài liệu | 🔄 In Progress (tài liệu) |
-| Phase 1 | Nền tảng quản lý | 30 | 165 / 112 | ~28 / ~19 tuần | ⬜ Not Started |
+| Phase 0 | Tài liệu, nền tảng kỹ thuật & PoC rủi ro cao | 26 | 119 / 116 (53 SP tài liệu không tính velocity) | ~11 tuần cho phần còn lại sau tài liệu | 🔄 In Progress (khung, tài liệu, còn PoC) |
+| Phase 1 | Nền tảng quản lý | 30 | 165 / 112 | ~28 / ~19 tuần | 🔄 Một phần Identity |
 | Phase 2 | Hoàn thiện hệ thống bán vé | 30 | 168 / 89 | ~28 / ~15 tuần | ⬜ Not Started |
 | Phase 3 | Tối ưu chỗ ngồi | 15 | 89 / 47 | ~15 / ~8 tuần | ⬜ Not Started |
 | Phase 4 | Nghiệp vụ nâng cao | 15 | 113 / 58 | ~19 / ~10 tuần | ⬜ Not Started |
@@ -45,7 +45,8 @@ SP và số tuần là **ước lượng**: tổng SP của các TASK trong [pro
 
 - **Tổng sau phần tài liệu ≈ 748 SP ≈ 62 sprint ≈ 125 tuần** cho 1 intern; nếu chỉ làm task Must ≈ 427 SP ≈ 36 sprint ≈ 71 tuần. Vòng 1 ước lượng ≈ 54 tuần cho phạm vi MVP. Mức tăng này là tín hiệu của RISK-001 và RISK-023 (số FEAT tăng từ 275 lên 466); thứ tự cắt giảm tại [mvp-scope.md §7](mvp-scope.md#7-thứ-tự-cắt-giảm-khi-thiếu-thời-gian).
 - Số FEAT theo **phase bắt đầu** ghi trong `features.md` của module (đếm bằng script): Phase 1: 114 · Phase 2: 112 · Phase 3: 61 · Phase 4: 91 · Phase 5: 87 · 1 FEAT Deprecated (FEAT-PRC-010) — tổng 466.
-- Phase 0 đang thực hiện dưới dạng **tài liệu** (từ 20/12/2026). Chưa có source code: `V-TICKET/Backend` và `V-TICKET/Frontend` hiện rỗng.
+- Từ 21/12/2026, thứ tự làm là **lát cắt dọc** ACC → EVT → MAP tối thiểu → BKG → PAY mô phỏng → TKT + lõi SSA: 258 SP ước lượng lại, ~21,5 sprint, mốc MS-VS ([product-backlog §6](product-backlog.md#6-lát-cắt-dọc-phase-1), [milestones §0](milestones.md#0-ms-vs--lát-cắt-dọc)). Phase 0–5 vẫn là danh mục phạm vi; lát cắt lấy phần nhỏ của Phase 1–3.
+- Phase 0 đang thực hiện. Khung dự án và CI đã có trước PoC. Còn thiếu số đo PoC-01/02/03 để qua MS-0. Phần xác thực Identity của Phase 1 đã bắt đầu.
 
 ## 4. Chi tiết phase
 
@@ -54,7 +55,7 @@ SP và số tuần là **ước lượng**: tổng SP của các TASK trong [pro
 | Hạng mục | Nội dung |
 |---|---|
 | Mục tiêu | Bộ tài liệu đủ để phát triển theo tài liệu; trả lời bằng số đo ba rủi ro kỹ thuật chặn thiết kế schema (bán trùng, thanh toán trùng, render 50.000 ghế); khung dự án chạy được |
-| Deliverables | `docs/01`–`18` + mindmap đồng bộ đặc tả v2 (TASK-001..009, 087); PoC-01 concurrency, PoC-02 idempotency, PoC-03 render 50k ghế + báo cáo (TASK-010..012, 017, 018); system design, database, API, wireframe cho Phase 1–2 (TASK-019, 020, 022..027); khung NestJS/React, Docker Compose (TASK-028..030) |
+| Deliverables | `docs/01`–`18` + mindmap đồng bộ đặc tả v2 (TASK-001..009, 087); PoC-01 concurrency, PoC-02 idempotency, PoC-03 render 50k ghế + báo cáo (TASK-010..012, 017, 018); system design, database, API, wireframe cho Phase 1–2 (TASK-019, 020, 022..027); khung Express/React, Docker Compose (TASK-028..030) |
 | Modules | GEN; PoC trên MOD-04 BKG, MOD-08 PAY, MOD-03 MAP |
 | Exit criteria | Không link hỏng/ID trùng; ADR-008, ADR-012 Accepted/Rejected có mục Evidence; schema Phase 1–2 có cơ chế cho INV-001, 002, 004, 006, 008, 013; khung Backend/Frontend khởi động được |
 | Phụ thuộc | — |
@@ -64,8 +65,8 @@ SP và số tuần là **ước lượng**: tổng SP của các TASK trong [pro
 | Hạng mục | Nội dung |
 |---|---|
 | Mục tiêu | Organizer/Venue Manager tạo sự kiện, địa điểm, suất diễn, hạng vé, đợt mở bán, khuyến mãi (cấu hình) và thiết kế sơ đồ ghế trên Seat Map Studio; Admin duyệt tổ chức và sự kiện qua engine phê duyệt chung |
-| Nền tảng dùng chung | Migration đầu, CI (lint, typecheck, Jest, Testcontainers), `domain_events` + outbox, `audit_logs` có `correlation_id`, `idempotency_records`, health check + log tập trung, job nền (TASK-031..034, 088, 089) |
-| Deliverables | MOD-01: xác thực JWT + refresh rotation (ADR-011), scoped RBAC, tổ chức, engine phê duyệt (`approval_requests`, 19 subject type theo D9), hồ sơ, phiên (TASK-035..037, 090..094). MOD-02: 14 trạng thái sự kiện, venue, suất diễn, hạng vé, đợt mở bán, vé mời, khám phá sự kiện, cấu hình khuyến mãi (TASK-038..040, 095..098). MOD-03: version bất biến, Studio, cấu hình ghế, kiểm tra sơ đồ (TASK-041..044, 099..101). MOD-14: Notification Center giai đoạn 1 (TASK-102). Khung 6 portal (TASK-103) |
+| Nền tảng dùng chung | Migration đầu, CI (lint, typecheck, Jest trên PostgreSQL service container, D-VS-12), `domain_events` + outbox, `audit_logs` có `correlation_id`, `idempotency_records`, health check + log tập trung, job nền (TASK-031..034, 088, 089) |
+| Deliverables | MOD-01: xác thực JWT + refresh rotation (ADR-011), scoped RBAC, tổ chức, engine phê duyệt (`approval_requests`, 21 subject type theo D9), hồ sơ, phiên (TASK-035..037, 090..094). MOD-02: 14 trạng thái sự kiện, venue, suất diễn, hạng vé, đợt mở bán, vé mời, khám phá sự kiện, cấu hình khuyến mãi (TASK-038..040, 095..098). MOD-03: version bất biến, Studio, cấu hình ghế, kiểm tra sơ đồ (TASK-041..044, 099..101). MOD-14: Notification Center giai đoạn 1 (TASK-102). Khung 6 portal (TASK-103) |
 | Workflow | WF-GEN-001..006 ([07-workflows/README.md](../07-workflows/README.md)) |
 | Exit criteria | Xem [milestones.md §3](milestones.md#3-ms-1--nền-tảng-quản-lý) |
 | Phụ thuộc | Phase 0 (MS-0) |

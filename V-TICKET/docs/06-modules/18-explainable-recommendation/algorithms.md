@@ -25,7 +25,7 @@ Vì S tuyến tính và cộng tính, phân rã là **chính xác** (không cầ
 
 | Bước | Baseline | Cải tiến (đề xuất) |
 |---|---|---|
-| Chấm điểm | Gọi SSA chấm từng phương án cho mỗi request | Cache vector c(o) theo performance (dùng chung mọi phiên); mỗi request chỉ tính tích vô hướng 6 phần tử |
+| Chấm điểm | Gọi SSA chấm từng phương án cho mỗi request | Cache phần tĩnh theo version và tiêu điểm. Tính lại giá, tiếp cận, phân mảnh và lọc cứng theo request và snapshot; mỗi request chỉ tính tích vô hướng 6 phần tử |
 | Top-K | Sort toàn bộ O(M log M) | Min-heap kích thước K' = 3K: O(M log K') |
 | Cắt tỉa | Không | Cận trên theo section: UB(sec) = Σ_i w_i · max_{o∈sec} c_i(o); duyệt section theo UB giảm dần, dừng khi UB(sec) ≤ điểm nhỏ nhất trong heap đã đầy |
 | Đa dạng | Không | Greedy trên K' ứng viên theo thứ tự điểm, bỏ phương án vi phạm D; thiếu thì lấy tiếp từ phần còn lại |
@@ -107,7 +107,7 @@ Ma trận c_i(o_j) và đóng góp; với mỗi cặp (o_a, o_b): Δ_i = contrib
 
 ## 7. Edge cases thuật toán
 
-M = 0 → rỗng + relaxHints; K > M → trả M; mọi w_i trên tiêu chí bằng nhau giữa các phương án → tie-break quyết định; c_fragmentation trung tính → không ảnh hưởng thứ tự giữa phương án (cùng giá trị) nhưng được hiển thị; dữ liệu `float32` trong cache, phép phân rã dùng `float64`. Liên kết: EC-REC-001, EC-REC-008, EC-REC-013, EC-REC-015 ([edge-cases.md](edge-cases.md)).
+M = 0 → rỗng + relaxHints; K > M → trả M; mọi w_i trên tiêu chí bằng nhau giữa các phương án → tie-break quyết định; khi cổng FRG lỗi, dùng c_fragmentation và orphanDelta do SSA tính cục bộ cùng phiên bản, giữ nguyên trọng số và khóa hòa; dữ liệu `float32` trong cache, phép phân rã dùng `float64`. Liên kết: EC-REC-001, EC-REC-008, EC-REC-013, EC-REC-015 ([edge-cases.md](edge-cases.md)).
 
 ## 8. Benchmark (tóm tắt)
 
@@ -196,3 +196,7 @@ Kịch bản `SPLIT_TWO_GROUPS` sinh cặp cửa sổ: để giới hạn số c
 ### 9.5. Edge cases bổ sung
 
 Phiên rỗng → What-if so với "không có phương án" (mọi kết quả `better = true` nếu có phương án); `distanceMeters` không áp dụng (sân khấu 360°) → `ACCEPT_FARTHER` trả `note` "Không áp dụng"; q = 1 → `SPLIT_TWO_GROUPS` không hợp lệ (422). Liên kết: EC-REC-018..025.
+
+## Tích hợp SSA
+
+Dùng [SSA §3, §5.5 và §7](../06-smart-seat-allocation/algorithms.md) cùng scoringVersion cho vector và phá hòa trước khi áp giới hạn đa dạng riêng REC. Giữ nguyên điểm và thứ tự đã trả khi giải thích phương án SSA, không chấm lại log v2 bằng đề xuất v3. Nếu ghi lịch sử allocation, gọi AllocationHistoryPort nguồn REC, không ghi trực tiếp.

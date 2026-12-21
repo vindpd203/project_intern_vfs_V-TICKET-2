@@ -82,9 +82,10 @@
 Body `{ ruleType, config }` với `ruleType` ∈ `ZONE`, `ROW`, `SEAT`, `SALES_PHASE`, `MEMBER`, `GROUP`, `EARLY_BIRD` (validation [validations.md](validations.md) §6). `TIME`/`INVENTORY`/`DEMAND`: Deprecated (ADR-014) → strategy trong chính sách (API-PRC-026). `201`. Lỗi 409 `PRC_PRICE_TABLE_IMMUTABLE`, `PRC_RULE_DUPLICATE`; 422 `PRC_RULE_OVERLAP`, `PRC_RULE_INVALID`, `PRC_PRICE_POINT_INVALID`, `PRC_SEAT_OVERRIDE_LIMIT`, `PRC_SALES_PHASE_INVALID`, `PRC_VARIANT_INVALID`.
 
 Ví dụ:
+`POST /api/v1/price-tables/0193.../rules`
+
 ```json
-POST /api/v1/price-tables/0193.../rules
-{ "ruleType": "ROW",
+{"ruleType": "ROW",
   "config": { "rows": [ { "rowId": "0193...a1", "deltaBp": 500 },
                         { "rowId": "0193...a2", "deltaVnd": 50000 } ] } }
 ```
@@ -112,7 +113,7 @@ Query `?ticketTierId=&from=&to=&cursor=&limit=`. Không có quyền nội bộ �
 | Mục | Nội dung |
 |---|---|
 | Body | `{ performanceId, holdId?, seats?: [performanceSeatId], codes?: [string(≤ 3)] }` (holdId → dùng giá đã khóa) |
-| Response | `200` `{ items:[{performanceSeatId, listPriceVnd, priceSource:{pricePointKey, rowAdjusted, seatAdjusted}, variant?, salesPhaseId?, discountVnd, appliedPromotionId?}], applied:[{promotionId, name, discountVnd}], rejected:[{code?, promotionId?, reason}], fees:[{feeType, amountVnd, feePolicyVersion}], subtotalVnd, totalDiscountVnd, totalFeeVnd, totalVnd, searchMode, priceVersions, quoteHash }` — **không reserve** |
+| Response | `200` `{ items:[{performanceSeatId?, zoneInventoryId?, listPriceVnd, priceSource:{pricePointKey, rowAdjusted, seatAdjusted}, variant?, salesPhaseId?, discountVnd, appliedPromotionId?}], applied:[{promotionId, name, discountVnd}], rejected:[{code?, promotionId?, reason}], fees:[{feeType, amountVnd, feePolicyVersion}], subtotalVnd, totalDiscountVnd, totalFeeVnd, totalVnd, searchMode, priceVersions, quoteHash }` — **không reserve** |
 | BR | BR-PRC-001, BR-PRC-021…024, BR-PRC-041 |
 | Lỗi | 422 `PRC_QUOTE_INVALID` (ghế khác performance); 429 `PRC_RATE_LIMITED`; 503 `GEN_SERVICE_UNAVAILABLE` (không tính được phí — không trả tổng thiếu phí) |
 | Ghi chú | Phí do MOD-08 tính (port `FeeCalculator`, `fee_policies`); PRC chỉ ghép vào breakdown (FEAT-PRC-021). `quoteHash` = hash của breakdown, BKG so khi tạo đơn → `PRC_QUOTE_STALE` (409) nếu lệch |
@@ -165,9 +166,10 @@ Header `Idempotency-Key`. Body `{ count: 1..100000, prefix?: string(≤ 8), maxR
 | Transaction | INSERT `pricing_policies`; audit |
 
 Ví dụ:
+`POST /api/v1/performances/0193.../pricing-policies`
+
 ```json
-POST /api/v1/performances/0193.../pricing-policies
-{ "strategies": [
+{"strategies": [
     { "type": "OCCUPANCY", "enabled": true, "config": { "occupancySteps": [ { "occupancyAtLeastBp": 5000, "multiplierBp": 10500 }, { "occupancyAtLeastBp": 8000, "multiplierBp": 11500 } ] } },
     { "type": "SLOW_ZONE_DISCOUNT", "enabled": true, "config": { "thresholdBp": 6000, "minHoursOnSale": 48, "stepBp": 500, "maxDiscountBp": 2000, "recoveryMarginBp": 500 } } ],
   "maxIncreaseRatioBp": 2000, "maxStepRatioBp": 1000, "minChangeIntervalSeconds": 1800, "evaluationIntervalSeconds": 300,
@@ -199,14 +201,14 @@ Body `{ policyId? | policyDraft?, baselinePolicyId?, signalSource: "HISTORICAL"|
 Query `?ticketTierId=&zoneId=&from=&to=&bandBp=`. `200` `{ bands:[{ priceFromVnd, priceToVnd, holds, paidOrders, conversionBp, insufficientData }], elasticity?, confidence? }`. Chỉ số tổng hợp, không PII.
 
 ### API-PRC-036 — Ảnh chụp giá của đơn
-`200` `{ orderId, items:[{ orderItemId, performanceSeatId, priceSource, priceTableVersion, salesPhaseId?, variant?, pricingPolicyId?, factors?, listPriceVnd, discounts:[{promotionId, name, amountVnd}], feeShares:[{feeType, amountVnd, feePolicyVersion}], paidAmountVnd }], capturedAt }`. Lỗi 404 `PRC_SNAPSHOT_NOT_FOUND` (đơn chưa có ảnh chụp) / `GEN_NOT_FOUND` (ngoài scope). Đọc bởi người không phải chủ đơn → audit.
+`200` `{ orderId, items:[{ orderItemId, performanceSeatId?, zoneInventoryId?, priceSource, priceTableVersion, salesPhaseId?, variant?, pricingPolicyId?, factors?, listPriceVnd, discounts:[{promotionId, name, amountVnd}], feeShares:[{feeType, amountVnd, feePolicyVersion}], paidAmountVnd }], capturedAt }`. Lỗi 404 `PRC_SNAPSHOT_NOT_FOUND` (đơn chưa có ảnh chụp) / `GEN_NOT_FOUND` (ngoài scope). Đọc bởi người không phải chủ đơn → audit.
 
 ## 3. Service interface nội bộ
 
 | API | Chữ ký (TypeScript) | Ràng buộc |
 |---|---|---|
-| API-PRC-023 | `lockPrices(tx, { holdId, items: {holdItemId, performanceSeatId, ticketTierId}[], salesPhaseId?, eligibility?: { membershipTier? }, expectedPriceVersions: Record<pricePointKey, priceHistoryId> }): { locks: {holdItemId, listPriceVnd, priceHistoryId, variant}[] }` — ném `PriceChangedError{ newPrices }`; `attachOrderSnapshot(tx, holdId, orderId, breakdown)` ghi ảnh chụp khi tạo đơn (FEAT-PRC-020); `consumeLocks(tx, holdId)` khi hold CONVERTED; `releaseLocks(tx, holdId)` trả suất Early Bird | Chạy trong transaction BKG; không I/O ngoài DB; `eligibility` là dữ kiện tư cách, không phải `userId` (BR-PRC-033) |
-| API-PRC-024 | `applyOffers(tx, { orderId, holdId, userId, codes: string[], quoteHash? }): { items: {holdItemId, listPriceVnd, discountVnd, promotionId?}[], applied, rejected, totalDiscountVnd, searchMode }` — ném `QuoteStaleError` khi `quoteHash` lệch | Idempotent theo `orderId`; đọc khuyến mãi qua port đọc MOD-02 (`PromotionReadPort`); reserve `pricing_usage_counters`; ≤ 50 ms tìm kiếm |
+| API-PRC-023 | `lockPrices(tx, { holdId, items: {holdItemId, quantity, performanceSeatId?, zoneInventoryId?, ticketTierId}[], salesPhaseId?, eligibility?: { membershipTier? }, expectedPriceVersions: Record<pricePointKey, priceHistoryId> }): { locks: {holdItemId, unitIndex, listPriceVnd, priceHistoryId, variant}[] }` — ném `PriceChangedError{ newPrices }`; `attachOrderSnapshot(tx, holdId, orderId, breakdown)` ghi ảnh chụp khi tạo đơn (FEAT-PRC-020); `consumeLocks(tx, holdId)` khi hold CONVERTED; `releaseLocks(tx, holdId)` trả suất Early Bird | Chạy trong transaction BKG; không I/O ngoài DB; `eligibility` là dữ kiện tư cách, không phải `userId` (BR-PRC-033) |
+| API-PRC-024 | `applyOffers(tx, { orderId, holdId, userId, codes: string[], quoteHash? }): { items: {holdItemId, unitIndex, listPriceVnd, discountVnd, promotionId?}[], applied, rejected, totalDiscountVnd, searchMode }` — ném `QuoteStaleError` khi `quoteHash` lệch | Idempotent theo `orderId`; đọc khuyến mãi qua port đọc MOD-02 (`PromotionReadPort`); reserve `pricing_usage_counters`; ≤ 50 ms tìm kiếm |
 | API-PRC-025 | `commitOffers(orderId, eventId)`; `releaseOffers(orderId, eventId)`; `reverseOffers(orderId, eventId)` | Consumer event; chuyển trạng thái có điều kiện |
 | API-PRC-037 | `onApprovalDecided({ eventId, approvalRequestId, subjectType: "PRICE_TABLE"|"PRICING_POLICY", subjectId, decision, approverId, reason? })` | Consumer `identity.approval.approved/rejected`; inbox `processed_events`; chuyển có điều kiện `WHERE status='PENDING_APPROVAL' AND approval_request_id=$1`; kiểm tra `approverId ≠ submitted_by`; phát `pricing.policy.approved` qua outbox |
 
@@ -256,3 +258,11 @@ Query `?ticketTierId=&zoneId=&from=&to=&bandBp=`. `200` `{ bands:[{ priceFromVnd
 | `PRC_SNAPSHOT_NOT_FOUND` | 404 | Đơn chưa có ảnh chụp giá |
 | `PRC_FORECAST_UNAVAILABLE` | 503 | Dịch vụ dự báo MOD-11 lỗi |
 | `PRC_SIMULATION_TOO_LARGE` | 422 | Kịch bản mô phỏng vượt giới hạn mô phỏng nhanh |
+
+### Đối soát API-PRC-023/024/036
+
+Mỗi holdItemId trỏ tới một ghế hoặc một khu đứng (XOR). BKG truyền quantity đã kiểm tra. PRC mở rộng thành quantity khóa theo unitIndex từ 1 đến quantity, với ghế đánh số chỉ có 1. attachOrderSnapshot ghép từng cặp (holdItemId, unitIndex) với đúng một orderItemId trong breakdown, không ghép theo zoneInventoryId hoặc thứ tự response. Lấy giá theo khu và hạng, không áp phụ phí theo hàng hoặc ghế cho vé đứng. Mọi item cần lock ACTIVE, kể cả khi tắt giá động. Không gửi giá client làm căn cứ thu.
+
+Ví dụ một item 100.000 VND giảm 15.000, phí được phân bổ 3.000. Breakdown trước phí là 85.000, BKG ghi final_amount 88.000. Khi mua hai item như vậy PAY thu 176.000 đúng một lần. Nếu lý do không hoàn phí, cơ sở trước phí hủy của một item là 85.000, nếu hoàn cả phí là 88.000. Áp BR-PAY-020 và kiểm phần đã hoàn trước khi tạo yêu cầu. Kiểm thử thêm phân bổ lẻ 1 VND, tổng sau phân bổ phải khớp đơn theo BR-PRC-029.
+
+Với khóa FREE của BR-EVT-048, API-PRC-023 lấy hạng từ EVT qua dữ liệu server, không yêu cầu expectedPriceVersions cho điểm FREE. Trả variant FREE, listPriceVnd 0 và priceHistoryId null. Snapshot API-PRC-036 có priceTableVersion null trong nhánh này. Với mọi loại, paidAmountVnd tương ứng final_amount của BKG đã gồm phí.

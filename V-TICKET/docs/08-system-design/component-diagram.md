@@ -1,9 +1,104 @@
 # Component Diagram (C4 Level 2/3) — V-TICKET 2.0
 
-> Container và component dự kiến. Trạng thái: **Planned** — chưa có code. Vị trí thư mục trong repo
-> (`V-TICKET/Backend`, `V-TICKET/Frontend`) là hiện trạng; cách chia package con là **đề xuất**.
+> **Mục đích:** cho developer biết process nào chạy, module nào nằm trong process nào, gọi nhau theo chiều nào.
+> **Phạm vi:** §0 là hiện trạng code và mức đề xuất cho Phase 1–2 (Phase 3, 21/12/2026). §1–§4 là **thiết kế đích (Planned)**.
+> Vị trí thư mục `V-TICKET/Backend`, `V-TICKET/Frontend` là hiện trạng; cách chia package con là **đề xuất**.
 
-## 1. C4 Level 2 — Containers
+## 0. Hiện trạng và mức Phase 1–2
+
+### 0.1. C4 L2 — hiện trạng (Current Implementation)
+
+```mermaid
+flowchart LR
+    U["Trình duyệt"]
+    subgraph COMPOSE["docker-compose.yml"]
+        FE["frontend: nginx, SPA khung Vite, proxy /api/"]
+        BE["backend: một process Express 5, chỉ MOD-01 identity"]
+        PG[("postgres 16: 7 bảng identity, schema public")]
+    end
+    LOG["stdout: ConsoleMailer in email"]
+    U -->|"HTTP :8080"| FE
+    FE -->|"/api/ proxy_pass"| BE
+    BE -->|"pg Pool"| PG
+    BE --> LOG
+```
+
+Bằng chứng: [docker-compose.yml](../../docker-compose.yml), [nginx.conf](../../Frontend/nginx.conf), [main.ts](../../Backend/src/main.ts), [migrations](../../Backend/db/migrations/).
+
+### 0.2. C4 L2 — đề xuất cho Phase 1–2 (Proposed)
+
+```mermaid
+flowchart LR
+    U["Trình duyệt: 6 portal trong một SPA"]
+    FE["frontend nginx: SPA tĩnh, proxy /api/ và /ws"]
+    subgraph API["backend: một process Express"]
+        HTTP["REST /api/v1 + WS /ws"]
+        MODS["Module: identity, catalog, venue-layout, booking, pricing tĩnh, payment, ticketing, platform tối thiểu"]
+        JOBS["Scheduler + outbox relay in-process, advisory lock"]
+        SIMPAY["Adapter provider thanh toán mô phỏng"]
+    end
+    PG[("PostgreSQL: bảng nghiệp vụ + kernel outbox, audit, idempotency")]
+    MAIL["Mailpit SMTP sink"]
+    U --> FE
+    FE --> HTTP
+    HTTP --> MODS
+    JOBS --> MODS
+    MODS --> PG
+    JOBS --> PG
+    MODS --> SIMPAY
+    SIMPAY -.->|"callback ký HMAC"| HTTP
+    JOBS --> MAIL
+```
+
+| Container | Hiện trạng | Đã duyệt | Đề xuất Phase 1–2 | Tách khi nào |
+|---|---|---|---|---|
+| SPA + nginx | Khung Vite, nginx proxy `/api/` | Canvas 2D (ADR-006) | Thêm `location /ws` khi có WebSocket | — |
+| API process | Express, MOD-01 | ADR-001 | Mọi module Phase 1–2 trong một process | — |
+| Scheduler, outbox relay | Không có | — | In-process, `pg_try_advisory_lock` mỗi job | Job nặng làm tăng p95 API đo được → worker process cùng codebase |
+| Provider thanh toán mô phỏng | Không có | — | Adapter in-process + endpoint callback ký HMAC (ADR-013 Proposed) | Không tách |
+| PostgreSQL | 7 bảng, schema `public` | ADR-002 | Thêm bảng theo module, cùng schema. Riêng `sim`/`lab` tách schema | — |
+| Mail | `ConsoleMailer` | — | Mailpit | — |
+| Redis, MinIO, OTel stack, Python | Không có | — | Chưa thêm | Theo [architecture-overview §2a](architecture-overview.md) |
+
+### 0.3. C4 L3 — module Identity (Current Implementation)
+
+```mermaid
+flowchart TB
+    MAIN["main.ts: composition root"]
+    subgraph PRES["presentation/http"]
+        R1["auth.routes.ts: 9 route"]
+        R2["me.routes.ts: 6 route"]
+        MW["middleware.ts: requireUser, authContext"]
+        SC["schemas.ts: Zod"]
+    end
+    subgraph APP["application"]
+        UC["use-cases: Registration, Authentication, Passwords, Account"]
+        PORTS["ports: UserRepository, SessionRepository, VerificationTokenRepository, IdentityUnitOfWork, PasswordHasher, AccessTokenService, Mailer"]
+    end
+    DOM["domain: user, password-policy, identity-policy"]
+    subgraph INFRA["infrastructure"]
+        PGR["persistence: Pg repositories + PgIdentityUnitOfWork"]
+        SEC["security: Argon2PasswordHasher, JwtAccessTokenService ES256"]
+    end
+    CM["shared: ConsoleMailer, problem-handler RFC 9457"]
+    R1 --> SC
+    R2 --> SC
+    R1 --> UC
+    R2 --> MW
+    MW --> UC
+    UC --> DOM
+    UC --> PORTS
+    PGR -.->|"implements"| PORTS
+    SEC -.->|"implements"| PORTS
+    CM -.->|"implements Mailer"| PORTS
+    MAIN --> PGR
+    MAIN --> SEC
+    MAIN --> CM
+```
+
+Module khác chỉ dùng identity qua [index.ts](../../Backend/src/modules/identity/index.ts) (`requireUser`, `authContext`). Chưa có guard permission/scope: sẽ thuộc MOD-01 và cũng export qua `index.ts`.
+
+## 1. C4 Level 2 — Containers (thiết kế đích)
 
 ```mermaid
 flowchart TB
@@ -12,7 +107,7 @@ flowchart TB
         SPA["Web SPA 6 portal: React + TS, Canvas 2D, TanStack Query, Zustand, Zod"]
     end
     PX["Reverse proxy: TLS, rate limit IP (Caddy hoặc Nginx)"]
-    subgraph BE["V-TICKET/Backend - một codebase NestJS"]
+    subgraph BE["V-TICKET/Backend - một codebase Express"]
         APIP["API process: REST /api/v1 + WebSocket /ws"]
         WRK["Worker process: scheduler, jobs, outbox relay"]
         LIB["Allocation library (TS thuần)"]
@@ -51,11 +146,11 @@ flowchart TB
 | Container | Công nghệ | Trách nhiệm | Scale | Trạng thái |
 |---|---|---|---|---|
 | Web SPA | React + TypeScript, Canvas 2D ([ADR-006](../18-decisions/ADR-006-canvas-2d-seat-map.md)) | 6 portal theo route prefix (`/`, `/organizer` gồm `/organizer/studio` và `/organizer/twin`, `/staff`, `/finance`, `/ops` gồm `/ops/analytics`, `/ops/simulation`, `/ops/lab`, `/admin`) — [architecture-overview §3a](architecture-overview.md#3a-sáu-portal-đặc-tả-v2-viii) | Static, CDN | Planned |
-| Reverse proxy | Caddy hoặc Nginx (quyết định mở, MOD-14) | Cửa vào công khai duy nhất: TLS, định tuyến `/api/*`, `/ws`, route portal; chặn `/metrics`; rate limit theo IP | 1 instance | Planned |
+| Reverse proxy | Caddy hoặc Nginx (quyết định mở, MOD-14) | Cửa vào công khai duy nhất: TLS, định tuyến `/api/*`, `/ws`, route portal; chặn `/metrics`; rate limit theo IP | 1 instance | Hiện nginx trong container `frontend` đã proxy `/api/`. Đề xuất dùng tiếp, không thêm container (§0) |
 | Object storage | S3-compatible (MinIO đề xuất) | Ảnh sự kiện, tệp đính kèm hỗ trợ, file xuất báo cáo, vé PDF (presigned URL), backup/WAL | 1 instance | Planned |
-| API process | NestJS | REST, WebSocket gateway, xác thực, gọi module | Stateless → nhân bản ngang ([scalability.md](scalability.md)) | Planned |
-| Worker process | NestJS (cùng codebase, entrypoint khác) | Hết hạn hold/`PAYMENT_PENDING`, outbox relay, gửi thông báo (retry), hoàn tiền hàng loạt, phát hiện payment mồ côi, chạy báo cáo, simulation/lab, đối soát | 1 instance ở Phase 1–2; nhiều instance cần khóa job (`FOR UPDATE SKIP LOCKED`) | Planned |
-| PostgreSQL | PostgreSQL + Prisma | Source of truth ([ADR-002](../18-decisions/ADR-002-postgresql-seat-source-of-truth.md)); schema theo context + `kernel`, `ops`; schema `sim`, `lab` tách riêng ([ADR-010](../18-decisions/ADR-010-simulation-data-isolation.md)) | Vertical → read replica → partition | Planned |
+| API process | Express | REST, WebSocket gateway, xác thực, gọi module | Stateless → nhân bản ngang ([scalability.md](scalability.md)) | Planned |
+| Worker process | Node.js (cùng codebase, entrypoint khác) | Hết hạn hold/`PAYMENT_PENDING`, outbox relay, gửi thông báo (retry), hoàn tiền hàng loạt, phát hiện payment mồ côi, chạy báo cáo, simulation/lab, đối soát | 1 instance ở Phase 1–2; nhiều instance cần khóa job (`FOR UPDATE SKIP LOCKED`) | Planned |
+| PostgreSQL | PostgreSQL + `pg` | Source of truth ([ADR-002](../18-decisions/ADR-002-postgresql-seat-source-of-truth.md)); schema theo context + `kernel`, `ops`; schema `sim`, `lab` tách riêng ([ADR-010](../18-decisions/ADR-010-simulation-data-isolation.md)) | Vertical → read replica → partition | Planned |
 | Redis | Redis | **Không** giữ trạng thái ghế. Ứng viên: WS fan-out nhiều node, rate limit, vị trí hàng đợi | Optional | Chờ PoC-01 ([ADR-008](../18-decisions/ADR-008-redis-usage.md)) |
 | Allocation library | TypeScript thuần | MOD-06/15/17/18: tìm ghế liền nhau, phân bổ nhiều nhóm, đo phân mảnh, chấm điểm giải thích | In-process | Planned, vị trí mở ([ADR-009](../18-decisions/ADR-009-allocation-pure-library.md)) |
 | Python jobs | Python + OR-Tools | Lời giải ILP tham chiếu cho PoC-05, huấn luyện mô hình MOD-11 | Chạy tay/CI, offline | Planned |
@@ -65,12 +160,12 @@ flowchart TB
 ```mermaid
 flowchart LR
     subgraph EDGE["Edge"]
-        GW["HTTP Controllers + Guards (JWT, Permission, Scope)"]
+        GW["Express routes + middleware (JWT, Permission, Scope)"]
         WSG["WebSocket Gateway /ws"]
-        IDEM["Idempotency Interceptor"]
+        IDEM["Idempotency middleware"]
         RL["Rate Limiter"]
     end
-    subgraph MODULES["NestJS modules"]
+    subgraph MODULES["Bounded contexts"]
         ACC["AccountModule MOD-01"]
         EVT["CatalogModule MOD-02"]
         MAP["SeatMapModule MOD-03"]
@@ -94,7 +189,7 @@ flowchart LR
         AUD["AuditService - audit_logs có correlation_id"]
         IDS["IdempotencyService"]
         OSP["ObjectStorage port"]
-        PRI["Prisma clients theo schema"]
+        PRI["Repository pg theo schema"]
     end
     subgraph SHAREDF["Chức năng dùng chung"]
         APR["ApprovalService MOD-01"]
@@ -162,8 +257,8 @@ flowchart LR
 
 | Component | Trách nhiệm cụ thể | Ghi chú |
 |---|---|---|
-| Guards | Kiểm tra theo thứ tự Authentication → Permission → Scope ([role-overview §2.4](../05-roles-permissions/role-overview.md#24-thứ-tự-kiểm-tra-truy-cập)) | State guard và invariant nằm trong module, không ở guard |
-| Idempotency Interceptor | Đọc `Idempotency-Key`, tra `idempotency_records`, trả lại response đã lưu cho request lặp | Bắt buộc cho tạo hold/đơn/thanh toán/hoàn tiền |
+| Middleware xác thực/phân quyền | Kiểm tra theo thứ tự Authentication → Permission → Scope ([role-overview §2.4](../05-roles-permissions/role-overview.md#24-thứ-tự-kiểm-tra-truy-cập)) | State guard và invariant nằm trong module, không ở guard |
+| Idempotency middleware | Đọc `Idempotency-Key`, tra `idempotency_records`, trả lại response đã lưu cho request lặp | Bắt buộc cho tạo hold/đơn/thanh toán/hoàn tiền |
 | Rate Limiter | Giới hạn theo user/IP, đặc biệt `POST` hold khi mở bán | Bộ đếm in-memory (1 node) hoặc Redis (nhiều node) |
 | WebSocket Gateway | Room theo `performanceId`; đẩy `seat.status_changed`, `queue.position_updated`, `hold.expiring` | Chỉ phát **sau** khi transaction commit (qua outbox relay) |
 | BookingModule | Sở hữu `performance_seats`, `seat_holds`, `orders`; thực thi INV-001, INV-009, INV-014 | Xem [concurrency-strategy.md](concurrency-strategy.md) |
@@ -180,7 +275,7 @@ flowchart LR
 
 | Schema | Ghi bởi | Đọc bởi | Quy tắc |
 |---|---|---|---|
-| Schema vận hành theo context (`identity`, `catalog`, `layout`, `booking`, `allocation`, `pricing`, `payment`, `ticketing`, `intelligence`, `recovery`) | Module sở hữu bảng (AP-01) | Module sở hữu + view chỉ-đọc | Phương án dự phòng nếu Prisma `multiSchema` không dùng được: một schema với tiền tố tên bảng (DB-OPEN-01, [database-overview §3](../09-database/database-overview.md)) |
+| Schema vận hành theo context (`identity`, `catalog`, `layout`, `booking`, `allocation`, `pricing`, `payment`, `ticketing`, `intelligence`, `recovery`) | Module sở hữu bảng (AP-01) | Module sở hữu + view chỉ-đọc | Phương án dự phòng nếu chưa tách schema theo context: một schema với tiền tố tên bảng (DB-OPEN-01, [database-overview §3](../09-database/database-overview.md)) |
 | `kernel` | Mọi module, chỉ INSERT qua service dùng chung | MOD-20 (đọc audit/event), outbox relay | `domain_events`, `outbox_messages`, `processed_events`, `audit_logs`, `idempotency_records` |
 | `ops` | MOD-14 | MOD-14 | Thông báo, feature flag, giới hạn hệ thống, cửa sổ bảo trì, jobs |
 | `sim` | MOD-19 qua DB role `vticket_sim` | MOD-19, MOD-16 (thử chính sách), Analyst | Không có quyền ghi schema vận hành (INV-012) |
@@ -192,7 +287,7 @@ Chi tiết bảng: [domain-model.md](domain-model.md), [database-overview.md](..
 
 | Component | Vai trò | Lưu ý kỹ thuật |
 |---|---|---|
-| SeatMapCanvas | Vẽ tới 50.000 ghế (mục tiêu PoC-03, chưa đo) bằng Canvas 2D, hit-test qua spatial index (quadtree), viewport culling ([spatial-indexing.md](../11-algorithms/spatial-indexing.md)) | Hình học cache theo `seatMapVersionId`; trạng thái ghế lấy từ snapshot + WS delta; khách thấy 4 nhóm trạng thái, role nội bộ thấy đủ 8 (D15) |
+| SeatMapCanvas | Vẽ tới 50.000 ghế (mục tiêu PoC-03, chưa đo) bằng Canvas 2D, hit-test qua spatial index (lưới đều, [spatial-indexing §4.4](../11-algorithms/spatial-indexing.md)), viewport culling ([spatial-indexing.md](../11-algorithms/spatial-indexing.md)) | Hình học cache theo `seatMapVersionId`; trạng thái ghế lấy từ snapshot + WS delta; khách thấy 4 nhóm trạng thái, role nội bộ thấy đủ 8 (D15) |
 | Seat Map Studio editor | Thiết kế sơ đồ (`/organizer/studio`) với undo/redo dạng Command | [design-patterns.md](../13-engineering/design-patterns.md) |
 | Query layer (TanStack Query) | Gọi REST, cache có TTL ngắn, invalidate khi nhận WS event | Không dùng cache này để quyết định ghế còn trống |
 | Store (Zustand) | Ghế đang chọn, hold hiện tại, đồng hồ đếm ngược 5 phút | Đồng hồ hiển thị theo `expiresAt` từ server, không tự tính |

@@ -36,7 +36,7 @@
    - bút toán: Nợ escrow suất diễn (2020) — hoặc Nợ phải trả BTC (2030) + chi phí (5010) nếu đã quyết toán — / Có tài khoản hoàn tiền chờ chi; cân bằng (INV-003);
    - cập nhật checkpoint + bộ đếm; outbox `payment.refund.approved`.
 4. **Thu hồi vé.** TKT tiêu thụ `payment.refund.approved` → vé `ISSUED → REVOKED` (`ticket.ticket.revoked`); vé đã thu hồi ở WF-GEN-023 → no-op.
-5. **Chi tiền.** Mỗi refund `APPROVED → PROCESSING`, gọi ví mô phỏng hoặc provider mô phỏng theo phương thức gốc (BR-PAY-014) với khóa idempotent = `refunds.id` → `SUCCEEDED` (`payment.refund.succeeded`) hoặc `FAILED` (`payment.refund.failed`).
+5. **Chi tiền.** Mỗi refund chỉ chuyển `APPROVED → PROCESSING` sau khi kiểm đủ bằng chứng từng item theo [WF16](wf16-order-cancellation-refund.md). Thiếu xác nhận thì cô lập refund đó để đối soát. Khi đủ điều kiện, gọi ví mô phỏng hoặc provider mô phỏng theo phương thức gốc (BR-PAY-014) với khóa idempotent = `refunds.id` → `SUCCEEDED` (`payment.refund.succeeded`) hoặc `FAILED` (`payment.refund.failed`).
 6. **Cập nhật đơn và ghế.** BKG tiêu thụ `payment.refund.succeeded` → đơn `REFUNDED` hoặc `PARTIALLY_REFUNDED` (BR-PAY-018); ghế `SOLD → AVAILABLE` hoặc `SOLD → BLOCKED (WITHHELD_AFTER_REFUND)` theo `event_policies.refund_returns_inventory`. Với suất `CANCELLED` không thể tạo hold mới nên cả hai đều an toàn.
 7. **Thử lại.** Refund `FAILED` thử lại tối đa 5 lần, backoff 1/2/4/8/16 phút (BR-PAY-025); hết lượt → ngoại lệ cho Accountant, cảnh báo Operator.
 8. **Tiến độ và kết thúc.** WebSocket `refund_batch.progress` cho SCR-PAY-008, dashboard SCR-PAY-020, tiến độ phía sự cố API-RCV-035 / SCR-RCV-013; lô `COMPLETED` hoặc `COMPLETED_WITH_ERRORS` (event nội bộ PAY `payment.refund_batch.completed`).
@@ -68,7 +68,7 @@ sequenceDiagram
         PAY->>PAY: TX refunds APPROVED, bút toán, checkpoint, outbox
         PAY-->>TKT: payment.refund.approved
         TKT->>TKT: Vé REVOKED
-        PAY->>SIM: Chi tiền, khóa idempotent refunds.id
+        PAY->>SIM: Sau khi xác nhận từng item, chi tiền, khóa idempotent refunds.id
         alt Thành công
             SIM-->>PAY: OK
             PAY-->>BKG: payment.refund.succeeded
@@ -86,7 +86,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["Refund APPROVED trong chunk"] --> B["PROCESSING, gọi provider với khóa refunds.id"]
+    A["Refund APPROVED đủ bằng chứng WF16 trong chunk"] --> B["PROCESSING, gọi provider với khóa refunds.id"]
     B --> C{"Kết quả"}
     C -- "Thành công" --> D["SUCCEEDED, payment.refund.succeeded"]
     C -- "Timeout không rõ" --> E["Hỏi trạng thái provider trước khi gửi lại"]
@@ -165,7 +165,7 @@ INV-002, INV-003, INV-004, INV-005, INV-013, INV-015 · SOD-01 · BR-PAY-004, BR
 ## 12. Quyết định mở
 
 - Lô nguồn `RECOVERY`: FEAT-PAY-007 yêu cầu `REFUND_BATCH` cho mọi lô, trong khi BR-RCV-039 đã đưa Accountant vào bước 2 của `RECOVERY_PLAN` khi số refund ≥ `recovery.bulk_refund_approval_min_count` — có thể duyệt hai lần cùng khoản tiền; cần PAY/RCV thống nhất (bỏ qua `REFUND_BATCH` khi `sourceRef` là plan đã `APPROVED`, hay giữ cả hai).
-- Thời điểm trả ghế sau hoàn tiền (bước 6) — DM-OPEN-02, quyết định D8/D17, còn mở.
+- Thời điểm trả ghế sau hoàn tiền (bước 6) — DM-OPEN-02, D8 đã chốt phương án A (21/12/2026): chỉ trả ghế sau `payment.refund.succeeded` của từng item, theo [WF16](wf16-order-cancellation-refund.md).
 
 ## Liên kết
 

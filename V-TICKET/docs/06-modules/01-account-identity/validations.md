@@ -1,6 +1,6 @@
 # Validations — MOD-01 ACC
 
-> Tầng: **FE** = Zod trên client (trải nghiệm, không tin cậy); **BE** = DTO validation (NestJS pipe, bắt buộc); **Business** = domain service; **DB** = constraint.
+> Tầng: **FE** = Zod trên client (trải nghiệm, không tin cậy); **BE** = DTO validation (middleware Express, bắt buộc); **Business** = domain service; **DB** = constraint.
 > Lỗi định dạng trả `422 ACC_VALIDATION_FAILED` với `errors: [{field, code, message}]`.
 
 ## 1. Đăng ký & hồ sơ

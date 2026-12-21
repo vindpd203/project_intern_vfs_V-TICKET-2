@@ -86,7 +86,7 @@ Pha 2 — **xếp chỗ trong vùng**: với mỗi vùng, gọi global-optimizat
 
 ### 4.3. ILP tham chiếu
 
-Mô hình §2 giải bằng CP-SAT offline trên instance $\le$ 500 ghế để đo optimality gap của 4.1/4.2 (như [global-optimization.md §4.2](global-optimization.md#42-ilp--cp-sat-tham-chiếu)).
+Mô hình §2 giải bằng CP-SAT offline trên instance $\le$ 500 ghế để đo optimality gap của 4.1/4.2 (gap cực tiểu $= (Z_H - Z^*)/\lvert Z^*\rvert \ge 0$, quy tắc tại [algorithm-overview.md §4](algorithm-overview.md#4-chỉ-số-dùng-chung); như [global-optimization.md §4.2](global-optimization.md#42-ilp--cp-sat-tham-chiếu)).
 
 ```text
 function planReallocation(affected, replacementPool, strategies, timeoutMs, seed):
@@ -139,7 +139,7 @@ thời gian tính, tỷ lệ chấp nhận dự kiến (từ dry-run).
 |---|---|
 | Dataset | `fx-venue-50k-grid` lấp đầy 90%; sự cố đóng khu sinh bằng seed: `fx-incident-500`, `fx-incident-1000`, `fx-incident-2500`, `fx-incident-5000` ghế bị ảnh hưởng; tỷ lệ ghế thay thế/ghế ảnh hưởng 0,5 / 1,0 / 2,0 ([benchmark-strategy.md §3](benchmark-strategy.md#3-dataset-chuẩn)) |
 | So sánh | Greedy theo nhóm · Hungarian (block cố định) · JV thưa (nhóm 1 người) · Min-cost flow hai pha · CP-SAT (chỉ $\le$ 500 ghế) — cho cả 5 chiến lược |
-| Metrics | Thời gian lập phương án p50/p95/p99; chỉ số §7; optimality gap trên instance nhỏ; bộ nhớ đỉnh; số vòng pha 2 |
+| Metrics | Thời gian lập phương án p50/p95/p99; chỉ số §7; optimality gap trên instance nhỏ (chỉ khi CP-SAT chứng minh tối ưu; timeout ghi "gap ≤ x so với cận"); bộ nhớ đỉnh; số vòng pha 2 |
 | Seeds | Seed set S10 (vị trí sự cố, cơ cấu nhóm) |
 | Kết quả | Chưa đo |
 

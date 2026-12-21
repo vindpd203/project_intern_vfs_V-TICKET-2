@@ -7,8 +7,8 @@
 flowchart LR
     ACC["MOD-01 ACC"] -->|"JWT, role assignment, engine phê duyệt"| MAP["MOD-03 MAP"]
     MAP -->|"approval request"| ACC
-    EVT["MOD-02 EVT"] -->|"venues, venue_gates, sức chứa, ticket_tiers, trạng thái performance"| MAP
-    MAP -->|"checkBindable, event published, yêu cầu thay đổi đã duyệt"| EVT
+    EVT["MOD-02 EVT"] -->|"snapshot do lớp điều phối truyền vào"| MAP
+    MAP -->|"cung cấp checkBindable, event published, yêu cầu thay đổi đã duyệt (EVT gọi/tiêu thụ; MAP không gọi EVT — L-08)"| EVT
     PRC["MOD-07 PRC"] -->|"bảng giá theo vùng giá (viewer, readiness)"| MAP
     MAP -->|"listSeats, mapSeatKeys"| BKG["MOD-04 BKG"]
     BKG -->|"trạng thái ghế (heatmap, impact)"| MAP
@@ -26,9 +26,9 @@ flowchart LR
 | Module | Dữ liệu/dịch vụ | Kiểu | Khi nào | Nếu lỗi |
 |---|---|---|---|---|
 | [MOD-01 ACC](../01-account-identity/README.md) | Xác thực JWT, role assignment scope Organization/Venue; **engine phê duyệt** (`approval_requests`, `subject_type=SEAT_MAP_CHANGE`) và event `identity.approval.approved/rejected/expired` | Sync (guard + service in-process) + Async | Mọi API trừ API-MAP-016; API-MAP-025/027 | 401/403; tạo yêu cầu thay đổi khi engine lỗi → 503, rollback |
-| [MOD-02 EVT](../02-event-management/README.md) | `venues` (thuộc tổ chức nào, sức chứa), `venue_gates` (mã cổng), `ticket_tiers` (ánh xạ hạng → tier khi kiểm tra sẵn sàng), policy `order.max_tickets` (viewer), danh sách performance dùng version + trạng thái | Sync (port in-process) | Tạo sơ đồ, gắn cổng (FEAT-MAP-028), kiểm tra sức chứa/sẵn sàng (FEAT-MAP-033), archive, API-MAP-016, API-MAP-018, API-MAP-025 | Archive/impact/yêu cầu thay đổi → 503 fail-closed; API-MAP-016 → 503; cổng không kiểm được → 503 `MAP_DEPENDENCY_UNAVAILABLE` |
+| [MOD-02 EVT](../02-event-management/README.md) | `venues` (thuộc tổ chức nào, sức chứa), `venue_gates` (mã cổng), `ticket_tiers` (ánh xạ hạng → tier khi kiểm tra sẵn sàng), policy `order.max_tickets` (viewer), danh sách performance dùng version + trạng thái | Snapshot đầu vào do lớp điều phối lấy qua port EVT, không có cạnh MAP → EVT | Tạo sơ đồ, gắn cổng (FEAT-MAP-028), kiểm tra sức chứa/sẵn sàng (FEAT-MAP-033), archive, API-MAP-016, API-MAP-018, API-MAP-025 | Archive/impact/yêu cầu thay đổi → 503 fail-closed; API-MAP-016 → 503; cổng không kiểm được → 503 `MAP_DEPENDENCY_UNAVAILABLE` |
 | [MOD-04 BKG](../04-booking-engine/README.md) | Trạng thái `performance_seats` (8 trạng thái) theo `map_seat_id`, số liệu hold/tranh chấp; snapshot + WS `seat.status_changed` cho viewer | Sync (port read-only) + WS ở client | Heatmap/dashboard, impact, yêu cầu thay đổi, viewer realtime | Heatmap: trả dữ liệu cũ + stale; impact: 503, không quyết định; viewer: khóa chọn ghế |
-| [MOD-07 PRC](../07-dynamic-pricing/README.md) | Bảng giá theo vùng giá/hạng của performance (giá tham khảo cho viewer); kiểm tra mọi vùng giá có giá | Sync (port read-only; client gọi API của MOD-07) | Viewer (FEAT-MAP-037), kiểm tra sẵn sàng (FEAT-MAP-033) | Viewer: ẩn giá, khóa lọc ngân sách; readiness: 503 `MAP_DEPENDENCY_UNAVAILABLE` (fail-closed) |
+| [MOD-07 PRC](../07-dynamic-pricing/README.md) | Bảng giá theo vùng giá/hạng của performance (giá tham khảo cho viewer); kiểm tra mọi vùng giá có giá | Snapshot do điều phối lấy từ PRC, viewer gọi API MOD-07 | Viewer (FEAT-MAP-037), kiểm tra sẵn sàng (FEAT-MAP-033) | Viewer: ẩn giá, khóa lọc ngân sách; readiness: 503 `MAP_DEPENDENCY_UNAVAILABLE` (fail-closed) |
 | [MOD-06 SSA](../06-smart-seat-allocation/README.md), [MOD-18 REC](../18-explainable-recommendation/README.md) | Phương án ghế đề xuất (danh sách `seat_key` + giải thích) | Client gọi API của module đó | Lớp đề xuất trên viewer (FEAT-MAP-039) | Ẩn lớp đề xuất; chọn ghế thủ công vẫn dùng được |
 | [MOD-14 OPS](../14-infrastructure-devops/README.md) | Outbox relay, body size limit, rate limit API công khai, metrics; Notification Center (thông báo yêu cầu thay đổi được duyệt/từ chối/hủy) | Hạ tầng + Async | Liên tục | Outbox chậm → event trễ, không mất (at-least-once); thông báo lỗi không ảnh hưởng trạng thái yêu cầu |
 
@@ -81,5 +81,5 @@ flowchart LR
 
 - MAP **không** ghi bảng của module khác; module khác **không** ghi `map_*` (domain-model §2).
 - Thuật toán MOD-06/15/17/18 là hàm thuần nhận layout qua port, không truy cập bảng MAP trực tiếp ([ADR-009](../../18-decisions/ADR-009-allocation-pure-library.md)).
-- Phụ thuộc vòng MAP ↔ EVT ↔ BKG chỉ qua interface port (đọc) và event; không gọi ghi chéo.
+- Điều phối lấy snapshot qua cổng owner, không để lõi MAP gọi EVT hoặc gọi lồng ngược. Xem [L-08](../module-dependencies.md).
 - Chức năng dùng chung (mục V đặc tả v2): Approval → engine MOD-01; Notification → MOD-14; Audit → kernel `audit_logs` qua `AuditService`, tra cứu/xuất → MOD-20; Reporting → MOD-11; Dashboard sơ đồ ghế → FEAT-MAP-022 của MAP.

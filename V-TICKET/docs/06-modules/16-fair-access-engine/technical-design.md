@@ -27,14 +27,14 @@ Khi mở bán, thứ tự "ai đến trước" bị chi phối bởi tốc độ
 
 ```mermaid
 flowchart TB
-    subgraph FAE["MOD-16 FAE (NestJS module)"]
+    subgraph FAE["MOD-16 FAE (Express module)"]
         API["Controllers REST"] --> APS["AccessPolicyService"]
         API --> LS["LotteryService"]
         API --> FS["FairnessService"]
         FACADE["FairAccessService (facade nội bộ)"] --> STR["fae-strategies (thuần)"]
         LS --> STR
         FACADE --> QS["QuotaService"]
-        APS --> REPO["Prisma repositories"]
+        APS --> REPO["Repository pg"]
         LS --> REPO
         QS --> REPO
         FACADE --> PLS["PurchaseLimitService"]

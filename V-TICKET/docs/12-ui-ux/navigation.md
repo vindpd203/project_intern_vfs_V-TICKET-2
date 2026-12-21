@@ -6,7 +6,7 @@
 
 ## 1. Khung điều hướng (PortalShell)
 
-Một SPA React duy nhất, code-splitting theo prefix portal, một phiên đăng nhập dùng chung (JWT access + refresh cookie httpOnly — ADR-011).
+Một SPA React duy nhất, code-splitting theo prefix portal, một phiên đăng nhập dùng chung (JWT access + refresh cookie httpOnly — ADR-011). Tổ chức mã `src/portals/<portal>` + `src/features/<context>`, phân loại state và API client: [frontend-architecture.md](frontend-architecture.md).
 
 | Vùng | Customer Portal, Staff Portal (mobile-first ≥ 360 px) | Organizer, Finance, Operations Center, Admin (desktop ≥ 1280 px) |
 |---|---|---|
@@ -89,7 +89,7 @@ Guard chạy theo thứ tự, dừng ở guard đầu tiên thất bại.
 | # | Guard | Áp dụng | Thất bại → |
 |---|---|---|---|
 | G0 | **Feature/phase** — module của màn hình đã bật (feature flag, SCR-OPS-007) | Mọi route | `FeatureUnavailableState` "Tính năng chưa mở trong giai đoạn này" (không 404) |
-| G1 | **Auth** — access token hợp lệ (tự refresh một lần) | Mọi route trừ công khai (`/`, `/events/**` chỉ xem, `/lotteries/:drawId/verify`, `/events/:eventId/fair-access-rules`, `/resale`, `/resale/listings/:listingId`, trang phòng chờ, trang xác thực, `/maintenance`) | `/login?returnUrl=<url hiện tại>` (SCR-ACC-002 — trang đăng nhập dùng chung cho cả 6 portal) |
+| G1 | **Auth** — access token hợp lệ (tự refresh một lần) | Mọi route trừ công khai (`/`, `/events/**` chỉ xem, `/lotteries/:drawId/verify`, `/events/:eventSlug/fair-access-rules`, `/resale`, `/resale/listings/:listingId`, trang phòng chờ, trang xác thực, `/maintenance`) | `/login?returnUrl=<url hiện tại>` (SCR-ACC-002 — trang đăng nhập dùng chung cho cả 6 portal) |
 | G2 | **Account state** — `mustResetPassword`, thiếu 2FA bắt buộc với role nội bộ, email chưa xác thực | Mọi route sau G1 | `/me/security` (SCR-ACC-007) hoặc `/verify-email` (SCR-ACC-003); giữ `returnUrl` |
 | G3 | **Portal role** — có ít nhất một role được phép vào màn hình | Theo cột Roles của SCR | `ForbiddenState` dùng chung ([design-system §5](design-system.md#5-trạng-thái-chung-dùng-cho-mọi-màn-hình)) — không redirect im lặng |
 | G4 | **Scope** — tài nguyên trong URL thuộc tổ chức/venue/performance của assignment | `/organizer/**`, `/staff/**`, `/finance/**` (Accountant cấp tổ chức), `/ops/**` với Analyst cấp tổ chức | 404 (không tiết lộ tài nguyên tồn tại ở tổ chức khác) |
@@ -100,7 +100,7 @@ Guard chạy theo thứ tự, dừng ở guard đầu tiên thất bại.
 
 | Route / màn hình | Điều kiện | Không thỏa → |
 |---|---|---|
-| Trang chọn ghế SCR-BKG-001 khi suất diễn bật phòng chờ | Có admission token hợp lệ (MOD-05) | `/events/:eventId/performances/:performanceId/queue` (SCR-WRM-001) |
+| Trang chọn ghế SCR-BKG-001 khi suất diễn bật phòng chờ | Có admission token hợp lệ (MOD-05) | `/events/:eventSlug/performances/:performanceId/queue` (SCR-WRM-001) |
 | SCR-WRM-002 | Entry `ADMITTED` | SCR-WRM-001 |
 | `/checkout/:holdId` (SCR-BKG-002) | Hold của chính người dùng, `ACTIVE` hoặc `PAYMENT_PENDING` | Hết hạn → modal SCR-BKG-005 rồi về trang chọn ghế giữ selection; hold của người khác → 404 |
 | `/checkout/:orderId/payment` (SCR-PAY-002) | Đơn `PENDING_PAYMENT` của chính người dùng | `PAID` → SCR-BKG-003; `EXPIRED`/`CANCELLED` → SCR-BKG-003 kèm thông điệp. Đơn tổng 0 đồng không qua trang này (D7) |
@@ -118,7 +118,7 @@ Chi tiết va chạm: [screen-inventory §6](screen-inventory.md#6-va-chạm-rou
 
 | ID | Quyết định | Đề xuất tạm |
 |---|---|---|
-| UI-OD-01 | Tham số sự kiện công khai: slug hay UUID | Slug `/events/:eventSlug/...`; redirect 301 từ URL dùng UUID |
+| UI-OD-01 | Chuẩn thiết kế đường dẫn sự kiện công khai | /events/:eventSlug, giữ performanceId. ID của API nội bộ không đổi |
 | UI-OD-02 | Route suất diễn phía Organizer lồng dưới sự kiện hay không | Lồng `/organizer/events/:eventId/performances/:performanceId/...`; route ngắn `/organizer/performances/:performanceId/...` redirect sang dạng lồng sau khi tra `eventId` |
 | UI-OD-25 | `/checkout/:x` mang `holdId` rồi `orderId` | Hai bước: `/checkout/:holdId` (giỏ, thông tin) → `/checkout/:orderId/payment` sau khi tạo đơn; `/checkout/resale/:transactionId` cho bán lại |
 
@@ -177,8 +177,8 @@ Breadcrumb dựng từ dữ liệu (tên sự kiện, mã sự cố), không t�
 | Email xác thực | `/verify-email?token=` | SCR-ACC-003 | Không cần đăng nhập | Thông điệp + "Gửi lại" |
 | Email đặt lại mật khẩu | `/reset-password?token=` | SCR-ACC-005 | Không cần | "Link đã hết hạn" + link SCR-ACC-004 |
 | Email lời mời tổ chức | `/invitations/:token` | SCR-ACC-013 | → đăng nhập/đăng ký, quay lại | Thông điệp, liên hệ người mời |
-| Chia sẻ sự kiện | `/events/:slug` | SCR-EVT-002 | Công khai | Sự kiện chưa `PUBLISHED` → 404 |
-| Khôi phục phòng chờ | `/events/:eventId/performances/:performanceId/queue` | SCR-WRM-001 | Xem được; nhận lượt cần đăng nhập | Entry hết hạn → "Xếp hàng lại" |
+| Chia sẻ sự kiện | `/events/:eventSlug` | SCR-EVT-002 | Công khai | Sự kiện chưa `PUBLISHED` → 404 |
+| Khôi phục phòng chờ | `/events/:eventSlug/performances/:performanceId/queue` | SCR-WRM-001 | Xem được; nhận lượt cần đăng nhập | Entry hết hạn → "Xếp hàng lại" |
 | Thông báo "Đơn của bạn" | `/me/orders/:orderId` | SCR-BKG-003 | → đăng nhập | Đơn không thuộc tài khoản → 404 |
 | Thông báo vé | `/me/tickets/:ticketId` | SCR-TKT-002 | → đăng nhập | Vé đã chuyển nhượng → "Vé đã được chuyển cho người khác" |
 | Thông báo offer phục hồi | `/me/recovery-offers/:offerId` | SCR-RCV-008 | → đăng nhập, quay lại đúng offer | Hiển thị kết quả hành động mặc định |
@@ -208,9 +208,15 @@ Các nhóm chức năng dùng chung của đặc tả v2 mục V ([spec-v2-mappi
 
 | ID | Nội dung |
 |---|---|
-| UI-OD-01 | Slug hay UUID cho route sự kiện công khai |
+| UI-OD-01 | Đã thống nhất tham số ở §4.2. Kiểm tra URL cũ trước khi bật redirect |
 | UI-OD-02 | Chuẩn hóa route suất diễn phía Organizer |
 | UI-OD-09 | Đưa tổ chức hoạt động vào URL (`/organizer/:orgSlug/...`) hay giữ trong client state |
 | UI-OD-10 | Một SPA cho cả 6 portal hay tách Staff Portal thành PWA riêng |
 | UI-OD-25 | Hai bước `/checkout/:holdId` → `/checkout/:orderId/payment` (định nghĩa tại [screen-inventory §6.3](screen-inventory.md#63-quyết-định-ui-còn-mở-từ-va-chạm)) |
 | UI-OD-29 | Ngưỡng hiển thị portal phụ trong `PortalSwitcher` (đề xuất ≥ 3 màn hình) — cần thử với người dùng nhiều role |
+
+### Kiểm thử đường dẫn công khai và trạng thái quay lại
+
+Vào /events/:eventSlug/performances/:performanceId/seats từ tìm kiếm, link chia sẻ hoặc sau đăng nhập. Phân giải slug theo catalog, kiểm tra suất thuộc sự kiện và tình trạng công khai trước khi gọi BKG theo ID. Nếu không khớp, hiển thị trang không tìm thấy và link về danh sách, không tải tồn kho khác. Nếu hỗ trợ URL cũ, chỉ redirect sau khi tìm thấy mapping duy nhất, giữ query hợp lệ và loại token. Không suy quyền từ URL. Route quản trị vẫn dùng ID.
+
+Khi quay lại từ hàng chờ hoặc refresh, đọc lại quyền vào, chủ hold và thời hạn server. Trả focus về tiêu đề trang hoặc ghế vừa chọn. Không tự tạo hold để phục hồi giao diện. Kiểm bằng bàn phím, Back và reload trên cả màn hình hẹp và rộng.

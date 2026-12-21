@@ -18,7 +18,7 @@
 
 | Thành phần | Quyết định | Trạng thái |
 |---|---|---|
-| Kiến trúc | Module `seat-map` trong Modular Monolith NestJS, port đọc cho module khác | [Đã chốt] ADR-001 |
+| Kiến trúc | Module `seat-map` trong Modular Monolith, port đọc cho module khác | [Đã chốt] ADR-001 |
 | Render | Canvas 2D, layer cache, LOD, viewport culling | [Đã chốt] ADR-006; ngưỡng hiệu năng chờ PoC-03 |
 | Mô hình phiên bản | Version DRAFT có thể sửa; PUBLISHED bất biến; clone = copy toàn bộ dòng | [Đã chốt] INV-008 (domain-model §3.3); cách lưu (copy vs delta) [Đề xuất] |
 | Lưu trữ | PostgreSQL bảng quan hệ `map_*` (không lưu blob JSON duy nhất) | [Đề xuất] — xem §4 |
@@ -82,7 +82,7 @@ flowchart TB
         VW --> SI
         VW --> RD
     end
-    subgraph BE["Backend module seat-map (NestJS)"]
+    subgraph BE["Backend module seat-map (Express)"]
         CTRL["Controllers REST"]
         APP["Application services: Command, Generate, Validate, Publish, Import, Impact, Template, Restore, Readiness, ChangeRequest"]
         REV["RevisionLog (append-only)"]
@@ -93,7 +93,7 @@ flowchart TB
         VAL["Validator: collision, rules"]
         GEN2["Thư viện sinh ghế (cùng mã)"]
         PORT["SeatMapQueryPort (API-MAP-019)"]
-        REPO["Prisma repositories"]
+        REPO["Repository pg"]
         CTRL --> APP --> DOM
         APP --> VAL
         APP --> GEN2

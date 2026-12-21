@@ -1,6 +1,6 @@
 # Code Quality — V-TICKET 2.0
 
-> Quality gate, ngưỡng đo, checklist review và CI checks. **Đề xuất** — áp dụng từ commit code đầu tiên. Chưa có CI chạy thật.
+> Quality gate, ngưỡng đo, checklist review và CI checks. **Đề xuất** — áp dụng từ commit code đầu tiên. Xem [các job đã chạy và phần còn thiếu](../16-devops/ci-cd.md).
 > 11 yếu tố chất lượng, chỉ số đo và quy trình 8 bước: báo cáo [Day 1 §4.3–4.6](../../../report/Day1_18_12_2026.md).
 > Với V-TICKET, **Correctness** (invariant INV-001..015) đứng trên mọi chỉ số khác.
 
@@ -9,16 +9,16 @@
 | # | Gate | Ngưỡng | Công cụ đề xuất | Áp dụng |
 |---|---|---|---|---|
 | G1 | Type check | 0 lỗi, `strict: true` | `tsc --noEmit` | BE, FE, allocation |
-| G2 | Lint | 0 error; warning không tăng so với `main` | ESLint + `@typescript-eslint` | BE, FE |
+| G2 | Lint | 0 error; warning không tăng so với `main` | ESLint + `@typescript-eslint` — **Current: chưa cài ở Backend**; CI mới có typecheck + test. Cài trước MOD-04 vì `no-floating-promises` là lưới chính chống nuốt lỗi | BE, FE |
 | G3 | Format | Không khác biệt | Prettier `--check` | Toàn bộ |
 | G4 | Unit test | 100% pass | Jest (FE có thể Vitest) | BE, FE |
 | G5 | Integration test | 100% pass | Jest + Testcontainers PostgreSQL | BE |
 | G6 | Coverage code mới | ≥ 80% dòng; `domain/` của BKG, PAY, TKT, RCV và thư viện allocation ≥ 90% nhánh | Jest coverage | BE |
-| G7 | Ranh giới module | 0 vi phạm import chéo vào nội bộ context khác; allocation không import `@nestjs/*`, `@prisma/*` | dependency-cruiser hoặc ESLint `no-restricted-imports` | BE |
-| G8 | Migration | `prisma migrate diff` khớp schema; migration không sửa file đã merge | Prisma CLI | BE |
+| G7 | Ranh giới module | 0 vi phạm import chéo vào nội bộ context khác; allocation không import `express`, `pg`, `zod` | dependency-cruiser hoặc ESLint `no-restricted-imports` | BE |
+| G8 | Migration | kiểm tra drift khớp schema; migration không sửa file đã merge | Công cụ migration chờ chọn | BE |
 | G9 | Dependency vulnerability | 0 high/critical chưa có ngoại lệ được ghi nhận | `npm audit` (hoặc tương đương) | BE, FE |
 | G10 | Secret scan | 0 phát hiện | gitleaks hoặc GitHub secret scanning | Toàn repo |
-| G11 | Build | Thành công | `nest build`, `vite build` | BE, FE |
+| G11 | Build | Thành công | `npm run build` (`tsc -p tsconfig.build.json`, BE — Current), `vite build` (FE) | BE, FE |
 | G12 | Concurrency suite | Pass (đánh dấu bắt buộc khi PR chạm `modules/booking`, `modules/payment`, `modules/ticketing`) | Jest + Testcontainers | BE |
 
 E2E (Playwright), k6 smoke và failure simulation chạy **nightly / trước release**, không chặn từng PR — [test-strategy §5](../14-testing/test-strategy.md).

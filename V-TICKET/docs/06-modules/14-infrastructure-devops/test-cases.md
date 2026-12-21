@@ -5,16 +5,16 @@
 
 | TC | Loại | Mô tả | Precondition | Bước | Kết quả mong đợi | Liên kết | Kết quả |
 |---|---|---|---|---|---|---|---|
-| TC-OPS-001 | Negative | Thiếu `DATABASE_URL` | Container `api` | Khởi động không có biến | Exit code 1; log chứa `DATABASE_URL`, không chứa giá trị biến khác | BR-OPS-001, AC-OPS-001 | Chưa thực thi |
-| TC-OPS-002 | Boundary | `JWT_ACCESS_SECRET` 31 và 32 ký tự | — | Khởi động hai lần | 31 → exit 1; 32 → khởi động | BR-OPS-001 | Chưa thực thi |
+| TC-OPS-001 | Negative | Thiếu `DATABASE_URL` | Container `api` | Khởi động không có biến | Exit code 1; log chứa `DATABASE_URL`, không chứa giá trị biến khác | BR-OPS-001, AC-OPS-001 | Đạt: `node dist/main.js` thiếu biến → exit 1, log `invalid_config` chỉ nêu tên; test/shared/config-and-logger.spec.ts (Jest cục bộ 21/12/2026, chưa chạy trên CI) |
+| TC-OPS-002 | Boundary | `JWT_PRIVATE_KEY` không phải PEM (backend dùng ES256 theo ADR-011, không có `JWT_ACCESS_SECRET`) | — | Khởi động với giá trị sai, rồi bỏ trống | Sai → exit 1, nêu tên biến; rỗng → sinh khóa tạm, cảnh báo | BR-OPS-001 | Đạt (Jest cục bộ 21/12/2026, chưa chạy trên CI) |
 | TC-OPS-003 | Negative | Commit chứa chuỗi giống secret | PR thử nghiệm | Push | gitleaks fail, PR bị chặn | BR-OPS-002, AC-OPS-003 | Chưa thực thi |
-| TC-OPS-004 | Business rule | Logger che PII/secret | Unit test logger | Log object có `email`, `password`, `authorization`, `refreshToken` | Các field hiển thị `***`; `userId` giữ nguyên | BR-OPS-015, AC-OPS-008 | Chưa thực thi |
+| TC-OPS-004 | Business rule | Logger che PII/secret | Unit test logger | Log object có `email`, `password`, `authorization`, `refreshToken` | Các field hiển thị `***`; `userId` giữ nguyên | BR-OPS-015, AC-OPS-008 | Đạt (Jest cục bộ 21/12/2026, chưa chạy trên CI) |
 | TC-OPS-005 | Integration | Promote cùng digest | Image SHA đã chạy staging | Deploy demo | Digest trên demo = digest staging | BR-OPS-004, AC-OPS-002 | Chưa thực thi |
 | TC-OPS-006 | Permission | Người kích hoạt tự duyệt deploy demo | GitHub Environment `demo` có required reviewer | A kích hoạt, A duyệt | Không được phép; B duyệt được | BR-OPS-005, AC-OPS-003 | Chưa thực thi |
-| TC-OPS-007 | Negative | Sửa migration đã merge | PR sửa file trong `prisma/migrations` có trên `main` | Chạy CI | Job migration check fail | BR-OPS-006, AC-OPS-004 | Chưa thực thi |
-| TC-OPS-008 | Negative | Drift schema | `schema.prisma` đổi mà không tạo migration | Chạy CI | `migrate diff` không rỗng → fail | BR-OPS-006 | Chưa thực thi |
+| TC-OPS-007 | Negative | Sửa migration đã merge | PR sửa file trong thư mục migration có trên `main` | Chạy CI | Job migration check fail | BR-OPS-006, AC-OPS-004 | Một phần: runner dừng khi checksum lệch (Jest cục bộ 21/12/2026, chưa chạy trên CI); bước CI chặn PR chưa chạy |
+| TC-OPS-008 | Negative | Drift schema | schema SQL đổi mà không tạo migration | Chạy CI | Schema dựng lại khác bản chuẩn → fail | BR-OPS-006 | Chưa thực thi |
 | TC-OPS-009 | Integration | Expand tương thích ngược | Release N đã expand | Chạy test suite của phiên bản N-1 trên schema N | Toàn bộ pass | BR-OPS-007, AC-OPS-004 | Chưa thực thi |
-| TC-OPS-010 | Integration | Readiness khi schema cũ | DB thiếu migration mới nhất | Gọi API-OPS-002 | 503 `OPS_DEPENDENCY_UNAVAILABLE` | BR-OPS-008, AC-OPS-011 | Chưa thực thi |
+| TC-OPS-010 | Integration | Readiness khi schema cũ | DB thiếu migration mới nhất | Gọi API-OPS-002 | 503 `OPS_DEPENDENCY_UNAVAILABLE` | BR-OPS-008, AC-OPS-011 | Đạt (Jest cục bộ 21/12/2026, chưa chạy trên CI) |
 | TC-OPS-011 | Concurrency | Cache sơ đồ cũ không làm bán trùng | Cache báo ghế `AVAILABLE` nhưng DB `HELD` | 2 khách giữ cùng ghế | Chỉ 1 hold thành công; khách kia nhận `BKG_SEAT_UNAVAILABLE` | BR-OPS-009, AC-OPS-005 | Chưa thực thi |
 | TC-OPS-012 | Recovery | Mất Redis giữa tải (chỉ khi ADR-008 chấp nhận Redis) | k6 đang giữ ghế | `docker stop redis` 60 giây | Không mất hold/đơn; số hold `ACTIVE` trong DB khớp log thành công | BR-OPS-010, AC-OPS-005 | Chưa thực thi |
 | TC-OPS-013 | Recovery | Outbox giao trùng | Relay bị kill sau khi handler chạy, trước khi `published_at` | Khởi động lại relay | `booking.order.paid` giao 2 lần, vé phát hành đúng 1 lần | BR-OPS-011, AC-OPS-006 | Chưa thực thi |
@@ -22,16 +22,16 @@
 | TC-OPS-015 | Positive | Job vào DEAD | Handler luôn lỗi, `max_attempts=5` | Enqueue | Sau 5 lần → `DEAD`, phát `ops.job.dead_lettered`, metric `vticket_job_dead_total` +1 | BR-OPS-013, AC-OPS-007 | Chưa thực thi |
 | TC-OPS-016 | Negative | Retry job `SUCCEEDED` | Operator có PERM-OPS-003 | POST API-OPS-007 | 409 `OPS_JOB_NOT_RETRYABLE` | BR-OPS-013, AC-OPS-016 | Chưa thực thi |
 | TC-OPS-017 | Permission | Retry không có quyền | User Admin (không có PERM-OPS-003) | POST API-OPS-007 | 403; không có thay đổi trạng thái | PERM-OPS-003, AC-OPS-016 | Chưa thực thi |
-| TC-OPS-018 | Concurrency | Cron singleton | 3 replica worker | Chạy 10 tick | Mỗi tick đúng 1 lần chạy | BR-OPS-014, AC-OPS-007 | Chưa thực thi |
+| TC-OPS-018 | Concurrency | Cron singleton | 3 replica chạy job (`api`; `worker` nếu đã tách — ADR-018 Proposed) | Chạy 10 tick | Mỗi tick đúng 1 lần chạy | BR-OPS-014, AC-OPS-007 | Chưa thực thi |
 | TC-OPS-019 | Integration | Correlation id xuyên suốt | Stack đầy đủ | Thanh toán mô phỏng thành công | Log HTTP, relay, job `ticket.issue` có cùng `correlationId` | BR-OPS-015, AC-OPS-008 | Chưa thực thi |
-| TC-OPS-020 | Integration | Trace nối bất đồng bộ | Tracing bật | Giữ ghế → thanh toán | Một trace có span HTTP, Prisma, relay, job (liên kết qua `traceparent`) | FEAT-OPS-010, AC-OPS-010 | Chưa thực thi |
-| TC-OPS-021 | Negative | Live/ready khi DB down | `docker stop postgres` | Gọi API-OPS-001, API-OPS-002 | live 200, ready 503 | BR-OPS-016, AC-OPS-011 | Chưa thực thi |
+| TC-OPS-020 | Integration | Trace nối bất đồng bộ | Tracing bật | Giữ ghế → thanh toán | Một trace có span HTTP, pg, relay, job (liên kết qua `traceparent`) | FEAT-OPS-010, AC-OPS-010 | Chưa thực thi |
+| TC-OPS-021 | Negative | Live/ready khi DB down | `docker stop postgres` | Gọi API-OPS-001, API-OPS-002 | live 200, ready 503 | BR-OPS-016, AC-OPS-011 | Đạt: Jest với DB không kết nối được; Compose cục bộ `docker compose stop postgres` → ready 503, live 200 (21/12/2026) |
 | TC-OPS-022 | Business rule | Cảnh báo vi phạm invariant | File test `promtool` | Series `vticket_invariant_violations_total` tăng 1 | Alert `InvariantViolation` severity P1 trong ≤ 1 phút | BR-OPS-017, AC-OPS-012 | Chưa thực thi |
 | TC-OPS-023 | Business rule | Rule hold success rate + inhibition | File test `promtool` | Hold success rate < 80 % 5 phút cùng lúc `DbDown` | Chỉ `DbDown` gửi; cảnh báo latency bị ức chế | BR-OPS-017, AC-OPS-018 | Chưa thực thi |
 | TC-OPS-024 | Recovery | Diễn tập PITR | Backup demo `COMPLETED` | Restore vào instance mới tới T; chạy truy vấn invariant | 0 vi phạm INV-001..005, INV-013; RTO đo được ghi lại | BR-OPS-018, BR-OPS-019, AC-OPS-013, AC-OPS-014 | Chưa thực thi |
 | TC-OPS-025 | Negative | Restore đè instance đang chạy | Runbook script | Chạy restore với đích = instance demo hiện tại | Script từ chối | BR-OPS-019, AC-OPS-014 | Chưa thực thi |
 | TC-OPS-026 | Integration | Restart replica không làm mất hold | Hold `ACTIVE` còn 4 phút | Restart toàn bộ `api` | Hold vẫn `ACTIVE` với `expires_at` không đổi; hết hạn đúng theo DB `now()` | BR-OPS-020, AC-OPS-015 | Chưa thực thi |
-| TC-OPS-027 | Recovery | Worker bị kill giữa job | Job `booking.expire-holds` đang `RUNNING` | `docker kill worker` | Sau lease, job chạy lại và hold hết hạn đúng một lần | EC-OPS-001, AC-OPS-007 | Chưa thực thi |
+| TC-OPS-027 | Recovery | Process chạy job bị kill giữa job | Job `booking.expire-holds` đang `RUNNING` | `docker kill` container chạy job (`api`; `worker` nếu đã tách) | Sau lease, job chạy lại và hold hết hạn đúng một lần | EC-OPS-001, AC-OPS-007 | Chưa thực thi |
 | TC-OPS-028 | Negative | k6 nhắm host ngoài allowlist | `BASE_URL` = host demo | Chạy script k6 | Script dừng trước khi gửi request | BR-OPS-023 | Chưa thực thi |
 | TC-OPS-029 | Negative | Metric có label cardinality cao | Code thêm label `userId` | Chạy lint metric | Fail | BR-OPS-022, AC-OPS-009 | Chưa thực thi |
 | TC-OPS-030 | Positive | Image chạy non-root, có HEALTHCHECK | Image build | `docker inspect` | `User` ≠ root; có `Healthcheck` | FEAT-OPS-002, AC-OPS-002 | Chưa thực thi |
@@ -39,7 +39,7 @@
 | TC-OPS-032 | Negative | Seed perf-lab vào DB demo | `SEED_PROFILE=perf-50k`, `APP_ENV=demo` | Chạy seed | Từ chối, exit 1 | BR-OPS-003, AC-OPS-001 | Chưa thực thi |
 | TC-OPS-033 | Permission | Role app không sửa được dữ liệu append-only | Kết nối bằng `vticket_app` | `UPDATE audit_logs`, `DELETE FROM domain_events`, `UPDATE ledger_postings` | `permission denied` cả ba | BR-OPS-021, AC-OPS-004 | Chưa thực thi |
 | TC-OPS-034 | Performance | Hành vi khi cạn pool | perf-lab, `DB_POOL_SIZE` nhỏ | k6 spike giữ ghế | Request quá timeout pool nhận 503 + `Retry-After`; không có lỗi 500; không bán trùng | EC-OPS-006, AC-OPS-015 | Chưa thực thi |
-| TC-OPS-035 | Integration | Cảnh báo outbox lag | Relay bị dừng | Tạo 100 hold | `outbox_lag_seconds` tăng; alert `OutboxLagHigh` kích hoạt sau ngưỡng; SCR-OPS-001 hiển thị DEGRADED | EC-OPS-005, AC-OPS-006, AC-OPS-017 | Chưa thực thi |
+| TC-OPS-035 | Integration | Cảnh báo outbox lag | Relay bị dừng | Tạo 100 hold | Với promtool và kênh thử, lag đúng 10s chưa báo, 20s có OutboxLagWarning trong 60s. Trên 30s liên tục 5 phút có thêm OutboxLagHigh trừ khi DbDown ức chế mức này. Đo cả mốc nhận, kiểm SCR-OPS-001 DEGRADED và thử hết lag | EC-OPS-005, AC-OPS-006, AC-OPS-017 | Chưa thực thi |
 | TC-OPS-036 | Integration | WS fan-out nhiều replica | 3 replica `api` | Khách A (replica 1) giữ ghế | Khách B (replica 3) nhận `seat.status_changed` | FEAT-OPS-015, AC-OPS-015 | Chưa thực thi |
 | TC-OPS-037 | Positive (UI) | Ops Center hiển thị job DEAD và retry | Playwright, Operator | Mở SCR-OPS-002 → SCR-OPS-003 → Retry | Dialog bắt buộc lý do; sau retry trạng thái `QUEUED` | AC-OPS-016, AC-OPS-017 | Chưa thực thi |
 | TC-OPS-038 | Negative | Endpoint nội bộ bị chặn ở edge | Stack sau reverse proxy | Gọi `/metrics`, `/api/v1/health/ready` qua cổng 443 công khai | 404 cả hai | BR-OPS-024, AC-OPS-019 | Chưa thực thi |
@@ -83,5 +83,25 @@
 | TC-OPS-076 | Integration | Rotate khóa ký với `kid` | Token ký bằng `kid` cũ còn hạn | Chuyển khóa ký sang `kid` mới | Token cũ xác minh được tới khi hết hạn; token mới mang `kid` mới | BR-OPS-040, AC-OPS-033 | Chưa thực thi |
 | TC-OPS-077 | Negative | Index thiếu `CONCURRENTLY` trên bảng nóng | Migration `CREATE INDEX ... ON performance_seats` | Chạy CI lint migration | Fail kèm hướng dẫn | BR-OPS-026, AC-OPS-034 | Chưa thực thi |
 | TC-OPS-078 | Recovery | Manifest và object lock của backup | Backup set mới trên bucket `backup` có object lock | Đọc manifest; xóa object bằng credential `infra-admin`; restore bản cũ | Manifest có `schemaVersion`, `appSha`; xóa bị từ chối; script chọn image `appSha` | BR-OPS-041, AC-OPS-035, EC-OPS-028 | Chưa thực thi |
-| TC-OPS-079 | Negative | Kênh mô phỏng không gửi ra ngoài | Container `worker` chặn egress ngoài mạng Compose | Gửi email, SMS, push cho 10 notification | Mọi thông điệp xuất hiện trong sink; không có kết nối ra ngoài bị ghi nhận | BR-OPS-038, AC-OPS-029 | Chưa thực thi |
+| TC-OPS-079 | Negative | Kênh mô phỏng không gửi ra ngoài | Container chạy job (`api`; `worker` nếu đã tách) chặn egress ngoài mạng Compose | Gửi email, SMS, push cho 10 notification | Mọi thông điệp xuất hiện trong sink; không có kết nối ra ngoài bị ghi nhận | BR-OPS-038, AC-OPS-029 | Chưa thực thi |
 | TC-OPS-080 | Business rule | Xóa dữ liệu thông báo khi người dùng bị xóa | User có notification và delivery email | Phát `identity.user.deleted` | Notification và delivery của user bị xóa; job gửi gặp delivery đã xóa thì bỏ qua, không lỗi | BR-OPS-037, AC-OPS-032, EC-OPS-030 | Chưa thực thi |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-011 | NFR-014 | Khôi phục bản sao PostgreSQL cô lập có mốc ghi liên tục | Demo theo BR-OPS-018/033, mục tiêu đề xuất RPO ≤ 900s, RTO ≤ 3.600s. Thử đúng ngưỡng và vượt 1s từng chỉ số, kiểm tra lại sổ cái và vé. Restore thành công vẫn trượt mục tiêu nếu vượt ngưỡng | Planned |
+| TC-GEN-014 | NFR-020, NFR-049 | Giao lặp sự kiện, dừng worker thông báo giữa chừng, mô phỏng adapter lỗi tạm và vĩnh viễn | Một thông báo mỗi bộ event, người nhận, template. Khi bình thường p95 tiêu thụ ≤ 2 s, hiển thị ≤ 5 s. Sau backoff + 5 phút mọi delivery kết thúc, mỗi FAILED có đúng một event lỗi | Planned |
+| TC-GEN-017 | NFR-023, SEC-029 | Chạy SAST và quét dependency cho PR và bản release | Lưu báo cáo theo SHA, chặn phát hành khi còn High hoặc Critical | Planned |
+| TC-GEN-018 | NFR-025, SEC-024, SEC-025 | Kiểm tra cấu hình triển khai ngoài local, báo cáo phát hiện secret và log smoke cả khi thành công lẫn lỗi sau login theo [CI/CD](../../16-devops/ci-cd.md) | TLS từ 1.2, khóa ngoài repo, bí mật TOTP mã hóa, không ghi giá trị nhạy cảm trong log | Planned |
+| TC-GEN-021 | NFR-030, NFR-031, SEC-028 | Bơm lỗi 5xx trên 1%, lag trên 10 s, hold quá hạn và sự kiện reuse trong môi trường thử | Log JSON có correlationId, bảng RED và chỉ số hold có số liệu, cảnh báo vận hành trong 60 s, sự kiện reuse tới kênh bảo mật | Planned |
+| TC-GEN-022 | NFR-032, NFR-033, NFR-034 | Chạy luồng khách, nhận đề nghị đổi ghế và quét vé Staff ở 360 px, bàn phím, trình đọc màn hình và axe | Có lựa chọn ghế thay Canvas, kiểm AA thủ công, checkout luôn có đồng hồ, lỗi tiếng Việt, quét một tay có kết quả ≤ 1 s | Planned |
+| TC-GEN-023 | NFR-035, NFR-036 | Chạy kiểm tra import và SQL liên module, lint, format và coverage | Không truy cập bảng trái phạm vi, lint và format đạt, domain và allocation mỗi phần ≥ 80% | Planned |
+| TC-GEN-024 | NFR-037, NFR-038 | Đối chiếu thay đổi kiến trúc với ADR, so các mã INV và BR đang hiệu lực với test-cases | Mỗi quyết định có hồ sơ, thay đổi có tài liệu tương ứng và mỗi quy tắc có ít nhất một TC trực tiếp | Planned |
+| TC-GEN-025 | NFR-039 | Chạy lặp bộ tích hợp và đồng thời với Testcontainers sạch, cố định seed | Cùng kết quả mỗi lần, không bỏ qua lỗi bằng retry | Planned |
+| TC-GEN-026 | NFR-040, NFR-041 | Trên máy mới đủ điều kiện README, dựng stack Compose không có tài khoản cloud | Trong 15 phút healthcheck xanh và smoke thành công, không cần dịch vụ độc quyền | Planned |
+| TC-GEN-029 | NFR-048 | Đo từng portal trên build production, Customer và Staff 360 px, bốn portal còn lại 1280 px | Bundle tách theo route, LCP p75 ≤ 2,5 s, INP p75 ≤ 200 ms, Studio dùng được ở 1280×720 | Planned |
+| TC-GEN-036 | SEC-021, SEC-022 | Gửi body có trường ngoài schema, kiểm tra câu SQL và phản hồi lỗi thử | Từ chối trường lạ, SQL tham số hóa, problem+json không có stack hay secret | Planned |
+| TC-GEN-039 | SEC-030 | Đọc header trên bản staging HTTPS | Có CSP, HSTS và nosniff theo chính sách đã cấu hình | Planned |

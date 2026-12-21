@@ -70,7 +70,7 @@ Phục vụ nhóm theo thứ tự (FIFO hoặc thứ tự MOD-16), mỗi nhóm l
 
 Giải mô hình §2 bằng **OR-Tools CP-SAT** (Python) trên instance đã cắt tỉa. Vai trò:
 
-- **Offline**: tính nghiệm tối ưu/biên trên cho dataset benchmark → đo optimality gap của 4.1.
+- **Offline**: tính nghiệm tối ưu/biên trên cho dataset benchmark → đo optimality gap của 4.1 (hướng và quy tắc: [algorithm-overview.md §4](algorithm-overview.md#4-chỉ-số-dùng-chung); kết quả timeout không ghi là tối ưu).
 - **Online (tùy chọn, sau Phase 3)**: chỉ khi PoC-05 chứng minh thời gian giải nằm trong ngân sách; mặc định Phase 3 chạy 4.1 trong TypeScript. Trước PoC-05, chiến lược Python (`ILP_CPSAT`, `CP_SAT_INTERVAL`, `PARETO_EPSILON`) chỉ chạy ở dry-run (BR-GSO-039).
 
 ### 4.3. Timeout + fallback
@@ -104,7 +104,7 @@ function optimizeBatch(snapshot, groups, objective, timeoutMs, seed):
 ## 6. Chỉ số
 
 Allocation latency, occupancy rate, orphan seat rate, group satisfaction rate, revenue — định nghĩa tại
-[algorithm-overview.md §4](algorithm-overview.md#4-chỉ-số-dùng-chung); thêm: **served-seat ratio** $\sum k_g x / \sum k_g$, **optimality gap** so với CP-SAT,
+[algorithm-overview.md §4](algorithm-overview.md#4-chỉ-số-dùng-chung); thêm: **served-seat ratio** $\sum k_g x / \sum k_g$, **optimality gap** không âm so với CP-SAT (cực đại: $(Z^* - Z_H)/\lvert Z^*\rvert$; $Z^* = 0$ báo gap tuyệt đối; chỉ có cận thì ghi "gap ≤ x so với cận"),
 **fairness violation count** (số cặp vi phạm C5).
 
 ## 7. Trade-offs
@@ -112,7 +112,7 @@ Allocation latency, occupancy rate, orphan seat rate, group satisfaction rate, r
 - Lô lớn → chất lượng cao hơn nhưng khách chờ lâu hơn (latency = thời gian gom + thời gian giải). Cửa sổ lô là tham số cấu hình theo suất diễn.
 - Lexicographic dễ giải thích cho Organizer; weighted linh hoạt hơn nhưng khó giải thích vì sao một nhóm bị bỏ.
 - Phân bổ lô chiếm ghế bằng hold `ALLOCATION`: nếu khách không thanh toán trong TTL, ghế trả lại — tối ưu toàn cục có thể bị phá vỡ một phần; chấp nhận, chạy lại ở lô sau.
-- CP-SAT cho chất lượng tốt nhất nhưng là phụ thuộc Python ngoài tiến trình NestJS → chỉ dùng offline/dry-run trong Phase 3 (giảm rủi ro R05).
+- CP-SAT cho chất lượng tốt nhất nhưng là phụ thuộc Python ngoài tiến trình Express → chỉ dùng offline/dry-run trong Phase 3 (giảm rủi ro R05).
 
 ## 8. Edge Cases
 
@@ -149,3 +149,7 @@ Allocation latency, occupancy rate, orphan seat rate, group satisfaction rate, r
 | Metrics | Allocation latency p50/p95/p99, occupancy, orphan seat rate, group satisfaction rate, revenue, served-seat ratio, optimality gap (trên instance CP-SAT chứng minh tối ưu), tỷ lệ timeout/fallback |
 | Seeds | Seed set S10 cho cả sinh dataset và local search; CP-SAT đặt `random_seed` + `num_workers = 1` khi cần tái lập tuyệt đối |
 | Kết quả | Chưa đo |
+
+## Giới hạn khi diễn giải cận
+
+Áp dụng [GSO §6](../06-modules/15-global-seat-optimization/algorithms.md) khi báo cáo gap. Chỉ so cận và điểm tuyến tính tính trên cùng tập ứng viên, cùng ràng buộc, hệ số nguyên và scale. F đánh giá lại theo số nhóm phục vụ, không dùng để trừ khỏi cận CP-SAT.

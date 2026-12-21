@@ -7,9 +7,9 @@
 
 | SCR | Tên | Portal | Route | Roles | API |
 |---|---|---|---|---|---|
-| SCR-REC-001 | Panel "Ghế gợi ý cho bạn" | Customer Portal | `/events/:eventId/performances/:performanceId/seats` (panel trong trang chọn ghế) | Customer, Guest | API-REC-004, 005, 006, 009, 010, 019; WS |
+| SCR-REC-001 | Panel "Ghế gợi ý cho bạn" | Customer Portal | `/events/:eventSlug/performances/:performanceId/seats` (panel trong trang chọn ghế) | Customer, Guest | API-REC-004, 005, 006, 009, 010, 019; WS |
 | SCR-REC-002 | Drawer "Vì sao gợi ý?" | Customer Portal | Cùng route, `?option=:optionId` | Customer, Guest | API-REC-007 |
-| SCR-REC-003 | So sánh phương án | Customer Portal | `/events/:eventId/performances/:performanceId/seats/recommendations/compare?options=a,b,c` | Customer, Guest | API-REC-008, 009, 019 |
+| SCR-REC-003 | So sánh phương án | Customer Portal | `/events/:eventSlug/performances/:performanceId/seats/recommendations/compare?options=a,b,c` | Customer, Guest | API-REC-008, 009, 019 |
 | SCR-REC-004 | Sở thích chỗ ngồi | Customer Portal | `/me/preferences/seating` (tab "Lịch sử gợi ý") | Customer | API-REC-001, 002, 003, 010, 018 |
 | SCR-REC-005 | Preset trọng số | Operations Center (Analyst); Organizer Portal; Admin Portal | `/ops/analytics/recommendations/presets` (thay `/analytics/recommendation/presets` đã bỏ); duyệt: `/organizer/settings/recommendation-presets`, `/admin/settings/recommendation-presets` (quyết định duyệt ghi vào engine phê duyệt MOD-01) | Analyst; Organizer; Super Admin | API-REC-010–013 |
 | SCR-REC-006 | Hiệu quả gợi ý | Operations Center; Organizer Portal | `/ops/analytics/recommendations/insights` (thay `/analytics/recommendation/insights` đã bỏ); Organizer: `/organizer/events/:eventId/recommendations/insights` | Analyst, Operator; Organizer | API-REC-014, 015, 016 |
@@ -41,7 +41,7 @@
 ### SCR-REC-003 — So sánh
 | Mục | Nội dung |
 |---|---|
-| Route | `/events/:eventId/performances/:performanceId/seats/recommendations/compare?options=a,b,c` — **tách khỏi** `/…/seats/compare` của SCR-SSA-003 (quyết định 20/12/2026, xử lý va chạm route, xem [screen-inventory §6.1](../../12-ui-ux/screen-inventory.md#61-route-trùng-chính-xác)): SCR-SSA-003 so sánh phương án của request MOD-06 (`requestId`), SCR-REC-003 so sánh phương án gợi ý có giải thích của MOD-18 (`options`, dùng được cho Guest). Việc gộp hai panel gợi ý vẫn là quyết định mở UI-OD-11 |
+| Route | `/events/:eventSlug/performances/:performanceId/seats/recommendations/compare?options=a,b,c` — **tách khỏi** `/…/seats/compare` của SCR-SSA-003 (quyết định 20/12/2026, xử lý va chạm route, xem [screen-inventory §6.1](../../12-ui-ux/screen-inventory.md#61-route-trùng-chính-xác)): SCR-SSA-003 so sánh phương án của request MOD-06 (`requestId`), SCR-REC-003 so sánh phương án gợi ý có giải thích của MOD-18 (`options`, dùng được cho Guest). Việc gộp hai panel gợi ý vẫn là quyết định mở UI-OD-11 |
 | Layout | 2–4 cột phương án; hàng: mini-map vị trí (khu, hàng, nhãn ghế), tổng giá, điểm, khoảng cách tới sân khấu (m), độ lệch góc (°), ghế lẻ phát sinh, 6 tiêu chí (ô tô đậm ô tốt nhất mỗi hàng), "Ưu điểm" / "Nhược điểm" mỗi cột, câu tóm tắt chênh lệch; nút "Chọn phương án này" mỗi cột. Khối "Điều chỉnh ưu tiên" (6 thanh trượt; Guest: chọn preset) + nút "Tính lại" (API-REC-019) giữ các cột đang so sánh, hiển thị mũi tên lên/xuống hạng |
 | Responsive | Mobile: cuộn ngang, cột tiêu chí cố định |
 | States | Cột stale mờ + nhãn (cả sau khi tính lại — EC-REC-020); 422 → quay lại panel với thông báo "Chọn 2–4 phương án"; đang tính lại: skeleton trong từng cột |
@@ -81,7 +81,7 @@
 | Validation | Bước tăng 1–3; hai nhóm tổng bằng số người; tối đa 5 suất |
 | Responsive | Desktop: drawer phải 420 px; mobile: bottom sheet toàn màn |
 | Accessibility | Thẻ kịch bản là nhóm radio; kết quả đọc bằng `aria-live="polite"` |
-| Navigation | "Đi tới suất diễn" → `/events/:eventId/performances/:otherPerformanceId/seats` (qua phòng chờ MOD-05 nếu bật) |
+| Navigation | "Đi tới suất diễn" → `/events/:eventSlug/performances/:otherPerformanceId/seats` (qua phòng chờ MOD-05 nếu bật) |
 
 ### SCR-REC-009 — Nhật ký giải thích (Analyst/Organizer)
 | Mục | Nội dung |

@@ -1,6 +1,6 @@
 # Test Cases — MOD-08 Wallet & Payment (PAY)
 
-> **Dự kiến — chưa thực thi.** TC-PAY-001..062 từ vòng 1; TC-PAY-063..119 bổ sung theo đặc tả v2. Cột "Kết quả" để trống cho tới khi có bằng chứng chạy thật. Công cụ: Jest (unit), Jest + Testcontainers PostgreSQL (integration/concurrency), Playwright (E2E), k6 (performance, qua MOD-13).
+> **Dự kiến — chưa thực thi.** TC-PAY-001..062 từ vòng 1; TC-PAY-063..120 bổ sung theo đặc tả v2. Cột "Kết quả" để trống cho tới khi có bằng chứng chạy thật. Công cụ: Jest (unit), Jest + Testcontainers PostgreSQL (integration/concurrency), Playwright (E2E), k6 (performance, qua MOD-13).
 > Mọi test integration kết thúc bằng kiểm tra trial balance = 0 (Σ Nợ = Σ Có).
 
 ## Thống kê
@@ -12,11 +12,11 @@
 | Boundary | 10 |
 | Permission | 10 |
 | Business rule | 23 |
-| Integration | 11 |
+| Integration | 12 |
 | Concurrency | 10 |
 | Recovery | 10 |
 | Performance | 2 |
-| **Tổng** | **119** |
+| **Tổng** | **120** |
 
 ## Danh sách
 
@@ -46,7 +46,7 @@
 | TC-PAY-022 | Negative | Fee policy hồi tố | Super Admin | PUT fee-policy effectiveFrom = now − 1 phút | 422 `PAY_FEE_POLICY_RETROACTIVE` | BR-PAY-019 | |
 | TC-PAY-023 | Negative | Accountant từ chối refund | Refund PENDING_APPROVAL | Reject với lý do | REJECTED; không entry; vé vẫn ISSUED; event `payment.refund.rejected` | FEAT-PAY-005 | |
 | TC-PAY-024 | Boundary | Biên hạn mức nạp | — | Nạp 9.999 / 10.000 / 50.000.000 / 50.000.001 | Lỗi / OK / OK / Lỗi | BR-PAY-011, AC-PAY-002 | |
-| TC-PAY-025 | Boundary | Biên thời gian còn lại của hold | Đồng hồ giả lập | Thanh toán khi còn 10 s và 9 s | 10 s: OK; 9 s: 409 `PAY_HOLD_TOO_CLOSE_TO_EXPIRY` | BR-PAY-008, AC-PAY-006 | |
+| TC-PAY-025 | Boundary | Hold hết hạn tại `beginPayment` (Proposed, ADR-017) | Đồng hồ giả lập; đơn đã qua checkout | `beginPayment` khi `decision_at < expires_at` và khi `decision_at ≥ expires_at`. Biên 15/14 s kiểm ở BKG checkout (TC-BKG-025; API-BKG-029) | Còn hạn: OK; hết hạn: 409 `PAY_ORDER_NOT_PAYABLE` (từ `BKG_HOLD_EXPIRED`), payment `CANCELLED` | BR-PAY-008, AC-PAY-006 | |
 | TC-PAY-026 | Boundary | Biên grace period | Payment PENDING, hold PAYMENT_PENDING | Callback tại `expires_at + 120 s` và `+121 s` | 120 s: đơn PAID; 121 s: late success → refund | BR-PAY-009, BR-PAY-010 | |
 | TC-PAY-027 | Boundary | Biên ngưỡng duyệt | Ngưỡng 2.000.000 | Khách yêu cầu hoàn 2.000.000 và 2.000.001 | Tự duyệt / PENDING_APPROVAL | BR-PAY-015, AC-PAY-011 | |
 | TC-PAY-028 | Boundary | Biên kích thước batch MANUAL | — | 10.000 orderIds; 10.001 orderIds | 201 / 422 `PAY_BATCH_TOO_LARGE` | FEAT-PAY-007 | |
@@ -98,16 +98,16 @@
 | TC-PAY-074 | Negative | Phương thức không khớp tổng | Đơn tổng 50.000; đơn tổng 0 | `VOUCHER_ONLY` (Deprecated) cho đơn 50.000; `WALLET` cho đơn 0 | 422 `PAY_PAYMENT_METHOD_NOT_ALLOWED` cả hai | BR-PAY-040, AC-PAY-038 | |
 | TC-PAY-075 | Positive | Tạo rồi xác nhận yêu cầu ví | Ví 1.000.000; đơn 600.000 | POST payment `confirm=false` → POST confirm | Sau tạo: `PENDING`, ghế `PAYMENT_PENDING`, entry `WALLET_HOLD`; sau xác nhận: entry `PAYMENT_WALLET_CAPTURE` Nợ 2011 / Có 2020, `SUCCEEDED`, hold `CAPTURED` | FEAT-PAY-017, BR-PAY-053, AC-PAY-039 | |
 | TC-PAY-076 | Boundary | Giới hạn refresh trạng thái | Payment sandbox `PENDING`, provider `SUCCEEDED` | GET status `refresh=true` tại t=0 và t=3 s | t=0: gọi `getStatus`, chốt `SUCCEEDED`; t=3 s: không gọi provider (đếm lời gọi adapter = 1) | FEAT-PAY-017, AC-PAY-040 | |
-| TC-PAY-077 | Recovery | Yêu cầu hết hạn được dọn | Yêu cầu ví 300.000 `PENDING`, đồng hồ giả lập | Tua qua `expires_at`, chạy job | Hold `RELEASED` (Nợ 2011 / Có 2010), payment `CANCELLED` `EXPIRED`, `releasePaymentPending` được gọi 1 lần | FEAT-PAY-017, BR-PAY-039, EC-PAY-021, AC-PAY-041 | |
+| TC-PAY-077 | Recovery | Yêu cầu hết hạn được dọn | Yêu cầu ví 300.000 `PENDING`, đồng hồ giả lập | Tua qua `expires_at`, chạy job | Hold `RELEASED` (Nợ 2011 / Có 2010), payment `CANCELLED` `EXPIRED`, event `payment.payment.cancelled`/`failed` (BKG trả hold) được gọi 1 lần | FEAT-PAY-017, BR-PAY-039, EC-PAY-021, AC-PAY-041 | |
 | TC-PAY-078 | Boundary | Biên hạn xác nhận | `expires_at` = T | Confirm tại T − 1 s và T + 1 s | OK / 409 `PAY_PAYMENT_REQUEST_EXPIRED` | BR-PAY-039, AC-PAY-042 | |
 | TC-PAY-079 | Integration | Phát hiện orphan và tự khép khi có vé | Đơn `PAID`, consumer MOD-09 bị tắt | Chờ 10 phút giả lập → bật consumer | `payment.payment.orphaned` 1 lần; sau `ticket.ticket.issued` đủ item → `RESOLVED_TICKETED`; 0 refund | FEAT-PAY-018, BR-PAY-036, EC-PAY-020, AC-PAY-043 | |
 | TC-PAY-080 | Recovery | Bồi hoàn khi quá hạn xử lý orphan | Orphan `DETECTED`, MOD-09 vẫn lỗi | Tua 60 phút, chạy job | Refund `TICKET_NOT_ISSUED` tự duyệt (hoàn cả phí) cho item thiếu; `RESOLVED_COMPENSATED`; thông báo khách | BR-PAY-036, AC-PAY-044 | |
-| TC-PAY-081 | Business rule | Vé phát hành muộn sau bồi hoàn | Refund `TICKET_NOT_ISSUED` `APPROVED` | MOD-09 phát hành vé cho item đó | MOD-09 thu hồi vé theo `payment.refund.approved`; khách không giữ đồng thời vé hợp lệ và tiền hoàn của item | BR-PAY-036, EC-PAY-020, AC-PAY-044 | |
+| TC-PAY-081 | Concurrency | Đua phát vé và bồi hoàn | Item thiếu vé, hai TX cùng xử lý | Thử cả hai thứ tự commit và làm chậm event | Vé commit trước thì không refund. APPROVED commit trước thì rollback phát, một khoản hoàn, không có vé hợp lệ. | BR-PAY-036, EC-PAY-020, AC-PAY-044 | |
 | TC-PAY-082 | Positive | Biên nhận cho payment, refund, nạp ví | 3 giao dịch thành công | GET `/receipts` | 3 biên nhận, số dạng `RC-2026-NNNNNNN`, snapshot đúng nội dung; không có route PUT/DELETE | FEAT-PAY-019, BR-PAY-042, AC-PAY-045 | |
 | TC-PAY-083 | Concurrency | Số biên nhận không trùng | 50 thanh toán song song | Chạy song song | 50 số biên nhận khác nhau, tăng dần theo sequence (cho phép nhảy số) | BR-PAY-042, AC-PAY-045 | |
 | TC-PAY-084 | Permission | Phạm vi xem biên nhận | Biên nhận của A thuộc tổ chức X | A tải PDF; B GET; Organizer Y GET; Organizer X GET | A: PDF; B, Organizer Y: 404; Organizer X: PII che | PERM-PAY-004, PERM-PAY-005, AC-PAY-046 | |
 | TC-PAY-085 | Positive | Báo giá điều kiện hoàn theo vé | Đơn 3 vé: CHECKED_IN, đã chuyển nhượng, ISSUED | GET refund-eligibility | Lý do `CHECKED_IN`, `TRANSFERRED`, vé 3 hợp lệ có số thực nhận; không ghi dữ liệu | FEAT-PAY-020, BR-PAY-031, AC-PAY-047 | |
-| TC-PAY-086 | Boundary | Biên bậc phí hủy | Bậc ≥ 168 h: 10%, ≥ 48 h: 20%; `paid_amount` 1.000.000 | Báo giá khi còn 168 h 0 phút và 167 h 59 phút | 100.000 / 200.000 | BR-PAY-043, AC-PAY-048 | |
+| TC-PAY-086 | Boundary | Biên bậc phí hủy | Bậc ≥ 168 h: 10%, ≥ 48 h: 20%; `final_amount` 1.000.000, phí nền tảng 0 | Báo giá khi còn 168 h 0 phút và 167 h 59 phút | 100.000 / 200.000 | BR-PAY-043, AC-PAY-048 | |
 | TC-PAY-087 | Business rule | Snapshot phí hủy | Refund đã tạo với policy v1 | BTC lưu v2 hiệu lực; refund được duyệt | `cancellation_fee` và `cancellation_fee_policy_version` = v1 | BR-PAY-043, EC-PAY-029, AC-PAY-048 | |
 | TC-PAY-088 | Negative | Bậc phí vượt trần / sai tổ chức | Trần 3.000 bps | Organizer X PUT 3.500 bps; Organizer Y PUT cho sự kiện của X | 422 `PAY_CANCELLATION_FEE_POLICY_INVALID`; 404 | PERM-PAY-027, BR-PAY-043, AC-PAY-049 | |
 | TC-PAY-089 | Integration | Timeline hoàn tiền với phê duyệt | Refund `PENDING_APPROVAL` | Khách mở chi tiết; engine MOD-01 duyệt; worker xử lý | Timeline đủ mốc; WS `refund.status_changed` cho từng chuyển trạng thái | FEAT-PAY-021, AC-PAY-050 | |
@@ -127,17 +127,33 @@
 | TC-PAY-103 | Integration | Refund trên ngưỡng qua engine phê duyệt | Ngưỡng 2.000.000; Operator tạo 3.000.000 | Tạo refund → Accountant khác duyệt trong engine | `approval_request_id` được lưu; `identity.approval.approved` → `APPROVED`, entry Nợ 2020 / Có 2040 | FEAT-PAY-005, BR-PAY-044, AC-PAY-062 | |
 | TC-PAY-104 | Business rule | Engine báo tự duyệt | Refund do Accountant A tạo | Phát `identity.approval.approved` với approver A | Refund giữ `PENDING_APPROVAL`; audit + alert; DB CHECK chặn nếu bỏ qua domain | BR-PAY-016, BR-PAY-044, EC-PAY-034, AC-PAY-062 | |
 | TC-PAY-105 | Recovery | Event phê duyệt giao lại nhiều lần | Refund đã `APPROVED` | Giao lại cùng event 3 lần | 0 entry/outbox mới (inbox `processed_events`) | BR-PAY-044, EC-PAY-035, AC-PAY-063 | |
-| TC-PAY-106 | Positive | Hoàn theo ticketIds có voucher | Đơn 4 vé, vé 1–2 có giảm 100.000 | POST refunds `PARTIAL` với `ticketIds` vé 1–2 | Số hoàn = Σ `paid_amount` − phí hủy (nếu có); `refund_items.ticket_id` đúng | FEAT-PAY-006, AC-PAY-064 | |
+| TC-PAY-106 | Positive | Hoàn theo ticketIds có voucher | Đơn 4 vé, vé 1–2 có giảm 100.000 | POST refunds `PARTIAL` với `ticketIds` vé 1–2 | Số hoàn = Σ `final_amount` − phí nền tảng không hoàn − phí hủy (nếu có); `refund_items.ticket_id` đúng | FEAT-PAY-006, AC-PAY-064 | |
 | TC-PAY-107 | Integration | Hủy sự kiện → batch → đóng sự kiện | Sự kiện 3 suất có đơn `PAID` | Phát `catalog.event.refund_processing_started` (2 lần) → duyệt → chạy | 1 batch `EVENT_CANCELLED`; sau hoàn tất `payment.refund_batch.completed` có `eventId` | FEAT-PAY-007, BR-PAY-054, AC-PAY-065 | |
 | TC-PAY-108 | Business rule | Bảng kê phí khớp 4010 | Sự kiện đã settlement, có refund lý do khác nhau | GET revenue / settlement lines | Tổng phí = Σ Có 4010 của entry `SETTLEMENT` sự kiện | FEAT-PAY-008, AC-PAY-066 | |
 | TC-PAY-109 | Positive | Sao kê và đóng tài khoản | Escrow 500.000; tài khoản số dư 0 | GET account detail; POST close cho từng tài khoản | Số dư lũy kế khớp; đóng số dư 0 OK; còn số dư 409 `PAY_ACCOUNT_NOT_EMPTY` | FEAT-PAY-010, AC-PAY-067 | |
 | TC-PAY-110 | Business rule | Bù trừ chỉ khi đã duyệt | 1 đề xuất `PENDING`, 1 `APPROVED` | Gọi `CompensationService.post` (đề xuất đã duyệt gọi 2 lần) | `PAY_COMPENSATION_NOT_APPROVED`; 1 entry `COMPENSATION` cân bằng, entry gốc không đổi | BR-PAY-047, AC-PAY-068 | |
 | TC-PAY-111 | Business rule | Đối soát cuối ngày duy nhất | Ngày D | Lịch chạy; POST `DAILY_CLOSE` D lần nữa | 1 run thành công; lần 2: 409 `PAY_RECONCILIATION_ALREADY_CLOSED`; `payment.reconciliation.completed` 1 lần | FEAT-PAY-011, BR-PAY-048, AC-PAY-069 | |
 | TC-PAY-112 | Recovery | Giao dịch thiếu trong hệ thống | Provider `SUCCEEDED`, payment `PENDING` | Chạy check `PROVIDER` | Item `MISSING_IN_SYSTEM`; `RECOVER_PAYMENT` → `SUCCEEDED` (hoặc hoàn muộn) | BR-PAY-049, EC-PAY-027, AC-PAY-070 | |
-| TC-PAY-113 | Business rule | Khoản thu trùng ở provider | Provider có 2 charge thành công cho 1 đơn | Chạy đối soát | Item `DUPLICATE_RECORDING`; refund `DUPLICATE_CHARGE` tự duyệt; 1 payment `SUCCEEDED` | BR-PAY-049, EC-PAY-026, AC-PAY-071 | |
+| TC-PAY-113 | Business rule | Khoản thu trùng ở provider | Provider có 2 charge thành công cho 1 đơn | Chạy đối soát | Item `DUPLICATE_RECORDING`; refund `DUPLICATE_CHARGE` tự duyệt đúng một lần cho attempt thừa kể cả khi đối soát lặp. Một payment `SUCCEEDED`, giữ nguyên vé và tồn, restoreVoucher=false | BR-PAY-049, EC-PAY-026, AC-PAY-071 | |
 | TC-PAY-114 | Positive | Lịch sử có số dư sau biến động | Ví có nạp, giữ, capture, hoàn | GET transactions | Mỗi dòng có `availableAfter`/`heldAfter`; dòng mới nhất = số dư hiện tại | FEAT-PAY-012, AC-PAY-072 | |
 | TC-PAY-115 | Permission | Tra cứu theo mã tham chiếu | Khách A, B; Accountant X | A tra `receiptNo` của mình và của B; Accountant X tra `providerRef` tổ chức Y | Thấy / 404 / 404 | FEAT-PAY-012, AC-PAY-073 | |
 | TC-PAY-116 | Recovery | Retry hoàn tiền an toàn | Provider đã hoàn, PAY ghi timeout | Job retry | `getStatus` → `SUCCEEDED`; số lời gọi `refund` của adapter = 1; tham chiếu `refund:{refundId}` | FEAT-PAY-013, BR-PAY-045, EC-PAY-028, AC-PAY-074 | |
-| TC-PAY-117 | Integration | Trạng thái ghế theo thanh toán | Ghế `HELD` của hold `ACTIVE` | Tạo yêu cầu → provider DECLINE còn TTL → tạo lại → để hết hạn sau grace | Ghế `PAYMENT_PENDING` → `HELD` → `PAYMENT_PENDING` → `AVAILABLE`; PAY không ghi `performance_seats` | BR-PAY-053, AC-PAY-041 | |
+| TC-PAY-117 | Integration | Trạng thái ghế theo thanh toán | Ghế `HELD` của hold `ACTIVE` | Tạo yêu cầu → provider DECLINE còn TTL (attempt `FAILED`) → thử lại attempt #2 → để hết hạn sau grace | Ghế `PAYMENT_PENDING` → giữ nguyên `PAYMENT_PENDING` qua attempt `FAILED` (Proposed, ADR-017) → `AVAILABLE`; PAY không ghi `performance_seats` | BR-PAY-053, AC-PAY-041 | |
 | TC-PAY-118 | Permission | Analyst xem doanh thu tổng hợp | User ANALYST | GET revenue sự kiện | Chỉ số tổng hợp, không danh sách khách/PII; không có `byCustomer` | PERM-PAY-029, AC-PAY-054 | |
 | TC-PAY-119 | Business rule | Cờ khôi phục voucher theo lý do hoàn | 2 đơn có voucher | Hoàn đơn 1 lý do `CUSTOMER_REQUEST`, đơn 2 lý do `EVENT_CANCELLED` | `payment.refund.succeeded`: đơn 1 `restoreVoucher=false`, đơn 2 `true` | BR-PAY-041, FEAT-PAY-016 | |
+| TC-PAY-120 | Integration | Nhiều attempt thất bại, hold giữ `PAYMENT_PENDING`, attempt sau thành công (Proposed, ADR-017) | Đơn `PENDING_PAYMENT`, hold `ACTIVE` còn TTL; provider kịch bản DECLINE, DECLINE, SUCCESS | Tạo payment → attempt #1 DECLINE → thử lại #2 DECLINE → thử lại #3 SUCCESS | Sau #1 và #2: attempt `FAILED`, payment chưa kết thúc, hold và ghế vẫn `PAYMENT_PENDING`, không có `payment.payment.failed`/`cancelled`, `beginPayment` chỉ gọi 1 lần; sau #3: payment `SUCCEEDED`, ghế `SOLD` | BR-PAY-030, BR-PAY-053, FEAT-PAY-002, ADR-017 | |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-012 | NFR-016, NFR-018, SEC-018 | Gửi callback mô phỏng sai chữ ký, sai số tiền rồi gửi lặp callback hợp lệ và retry cùng key | Hai mẫu sai không ghi tiền. Chỉ một payment thành công, cùng kết quả, tổng Nợ bằng Có, chênh lệch đối soát bằng 0 | Planned |
+| TC-GEN-034 | SEC-017 | Thử hoàn sai phương thức rồi hoàn từng phần đến và vượt số tiền đã trả | Chỉ hoàn về nguồn gốc, không vượt số tiền đã thu | Planned |
+
+### Kiểm thử liên module · BR-PAY-010/018/036/043
+
+- Cho job chi chạy trước event thu hồi, đồng thời check-in. Nếu quét thắng thì không chi và không trả tồn. Khi thu hồi thắng, thử timeout sau chi, tra provider trước retry, giao lặp SUCCEEDED. Một lần chi và cập nhật đúng item. Không hoàn vượt tổng khi hai yêu cầu cùng chờ duyệt.
+- Hai item PAID thiếu một vé. Dừng worker qua hạn, cho TKT phát bù ngay trước, tại và sau hạn. Kiểm lại theo WF15, mỗi item chỉ có một kết cục và một thông báo kết quả cuối. Khi RCV báo sớm, PAY không tự hoàn chỉ vì cảnh báo.
+- Ví dụ item có unit_price 100.000, discount_amount 10.000, fee_amount 5.000, final_amount 95.000. Khi phí hủy 10% trên giá sau giảm và phí nền tảng không hoàn, nhận 81.000. Hoàn đủ cả phí khi TICKET_NOT_ISSUED nhận 95.000, không cộng phí lần hai. Chính sách không phí hủy nhưng không hoàn phí nền tảng nhận 90.000. Mọi nhánh: Σ refund lũy kế của item ≤ 95.000 (INV-005).

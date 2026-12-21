@@ -23,7 +23,7 @@
 | Hạng mục | Trạng thái | Nguồn |
 |---|---|---|
 | PostgreSQL là nguồn sự thật trạng thái ghế | **Đã chốt** | D-002 → ADR-002 |
-| Modular Monolith; BKG là module NestJS | **Đã chốt** | D-001 → ADR-001 |
+| Modular Monolith; BKG là module TypeScript | **Đã chốt** | D-001 → ADR-001 |
 | Conditional UPDATE all-or-nothing trong một transaction | Đề xuất (baseline) | ADR-012, chờ PoC-01 |
 | Redis (lock, pub/sub, rate limit, buffer delta) | Đề xuất, có điều kiện | ADR-008, chờ PoC-01 |
 | Transactional Outbox + event log | Đề xuất | ADR-007 |
@@ -49,7 +49,7 @@ WITH target AS (
   SELECT id FROM performance_seats
   WHERE performance_id = :performanceId AND id = ANY(:seatIds)   -- :seatIds đã sort tăng dần
   ORDER BY id
-  FOR UPDATE                                                        -- khóa theo thứ tự cố định
+  FOR NO KEY UPDATE SKIP LOCKED   -- O1b (ADR-012): thứ tự cố định, không chờ; biến thể A′ bỏ SKIP LOCKED
 )
 UPDATE performance_seats ps
 SET status = 'HELD', hold_id = :holdId, version = ps.version + 1,
@@ -65,14 +65,15 @@ UPDATE idempotency_records SET status='COMPLETED', response_status=201, response
 COMMIT;
 ```
 
-Vì sao đúng: ở READ COMMITTED, transaction chờ khóa dòng sẽ đánh giá lại `WHERE ps.status = 'AVAILABLE'` trên phiên bản dòng mới nhất sau khi transaction giữ khóa commit → chỉ một transaction cập nhật được. Partial unique index `seat_hold_items(performance_seat_id) WHERE is_active` và `order_items(performance_seat_id) WHERE status IN ('RESERVED','CONFIRMED')` là **lưới an toàn thứ hai**: nếu logic sai, DB vẫn chặn (lỗi 23505 → 409 + alert P1). Chuỗi tranh chấp: [WF-BKG-002](workflows.md).
+Vì sao đúng: `seat_holds` được INSERT trước vì FK `performance_seats.hold_id`. Dòng đang bị khóa bị `SKIP LOCKED` bỏ qua → thiếu dòng → ROLLBACK; dòng khóa được thì `UPDATE` kiểm lại `ps.status = 'AVAILABLE'` trên phiên bản mới nhất (READ COMMITTED) → chỉ một transaction cập nhật được. Chứng minh từng bước và timeline: [concurrency-strategy S1/S2](../../08-system-design/concurrency-strategy.md#kịch-bản-s1--hai-khách-cùng-giữ-ghế-a03-phase-3). Partial unique index `seat_hold_items(performance_seat_id) WHERE is_active` và `order_items(performance_seat_id) WHERE status IN ('RESERVED','CONFIRMED')` là **lưới an toàn thứ hai**: nếu logic sai, DB vẫn chặn (lỗi 23505 → 409 + alert P1). Chuỗi tranh chấp: [WF-BKG-002](workflows.md).
 
 Biến thể cần đo trong PoC-01:
 
 | Biến thể | Khác biệt | Kỳ vọng cần kiểm chứng |
 |---|---|---|
 | A. UPDATE trực tiếp `WHERE id = ANY(:ids) AND status='AVAILABLE'` | Không CTE khóa theo thứ tự | Đơn giản nhất; có thể deadlock khi hai hold nhiều ghế chồng nhau |
-| A′. CTE `ORDER BY id FOR UPDATE` (ở trên) | Khóa theo thứ tự cố định | Loại deadlock giữa các hold BKG |
+| A′. CTE `ORDER BY id FOR NO KEY UPDATE` (câu trên bỏ `SKIP LOCKED`) | Khóa theo thứ tự cố định, chờ khóa | Loại deadlock giữa các hold BKG; không âm tính giả nhưng request thua giữ connection tới `lock_timeout` |
+| O1b. Câu ở trên (baseline ADR-012) | A′ + `SKIP LOCKED` | Không chờ; âm tính giả khi bên giữ khóa rollback |
 | A″. A′ + pre-check đọc trạng thái trước khi mở transaction | Request vào ghế đã HELD bị từ chối không cần transaction | Giảm tải ghi khi 10.000 request dồn vào ghế hot |
 | B. `SELECT … FOR UPDATE NOWAIT` rồi kiểm tra trạng thái | Bên đến sau thất bại ngay (55P03) thay vì chờ | Độ trễ đuôi thấp; tỉ lệ 409 "giả" cao hơn khi ghế được trả ngay sau đó |
 | C. Optimistic: `UPDATE … WHERE id=:id AND version=:expected` | Dựa `version` client đọc từ snapshot | Không giữ khóa lâu; client cũ bị từ chối nhiều; dùng chính cho thao tác vận hành (block/unblock có `expectedVersion`) |
@@ -110,9 +111,9 @@ Cùng câu lệnh với `hold_type` khác; khóa ghế dùng `UPDATE … WHERE s
 |---|---|
 | Thứ tự khóa cố định: `orders` → `seat_holds` → `performance_seats` (theo `id` tăng dần) | Tránh deadlock giữa tạo đơn, hủy, chuyển đổi, sweeper |
 | Transaction ngắn, không gọi I/O ngoài (MOD-05, MOD-08) bên trong | Giữ khóa tối thiểu; gọi `verifyAdmission`, hỏi payment **trước** BEGIN |
-| Thời gian dùng `now()` của DB | Không phụ thuộc đồng hồ app server |
+| Dùng giờ DB. Riêng H2 lấy `decision_at = clock_timestamp()` sau khi có đủ khóa, không lấy giờ đầu TX | Không phụ thuộc đồng hồ app server |
 | Outbox cùng transaction | Không mất event, không event "ma" (ADR-007) |
-| Sweeper/reconciler: `FOR UPDATE SKIP LOCKED`, 1 hold/transaction | Nhiều worker song song, không chặn request khách |
+| Sweeper/reconciler: đọc ứng viên không khóa, rồi 1 hold/transaction khóa `orders` → `seat_holds` bằng `SKIP LOCKED` | Nhiều worker song song, không chặn request khách, không đảo thứ tự khóa so với T3/T4/T5 |
 
 ## 5. Idempotency (P3, PoC-02)
 
@@ -127,12 +128,15 @@ Lưới an toàn ngoài idempotency: partial unique hold/user/performance và un
 ## 6. Expiry (P4)
 
 ```sql
--- Sweeper (mỗi 5 giây, nhiều worker an toàn)
+-- Sweeper (mỗi 5 giây, nhiều worker an toàn). Bước 1: đọc ứng viên, KHÔNG khóa
 SELECT id FROM seat_holds
 WHERE status = 'ACTIVE' AND hold_type IN ('CUSTOMER','ALLOCATION') AND expires_at <= now()  -- RECOVERY: không thu hồi (R8 cảnh báo)
 ORDER BY expires_at
-LIMIT 500
-FOR UPDATE SKIP LOCKED;
+LIMIT 500;
+-- Bước 2: mỗi id một transaction, đúng thứ tự khóa orders → seat_holds → performance_seats:
+--         SELECT id FROM orders WHERE hold_id=:id FOR UPDATE SKIP LOCKED;           -- có đơn mà bị khóa → bỏ qua hold
+--         SELECT id FROM seat_holds WHERE id=:id AND status='ACTIVE'
+--           AND expires_at <= clock_timestamp() FOR UPDATE SKIP LOCKED;            -- 0 dòng → bỏ qua (đã đổi hoặc đang bị xử lý)
 -- mỗi id: UPDATE seat_holds SET status='EXPIRED', end_reason='TTL' WHERE id=:id AND status='ACTIVE';
 --         UPDATE performance_seats SET status='AVAILABLE', hold_id=NULL, version=version+1 WHERE hold_id=:id AND status='HELD';  -- chỉ HELD
 --         UPDATE performance_zone_inventories SET held_qty = held_qty - :qty, version=version+1 WHERE id=:zoneId;  -- item khu đứng
@@ -140,7 +144,7 @@ FOR UPDATE SKIP LOCKED;
 --         UPDATE orders/order_items → EXPIRED/VOID; INSERT outbox
 ```
 
-- **Lazy check:** snapshot tính trạng thái hiệu lực `CASE WHEN s.status='HELD' AND h.status='ACTIVE' AND h.expires_at <= now() THEN 'AVAILABLE' ELSE s.status END`; lệnh ghi gặp hold quá hạn → expire inline trong cùng transaction; tạo hold gặp ghế HELD bởi hold quá hạn → expire hold đó (SKIP LOCKED) rồi thử lại **một** lần.
+- **Lazy check:** snapshot tính trạng thái hiệu lực `CASE WHEN s.status='HELD' AND h.status='ACTIVE' AND h.expires_at <= now() THEN 'AVAILABLE' ELSE s.status END`; lệnh ghi gặp hold quá hạn → expire inline trong cùng transaction; tạo hold gặp ghế HELD bởi hold quá hạn → gọi cùng routine `ExpireHold` (khóa `orders` → `seat_holds` → ghế, đều `SKIP LOCKED`) **trước** bước khóa ghế của mình; không lấy được khóa → 409, không chờ. Chi tiết S3: [concurrency-strategy §4](../../08-system-design/concurrency-strategy.md#4-c4--hold-hết-hạn-vs-thanh-toán).
 - `hold.expiring`: job nhẹ mỗi 5 giây chọn hold `expires_at` trong (now+55s, now+60s] chưa được nhắc.
 - Sweeper **chỉ** thu hồi ghế `HELD` của hold `ACTIVE`. Ghế `PAYMENT_PENDING` không bao giờ bị thu hồi theo `expires_at`; chỉ sau `payment_deadline_at` (grace period): hỏi MOD-08 **ngoài** transaction, rồi chuyển đổi hoặc expire (WF-BKG-003). Ghế `RECOVERY_HOLD` không do sweeper xử lý.
 
@@ -150,7 +154,7 @@ FOR UPDATE SKIP LOCKED;
 |---|---|---|
 | ≤ `payment_deadline_at` | PAYMENT_PENDING | Chuyển đổi (BR-BKG-028) |
 | ≤ `payment_deadline_at` | EXPIRED do sweeper chạy trước khi event tới (race) | Nếu mọi ghế vẫn `AVAILABLE`: **không** tự giữ lại (OD-BKG-3) → late payment; tái giữ tự động để giai đoạn sau cân nhắc |
-| > `payment_deadline_at` | Bất kỳ | Late payment → port `refundLatePayment(paymentId)` → MOD-08 refund tự động (saga bù trừ) |
+| > `payment_deadline_at` | Bất kỳ | Late payment → ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY → MOD-08 refund tự động (saga bù trừ) |
 
 Để giảm race ở dòng 2: sweeper **luôn hỏi MOD-08** trước khi expire hold PAYMENT_PENDING (§6). MOD-08 (ADR-013, provider mô phỏng) phải gửi `succeeded_at` theo thời điểm provider xác nhận.
 
@@ -161,8 +165,9 @@ Reconciler mỗi 60 giây + theo yêu cầu (API-BKG-018). Mỗi anomaly xử l�
 | Mã | Anomaly (phát hiện bằng truy vấn) | Nguồn sự thật | Hành động tự động |
 |---|---|---|---|
 | R1 | Đơn `PENDING_PAYMENT`/hold `PAYMENT_PENDING` nhưng payment `SUCCEEDED` trong hạn | MOD-08 | Chuyển đổi như consumer bình thường |
-| R2 | Payment `SUCCEEDED` cho đơn `EXPIRED/CANCELLED` mà chưa có refund `LATE_PAYMENT` | MOD-08 | Gọi lại port `refundLatePayment(paymentId)` (idempotent) |
+| R2 | Payment `SUCCEEDED` cho đơn `EXPIRED/CANCELLED` mà chưa có refund `LATE_PAYMENT` | MOD-08 | ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY (idempotent) |
 | R3 | Hold `PAYMENT_PENDING` quá deadline, payment `FAILED/CANCELLED` | MOD-08 | Expire hold + đơn |
+| R9 | Hold `PAYMENT_PENDING` mà `payment_id` không có dòng `payments`, hoặc payment đã kết thúc `FAILED/CANCELLED`, sau `payment_deadline_at` (Proposed, ADR-017) | MOD-08 | Trả/hết hạn hold theo H4/H5 (idempotent; dùng cùng guard `payment_id`) |
 | R4 | Ghế `HELD` mà `hold_id` trỏ tới hold đã kết thúc | BKG | Trả ghế `AVAILABLE` |
 | R5 | Ghế `SOLD`/đơn `PAID` > 10 phút chưa có vé (INV-002) | MOD-09 | Phát lại `booking.order.paid` (MOD-09 idempotent) |
 | R6 | `outbox_messages` chưa publish > 60 giây | Outbox | Đánh thức relay, alert |
@@ -178,13 +183,13 @@ Không có quy tắc nào đặt `SOLD` khi không có payment `SUCCEEDED` (BR-B
 
 | Thành phần | Thiết kế |
 |---|---|
-| Nguồn thay đổi | Outbox relay đọc `outbox_messages` (poll 100 ms + `LISTEN/NOTIFY` đánh thức) |
+| Nguồn thay đổi | Outbox relay đọc `outbox_messages` (poll mặc định 200 ms, cấu hình được, + `LISTEN/NOTIFY` đánh thức; relay chạy trong process API — Proposed, ADR-018) |
 | Broadcaster | Gán `seq` tăng đơn điệu **theo performance** lúc publish; giữ ring buffer 10.000 delta / 5 phút mỗi performance (Phase 2: bộ nhớ 1 instance, leader bằng PostgreSQL advisory lock; scale-out: Redis Streams — OD-BKG-8); mỗi lần khởi động broadcaster sinh `epoch` mới (§19) |
 | Gom delta | Cửa sổ 100 ms → 1 message `{fromSeq, toSeq, changes[]}` ≤ 64 KB |
 | Snapshot nhất quán | API đọc `currentSeq` **trước** khi query DB → `asOfSeq`; thay đổi xen giữa có thể xuất hiện cả trong snapshot và delta → client áp theo `version` từng ghế nên idempotent, không mất cập nhật |
 | Thứ tự | Thứ tự commit có thể khác thứ tự id outbox; client so `version` nên vẫn hội tụ đúng |
 | Room | `performance:{id}` (public, không có holdId/userId/`reservedFor`); `performance-ops:{id}` (Organizer/Venue Manager/Operator trong scope, có `reservedFor`, `blockReason`); `user:{userId}` (hold/order cá nhân) |
-| Payload | `seat.status_changed` mang 8 trạng thái (BR-BKG-030) + `viewRestricted`; khu đứng phát `zone.availability_changed { zoneInventoryId, available }` cùng chuỗi `seq` |
+| Payload | `seat.status_changed` mang 8 trạng thái (BR-BKG-030) + `viewRestricted`; khu đứng phát `zone.availability_changed { performanceId, epoch, seq, zones: [{ zoneInventoryId, available }] }` cùng chuỗi `seq` ([websocket-events](../../10-api/websocket-events.md)) |
 | Tải mở bán | Snapshot coalescing (single-flight) + cache 200 ms/performance/section để hấp thụ đợt truy cập lớn (mục tiêu 200.000 lượt truy cập — chưa đo) |
 | Fallback | WS lỗi → polling API-BKG-002 mỗi 5 giây |
 
@@ -202,14 +207,14 @@ Không có quy tắc nào đặt `SOLD` khi không có payment `SUCCEEDED` (BR-B
 
 ```mermaid
 flowchart TB
-    subgraph BKG["MOD-04 Booking module (NestJS)"]
+    subgraph BKG["MOD-04 Booking module (Express)"]
         C1["HoldController / OrderController / OpsController"]
         IDEM["IdempotencyInterceptor"]
         HS["HoldService"]
         OS["OrderService"]
         CS["PaymentConversionHandler"]
         LS["SeatLockStrategy (A′ / B / D)"]
-        REPO["Repositories (Prisma + raw SQL)"]
+        REPO["Repositories (pg + SQL tham số hóa)"]
         SW["ExpirySweeper job"]
         RC["Reconciler job"]
         BC["SeatBroadcaster"]
@@ -280,7 +285,7 @@ Mở rộng: tách read path (snapshot) sang read replica khi cần (chấp nh�
 
 | Pattern | Áp dụng |
 |---|---|
-| Repository + Unit of Work | Repository Prisma; transaction bao quanh một use case |
+| Repository + Unit of Work | Repository pg; transaction bao quanh một use case |
 | Transactional Outbox | Event + thay đổi trạng thái cùng commit (ADR-007) |
 | State (guard) | Aggregate `SeatHold`, `Order` kiểm tra chuyển hợp lệ theo [state-machine.md](state-machine.md) |
 | Strategy | `SeatLockStrategy` (A′/B/D) để PoC-01 thay thế không sửa service; `PricingPort` (bảng giá tĩnh Phase 2 / MOD-07 Dynamic Pricing Phase 4) |

@@ -1,14 +1,14 @@
 # Authentication — V-TICKET 2.0 API
 
-> Cách client chứng minh danh tính khi gọi REST, WebSocket và callback cho 6 portal của đặc tả v2. Toàn bộ là **đề xuất**, trạng thái `⬜ Not Started (Planned)`.
+> Cách client chứng minh danh tính khi gọi REST, WebSocket và callback cho 6 portal của đặc tả v2. [OpenAPI](openapi.json) phản ánh phần đã có. OTP, MFA, đăng nhập Google và WebSocket vẫn là đề xuất.
 > Quyết định nền: [ADR-011 JWT + rotating refresh token](../18-decisions/ADR-011-jwt-refresh-rotation.md) (Proposed). Chi tiết bảo mật (hash mật khẩu, lockout, kiểm thử): [authentication-security](../15-security/authentication-security.md). Endpoint gốc: [MOD-01 api-specification](../06-modules/01-account-identity/api-specification.md); quy tắc: [MOD-01 business-rules](../06-modules/01-account-identity/business-rules.md) (BR-ACC-034..037, 043..045 bổ sung theo đặc tả v2). Mọi phương thức đăng nhập thuộc **Phase 1** (FEAT-ACC-001..018).
 
 ## 1. Các loại chủ thể và cơ chế xác thực
 
 | Chủ thể | Cơ chế | Dùng ở | Ghi chú |
 |---|---|---|---|
-| Người dùng (CUSTOMER, ORGANIZER, VENUE_MANAGER, STAFF, ACCOUNTANT, OPERATOR, ANALYST, ADMIN, SUPER_ADMIN) | `Authorization: Bearer <access JWT>` | Mọi route không `@Public()` | Một tài khoản có thể giữ nhiều role; quyền tính theo `role_assignments`, không theo token |
-| GUEST (chưa đăng nhập) | Không token | Route `@Public()`: danh mục sự kiện, sơ đồ ghế đã publish, đăng ký/đăng nhập, WS room `performance:{id}` | Không có assignment |
+| Người dùng (CUSTOMER, ORGANIZER, VENUE_MANAGER, STAFF, ACCOUNTANT, OPERATOR, ANALYST, ADMIN, SUPER_ADMIN) | `Authorization: Bearer <access JWT>` | Mọi route không công khai (Current: route có `requireUser`) | Một tài khoản có thể giữ nhiều role; quyền tính theo `role_assignments`, không theo token |
+| GUEST (chưa đăng nhập) | Không token | Route công khai: danh mục sự kiện, sơ đồ ghế đã publish, đăng ký/đăng nhập, WS room `performance:{id}` | Không có assignment |
 | Phiên làm mới | Cookie `vt_refresh` (opaque, httpOnly) | Chỉ `/api/v1/auth/refresh`, `/api/v1/auth/logout` | `Path=/api/v1/auth` nên trình duyệt không gửi cookie ở route khác |
 | Bước 2FA | `mfaToken` ngắn hạn trong body | API-ACC-005 | Chỉ đổi được lấy access token, không gọi API khác |
 | Thử thách OTP / step-up | `otpId` + mã 6 số (API-ACC-045); kết quả `STEP_UP` là `stepUpToken` hiệu lực 300 giây | Đăng nhập rủi ro `HIGH`, thao tác nhạy cảm, quyết định phê duyệt (API-ACC-077 nhận `stepUpToken`) | Không phải access token; chỉ chứng minh vừa xác thực lại |
@@ -23,8 +23,8 @@
 | API | Endpoint | Auth | Kết quả | Lỗi chính |
 |---|---|---|---|---|
 | API-ACC-001 | `POST /auth/register` | None | 202 (gửi email xác minh qua outbox) | 422 `ACC_VALIDATION_FAILED`, `ACC_WEAK_PASSWORD`; 429 `ACC_RATE_LIMITED` |
-| API-ACC-002 | `POST /auth/verify-email` | None | 200 `{status:"ACTIVE"}` | 400 `ACC_TOKEN_INVALID`; 410 `ACC_TOKEN_EXPIRED` |
-| API-ACC-003 | `POST /auth/verify-email/resend` | None | 202 | 429 |
+| API-ACC-002 | `POST /auth/verify-email` | None | 200 `{status:"ACTIVE"}` | 400 `ACC_TOKEN_INVALID` với token đã dùng, đã thay hoặc lạ. 410 `ACC_TOKEN_EXPIRED` với token còn mở hết hạn |
+| API-ACC-003 | `POST /auth/verify-email/resend` | None | 202 với email đúng định dạng, kể cả email lạ, không chờ xác minh hoặc đủ 5 lần cấp/24h gồm lần đầu | 400 nếu body sai. Không dùng 429 cho quota này |
 | API-ACC-004 | `POST /auth/login` | None | `identifier` = email **hoặc** SĐT E.164 đã xác minh + mật khẩu. 200 `{accessToken, expiresIn, user}` + cookie **hoặc** 200 `{mfaRequired:true, mfaToken}` **hoặc** 200 `{challengeRequired:true, otpId}` khi rủi ro `HIGH` (BR-ACC-044) | 401 `ACC_INVALID_CREDENTIALS`; 423 `ACC_TEMPORARILY_LOCKED`, `ACC_ACCOUNT_LOCKED`; 403 `ACC_MFA_ENROLLMENT_REQUIRED`; 429 |
 | API-ACC-005 | `POST /auth/mfa/verify` | `mfaToken` | 200 như login | 401 `ACC_MFA_INVALID_CODE`; 410 `ACC_TOKEN_EXPIRED` |
 | API-ACC-006 | `POST /auth/refresh` | Cookie + header `X-Requested-With: vticket` | 200 `{accessToken, expiresIn}` + cookie mới | 401 `ACC_SESSION_EXPIRED`, `ACC_REFRESH_REUSED`; 409 `ACC_REFRESH_CONFLICT`; 423 |
@@ -56,12 +56,16 @@
 
 ## 3. Access token (JWT)
 
+**Mục tiêu SEC-003 và BR-ACC-008.** Khi đăng nhập và refresh, server dùng issuer và audience cố định theo cấu hình môi trường, không lấy từ request. Trên API Bearer, kiểm cả hai giá trị kể cả khi chữ ký hợp lệ. Thiếu hoặc sai một trong hai → 401 trước xử lý nghiệp vụ. Giá trị trong ví dụ chỉ để minh họa. Không dùng ID token của Google làm access token nội bộ.
+
+**Khoảng cách hiện tại.** [Adapter JWT](../../Backend/src/modules/identity/infrastructure/security/jwt-access-token.service.ts) đã giới hạn ES256 và kiểm exp, sub, sid, ver nhưng chưa phát hoặc kiểm iss/aud, chưa phát jti hay amr. [Use case](../../Backend/src/modules/identity/application/use-cases/authentication.ts) kiểm sessionActive và ver. TC-GEN-015 còn Planned. Khi chuyển sang hợp đồng đầy đủ, kiểm thử cả phiên có token cũ thiếu claim và đường đăng nhập lại.
+
 | Thuộc tính | Đề xuất |
 |---|---|
 | TTL | ~15 phút |
 | Thuật toán | Cố định whitelist phía server (MOD-01 ghi ES256); từ chối `alg: none` và thuật toán khác; xoay khóa bằng `kid` |
-| Claim | `sub` (userId), `sid` (sessionId), `iss`, `aud`, `iat`, `exp`, `jti` |
-| Không chứa | Danh sách role/permission, email, PII — guard nạp `role_assignments` theo `sub` (cache ngắn, xóa khi `identity.role.assigned`/`identity.role.revoked`) để thu hồi quyền có hiệu lực ngay ở request kế tiếp |
+| Claim | `sub` (userId), `sid` (sessionId), `ver` (phiên bản thông tin xác thực), `amr` (phương thức xác thực), `iss`, `aud`, `iat`, `exp`, `jti` |
+| Không chứa | Danh sách role/permission, email, PII — guard nạp `role_assignments` theo `sub` (cache ngắn, xóa khi `identity.role.assigned`/`identity.role.revoked`) theo [cửa sổ cache](../05-roles-permissions/access-control.md) |
 | Lưu ở FE | Chỉ trong bộ nhớ (không `localStorage`/`sessionStorage`) |
 | Kiểm tra | Chữ ký, `exp`, `aud`, `iss`; phiên `sid` chưa bị thu hồi; user không ở trạng thái `LOCKED` |
 
@@ -71,6 +75,8 @@ Ví dụ payload:
 {
   "sub": "0190f1c2-7a3e-7c11-9d2a-5b8e3f0a1c44",
   "sid": "0190f1c2-8b10-7e22-a1f3-2c9d4e5f6a70",
+  "ver": 1,
+  "amr": ["pwd"],
   "iss": "https://api.v-ticket.local",
   "aud": "v-ticket-web",
   "iat": 1797760800,
@@ -152,7 +158,7 @@ Ngưỡng định nghĩa một lần tại MOD-01 (BR-ACC-006 lockout, BR-ACC-02
 | # | Vấn đề | Nguồn A | Nguồn B | Đề xuất |
 |---|---|---|---|---|
 | AUTH-01 | Mã lỗi dùng lại refresh token | `ACC_REFRESH_REUSED` (MOD-01) | Tên cũ ở 15-security | **Đã xử lý:** thống nhất `ACC_REFRESH_REUSED` 401 ở mọi tài liệu |
-| AUTH-02 | Claim JWT | MOD-01 ghi `sub`, `sid`, `ver` | 15-security ghi `sub`, `sid`, `iss`, `aud`, `iat`, `exp`, `jti` | Hợp nhất: thêm `ver` (version credential để vô hiệu token khi đổi mật khẩu) vào danh sách 15-security |
+| AUTH-02 | Claim JWT | MOD-01 ghi `sub`, `sid`, `ver` | 15-security ghi `sub`, `sid`, `iss`, `aud`, `iat`, `exp`, `jti` | Đã đồng bộ hợp đồng đích §3, còn thiếu claim trong adapter hiện tại |
 | AUTH-03 | Ngưỡng rate limit đăng nhập và mã lỗi | MOD-01 BR-ACC-029 | 15-security (số cũ lỏng hơn) | **Đã xử lý:** giữ mức chặt hơn của BR-ACC-029, mã `ACC_RATE_LIMITED`; 15-security và tài liệu này chỉ tham chiếu |
 | AUTH-04 | Ưu tiên 2FA | API MFA (API-ACC-005, 013–015) | 15-security bắt buộc 2FA cho 4 role nền tảng | **Đã xử lý theo đặc tả v2:** FEAT-ACC-008 (TOTP) thuộc Phase 1 cùng mọi role nền tảng |
 | AUTH-05 | `ACC_TOKEN_EXPIRED` dùng cho hai nghĩa | 410 token một lần | 401 access token | **Đã xử lý:** `ACC_TOKEN_EXPIRED` 410 chỉ cho token một lần (email, reset, `mfaToken`, `linkToken`); access token hết hạn dùng `ACC_ACCESS_TOKEN_EXPIRED` 401 |

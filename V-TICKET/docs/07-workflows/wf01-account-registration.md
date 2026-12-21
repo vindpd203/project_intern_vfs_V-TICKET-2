@@ -3,7 +3,7 @@
 > Nguồn yêu cầu: [đặc tả v2 §VI, §IV M01 1.1](../04-requirements/product-specification-v2.md) (WF01) · ánh xạ mã: [spec-v2-mapping.md §6](../04-requirements/spec-v2-mapping.md) · bảng và trạng thái: [domain-model.md](../08-system-design/domain-model.md) · danh mục workflow: [README.md](README.md).
 > Luồng nội bộ chi tiết nằm ở [MOD-01 workflows](../06-modules/01-account-identity/workflows.md); file này mô tả phối hợp giữa MOD-01 và Notification Center (MOD-14).
 >
-> Trạng thái triển khai: **⬜ Not Started (Planned)**.
+> In Progress — [Identity](../06-modules/01-account-identity/README.md) đã có backend đăng ký và xác minh. Outbox, giao diện và nghiệm thu toàn luồng còn thiếu.
 
 ## 1. Tổng quan
 
@@ -55,12 +55,14 @@ sequenceDiagram
         ACC->>NOTI: Yêu cầu gửi email tài khoản đã tồn tại
     end
     G->>FE: Mở link xác thực
-    FE->>ACC: API-ACC-002 verify-email
+    FE->>ACC: POST verify-email (API-ACC-002)
     alt Token hợp lệ
         ACC->>ACC: TX users ACTIVE, token consumed, audit
         ACC-->>FE: 200 ACTIVE
-    else Token hết hạn
+    else Token còn mở nhưng hết hạn
         ACC-->>FE: 410 ACC_TOKEN_EXPIRED
+    else Token sai, đã dùng hoặc đã bị thay thế
+        ACC-->>FE: 400 ACC_TOKEN_INVALID
         FE->>ACC: API-ACC-003 gửi lại link
     end
     G->>FE: Đăng nhập
@@ -78,8 +80,9 @@ flowchart TD
     C -- "Có" --> D{"Email đã tồn tại?"}
     D -- "Có" --> D1["202 chung, email báo tài khoản đã tồn tại"]
     D -- "Không" --> E["users PENDING_VERIFICATION, gửi link"]
-    E --> F{"Mở link trong 24 giờ?"}
-    F -- "Không" --> F1["410, gửi lại tối đa 5 lần mỗi ngày"]
+    E --> F{"Token còn mở và trong hạn?"}
+    F -- "Hết hạn" --> F1["410, yêu cầu gửi lại"]
+    F -- "Đã dùng, bị thay thế hoặc sai" --> F2["400 ACC_TOKEN_INVALID"]
     F1 --> F
     F -- "Có" --> G["users ACTIVE, có ROLE-02 Customer"]
     B -- "Google" --> H{"ID token hợp lệ và email đã được Google xác minh?"}
@@ -102,8 +105,8 @@ flowchart TD
 | Alternative — email trùng | Email đã có tài khoản | Phản hồi `202` giống nhánh mới (BR-ACC-007) | Không lộ việc email đã đăng ký |
 | Failure — mật khẩu yếu | Không đạt BR-ACC-002 | `422 ACC_WEAK_PASSWORD`, không ghi DB | Form giữ dữ liệu, trừ mật khẩu |
 | Failure — rate limit | Vượt ngưỡng BR-ACC-029 | `429 ACC_RATE_LIMITED` | Không ghi DB |
-| Failure — token sai | Token không tồn tại/đã dùng | `400 ACC_TOKEN_INVALID` | Trạng thái user không đổi |
-| Expiry | Token quá 24 giờ | `410 ACC_TOKEN_EXPIRED`; gửi lại qua API-ACC-003 (≤ 5 lần/ngày, BR-ACC-005), token cũ bị vô hiệu | User vẫn `PENDING_VERIFICATION` |
+| Failure — token sai | Token không tồn tại/đã dùng/đã bị thay thế | `400 ACC_TOKEN_INVALID` | Trạng thái user không đổi |
+| Expiry | Token còn mở đã hết hạn 24 giờ | `410 ACC_TOKEN_EXPIRED`; gửi lại qua API-ACC-003 (202 với yêu cầu hợp lệ kể cả khi hết quota, chỉ vô hiệu token cũ nếu cấp token mới. 429 chỉ do giới hạn chung độc lập nếu bật) | User vẫn `PENDING_VERIFICATION` |
 | Cancellation | Guest không xác thực | Tài khoản ở `PENDING_VERIFICATION`: được xem sự kiện nhưng không được claim quyền vào bán, giữ ghế, đặt vé (BR-ACC-004) | Không ảnh hưởng tồn kho |
 | Recovery — email lỗi | Email adapter lỗi | Notification Center ghi `notification_deliveries` thất bại, retry có backoff; hết lượt → `notification.delivery.failed` + cảnh báo OPS; Guest bấm "Gửi lại" | Tài khoản không bị hủy |
 | Recovery — lỗi DB khi tạo | Transaction rollback | Không có user dở dang, không có event (outbox cùng transaction) | Guest gửi lại an toàn |
@@ -137,7 +140,7 @@ Không có thay đổi trên `performance_seats` hay bất kỳ bảng giao dị
 
 ## 8. Xử lý lỗi và bù trừ
 
-- Mọi thay đổi ở bước 3 và 5 nằm trong **một transaction** kèm outbox ([ADR-007](../18-decisions/ADR-007-transactional-outbox-event-log.md)): không có trường hợp user đã tạo mà không có event, hay event phát cho user không tồn tại.
+- Mỗi bước 3 và 5 dùng **một transaction riêng** kèm outbox ([ADR-007](../18-decisions/ADR-007-transactional-outbox-event-log.md)): không có trường hợp user đã tạo mà không có event, hay event phát cho user không tồn tại.
 - Notification Service tiêu thụ idempotent theo `event_id` (bảng inbox `processed_events`), nên outbox relay gửi lại không sinh email trùng.
 - Gửi email thất bại **không** rollback tài khoản; người dùng tự yêu cầu gửi lại (API-ACC-003), token cũ bị vô hiệu khi token mới được tạo.
 - Không có giao dịch bù trừ tài chính trong luồng này.
@@ -148,7 +151,7 @@ Không có thay đổi trên `performance_seats` hay bất kỳ bảng giao dị
 |---|---|---|
 | Invariant | INV-013 | `audit_logs`, `domain_events` append-only |
 | Business rule | BR-ACC-001, BR-ACC-002, BR-ACC-003 | Email duy nhất, chính sách mật khẩu, hash Argon2id |
-| Business rule | BR-ACC-004, BR-ACC-005 | Tài khoản chưa xác thực bị giới hạn; token 24 giờ, gửi lại ≤ 5/ngày |
+| Business rule | BR-ACC-004, BR-ACC-005 | Tài khoản chưa xác thực bị giới hạn; token 24 giờ, tối đa 5 token trong 24 giờ trượt, tính cả token đầu tiên |
 | Business rule | BR-ACC-007, BR-ACC-029 | Chống dò tài khoản; rate limit endpoint xác thực |
 | Business rule | BR-ACC-008, BR-ACC-013, BR-ACC-016 | Thời hạn token và phiên; 2FA bắt buộc với role nền tảng và Accountant; cảnh báo thiết bị mới |
 | Business rule | BR-ACC-035, BR-ACC-036 | Tham số OTP; đăng nhập Google (OIDC + PKCE, liên kết theo `sub`, email trùng phải xác nhận mật khẩu) |

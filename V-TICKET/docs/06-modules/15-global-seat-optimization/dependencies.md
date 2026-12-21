@@ -30,7 +30,7 @@ flowchart LR
 
 | Module | Dữ liệu cần | Kiểu | Khi lỗi | Fallback |
 |---|---|---|---|---|
-| MOD-06 SSA | `findCandidateBlocks`, `scoreBlock`, `countOrphans`; `allocation_policies` (trọng số điểm); bảng `allocation_requests`, `allocation_results` | Sync (thư viện in-process) | Lỗi thư viện với nhóm → `UNASSIGNED/CANDIDATE_ERROR` | > 5% nhóm lỗi → run FAILED → greedy |
+| MOD-06 SSA | `findCandidateBlocks`, `scoreBlock`, `countOrphans`; `allocation_policies` (trọng số điểm); AllocationHistoryPort (nguồn GSO_BATCH, cùng unit of work) | Sync (thư viện in-process) | Lỗi thư viện với nhóm → `UNASSIGNED/CANDIDATE_ERROR` | > 5% nhóm lỗi → run FAILED → greedy |
 | MOD-04 BKG | Snapshot `performance_seats` AVAILABLE; đếm ghế theo 8 trạng thái và histogram số vé/đơn (phân tích — yêu cầu bổ sung interface); kiểm tra hold CUSTOMER hiện có; tạo hold `ALLOCATION`; tạo order từ hold; release | Sync (service interface) + Async (event) | Snapshot lỗi → batch FAILED; tạo hold lỗi → retry backoff 3 lần → item UNASSIGNED/CONFLICT | Không có fallback ghi trạng thái ghế (nguồn sự thật duy nhất — ADR-002) |
 | MOD-02 EVT | Performance status, ticket tiers, `order.max_tickets`, event/organization | Sync đọc + Async `catalog.performance.*` (gồm `postponed`) | Không đọc được → 503 khi submit | — |
 | MOD-03 MAP | Seat map version `PUBLISHED`: hàng, số ghế, lối đi, tọa độ, cờ accessible, `view_restriction`, section (khu); event `venue.seat_map_version.change_requested` | Sync đọc (cache theo version — bất biến INV-008) | Cache miss + lỗi → batch FAILED | Cache theo `seat_map_version_id` (bất biến nên an toàn) |

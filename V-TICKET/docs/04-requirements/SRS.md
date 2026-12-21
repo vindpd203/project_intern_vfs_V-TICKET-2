@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS) — V-TICKET 2.0
 
 > Cấu trúc theo ISO/IEC/IEEE 29148 (Software Requirements Specification), rút gọn cho dự án.
-> Trạng thái: **Draft** (đã đồng bộ theo [đặc tả v2](product-specification-v2.md) và [spec-v2-mapping.md](spec-v2-mapping.md)) — mọi yêu cầu ở trạng thái `⬜ Not Started (Planned)`.
+> Trạng thái: **Draft** (đã đồng bộ theo [đặc tả v2](product-specification-v2.md) và [spec-v2-mapping.md](spec-v2-mapping.md)) — xem [tiến độ triển khai](../../../PROGRESS.md).
 > SRS không lặp lại nội dung chi tiết: nó **định nghĩa cấu trúc** và **trỏ tới** nơi định nghĩa gốc của từng loại yêu cầu. Số lượng mã trong file này được đếm bằng script từ tài liệu module (20/12/2026).
 
 ## 1. Introduction
@@ -111,8 +111,8 @@ flowchart LR
 | Thành phần | Môi trường |
 |---|---|
 | Client | Trình duyệt hiện đại (Chrome, Edge, Firefox, Safari — 2 phiên bản gần nhất), hỗ trợ Canvas 2D và WebSocket |
-| Server | Node.js (NestJS + TypeScript) trong container |
-| Database | PostgreSQL (Prisma ORM) |
+| Server | Node.js (Express + TypeScript) trong container |
+| Database | PostgreSQL (driver pg) |
 | Môi trường | `local`, `test` (CI), `staging`, `perf-lab`, `demo` — [environments.md](../16-devops/environments.md) |
 | Triển khai | Docker Compose; CI GitHub Actions |
 
@@ -160,7 +160,7 @@ Yêu cầu chung: WCAG 2.1 AA cho luồng khách hàng (NFR-032), responsive t�
 
 | Hệ thống | Giao tiếp | Dữ liệu | Ghi chú |
 |---|---|---|---|
-| PostgreSQL | Prisma / SQL | Toàn bộ dữ liệu vận hành, schema `sim`, `lab` | Nguồn sự thật |
+| PostgreSQL | pg / SQL | Toàn bộ dữ liệu vận hành, schema `sim`, `lab` | Nguồn sự thật |
 | Redis | Client Redis | Hàng đợi, cache, rate limit (dự kiến) | Chờ PoC-01, [ADR-008](../18-decisions/ADR-008-redis-usage.md) |
 | Payment provider mô phỏng | REST + webhook | Payment intent, kết quả, refund | Idempotent, có kịch bản lỗi — [ADR-013](../18-decisions/ADR-013-simulated-payment-provider.md) |
 | Kênh thông báo (email, SMS, push) | Adapter mô phỏng của Notification Center MOD-14 | Vé, nhắc hạn, thông báo hoàn tiền, recovery offer, đến lượt hàng đợi | BR-GEN-014, NFR-049 |

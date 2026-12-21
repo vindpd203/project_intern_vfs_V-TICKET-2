@@ -1,6 +1,6 @@
 # Data Model — MOD-06 SSA
 
-> Trạng thái: **Đề xuất (Planned)** — chưa có migration/Prisma schema.
+> Trạng thái: **Đề xuất (Planned)** — chưa có migration có phiên bản.
 > Quy ước: [docs/README §7](../../README.md#7-quy-ước-kỹ-thuật-dùng-chung-trong-tài-liệu) — bảng `snake_case` số nhiều, PK UUID (UUIDv7), tiền `BIGINT` VND, `timestamptz` UTC, audit fields `created_at, created_by, updated_at, updated_by`.
 > SSA **không** sở hữu dữ liệu ghế. Bảng SSA chỉ là log và cấu hình (thuật toán là hàm thuần — [domain-model §2](../../08-system-design/domain-model.md#2-thực-thể-chính-và-module-sở-hữu)).
 
@@ -8,7 +8,7 @@
 
 | Bảng | Có trong domain-model? | Vai trò | Ghi bởi |
 |---|---|---|---|
-| `allocation_requests` | Có (SSA/GSO) | Một yêu cầu phân bổ cho **một nhóm** | SSA; MOD-15/18/12 ghi qua repository dùng chung với `source` riêng |
+| `allocation_requests` | Có (SSA/GSO) | Một yêu cầu phân bổ cho **một nhóm** | Chỉ adapter SSA qua AllocationHistoryPort, nguồn riêng cho MOD-15/18/12 |
 | `allocation_results` | Có (SSA/GSO) | Phương án xếp hạng của một request (bất biến) | Như trên |
 | `allocation_policies` | Có ([domain-model §7](../../08-system-design/domain-model.md#7-bổ-sung-từ-tài-liệu-module-20122026), mức đề xuất) | Trọng số, chế độ ghế lẻ theo sự kiện + mặc định nền tảng | SSA |
 | `allocation_suspensions` | Có (domain-model §7, mức đề xuất) | Lịch sử tạm dừng gợi ý theo performance | SSA |
@@ -111,7 +111,7 @@ erDiagram
 | allow_split | boolean | N | Mặc định false |
 | policy_id | uuid | Y | FK `allocation_policies.id` |
 | policy_version | integer | Y | Version policy tại thời điểm tính |
-| policy_snapshot | jsonb | N | Trọng số thực dùng (sau chế độ + cờ), `rankingRule`, `modeConstraints`, `splitShapes`, `orphanPolicy`, `diversifyEpsilon`, `degradedCriteria`, `scoringVersion` |
+| policy_snapshot | jsonb | N | Trọng số thực dùng (sau chế độ + cờ), `rankingRule`, `modeConstraints`, `splitShapes`, `orphanPolicy`, `diversifyEpsilon`, `degradedCriteria`, `scoringVersion`, `algorithmVersion`, `k_min`, seed và phiên bản PRNG |
 | seat_map_version_id | uuid | N | Version dùng để tính static score |
 | snapshot_at | timestamptz | N | Thời điểm snapshot tồn kho |
 | status | varchar(16) | N | CHECK IN (`SUGGESTED`,`PARTIAL`,`NO_RESULT`,`FAILED`,`EVALUATED`,`PREVIEWED`,`HELD`,`STALE`,`ABANDONED`,`BATCHED`) — [state-machine.md](state-machine.md) |
@@ -140,7 +140,7 @@ erDiagram
 | total_price_vnd | bigint | N | CHECK ≥ 0; giá tham khảo (BR-SSA-003) |
 | score | numeric(7,6) | N | CHECK 0 ≤ score ≤ 1 |
 | score_breakdown | jsonb | N | `{distance, viewingAngle, adjacency, price, fragmentation, accessibility}` mỗi giá trị ∈ [0,1] |
-| orphan_delta | smallint | N | CHECK BETWEEN −3 AND 6 (khối tách tối đa 3 cửa sổ với `MULTI_ROW`) |
+| orphan_delta | smallint | N | v2: CHECK BETWEEN −3 AND 6. Đề xuất v3: −18..36 theo algorithms §7 |
 | orphan_created | smallint | N | = max(0, orphan_delta) — cột MOD-15 dùng cho chỉ số |
 | is_split | boolean | N | = (`split_shape` ≠ `NONE`) |
 | split_shape | varchar(16) | N | Mặc định `NONE`; CHECK IN (`NONE`,`TWO_ROWS`,`SAME_ROW_AISLE`,`MULTI_ROW`) (BR-SSA-031) |
@@ -203,7 +203,7 @@ erDiagram
 |---|---|---|---|
 | `allocation_requests` (source SSA_*) | SSA | [state-machine.md](state-machine.md) | Partition theo tháng (`created_at`), giữ 90 ngày, sau đó chỉ còn chỉ số tổng hợp; MOD-11 export ẩn danh trước khi xóa |
 | `allocation_results` (source SSA_*) | SSA | Bất biến | Kết quả không được chọn xóa sau `allocation.result_retention_hours` (24h); kết quả được chọn (`selected_result_id`) giữ theo request |
-| Dòng `GSO_BATCH`/`RCV`/`REC` | Module ghi | Theo module đó | Theo module đó (không bị job SSA xóa) |
+| Dòng `GSO_BATCH`/`RCV`/`REC` | SSA qua AllocationHistoryPort | Theo module nguồn | Theo module đó (không bị job SSA xóa) |
 | Dòng `SIM` | MOD-19 | — | Chỉ ghi vào schema `sim` (INV-012) — bảng tương ứng `sim.allocation_requests` cùng cấu trúc |
 | `allocation_policies` | SSA | Cập nhật có version | Vĩnh viễn; lịch sử qua `audit_logs` |
 | `allocation_suspensions` | SSA | ACTIVE → LIFTED | 1 năm |
@@ -221,3 +221,7 @@ Cột `user_id` là dữ liệu cá nhân gián tiếp → xử lý theo [data-p
 | T5 Tạm dừng/mở lại | INSERT/UPDATE `allocation_suspensions` + audit + outbox | Một transaction; unique partial index chặn tạm dừng trùng |
 | Đọc snapshot | SELECT `performance_seats` (id, map_seat_id, status, tier_id) theo `performance_id`; giá tham khảo theo ghế từ bảng giá tĩnh (lát cắt MOD-07 dùng từ Phase 2) / giá động MOD-07 (Phase 4) | READ COMMITTED, chỉ đọc; không `FOR UPDATE` |
 | T6 Kiểm tra lại (API-SSA-013) | SELECT `performance_seats` (id, status) `WHERE id = ANY(:seatIds)` trực tiếp, không cache; nếu có ghế không `AVAILABLE`: UPDATE request `STALE` (`WHERE status IN ('SUGGESTED','PARTIAL')`) + T1 cho request thay thế; luôn UPDATE `rechecked_at`, `recheck_count` | READ COMMITTED; không khóa dòng MOD-04 |
+
+## DD-06 · Quyền ghi lịch sử
+
+Chỉ adapter ứng dụng SSA ghi allocation_requests và allocation_results qua **AllocationHistoryPort** công khai. GSO_BATCH, REC, RCV và SSA_* truyền source, requestId ổn định, scope, phiên bản và dữ liệu nghiệp vụ. Không nhận source từ client. SSA xác thực nguồn gọi, suất, quyền và phiên bản, giữ transaction nội bộ của use case qua unit of work. Khóa logic (source, requestId), PK requestId duy nhất toàn cục. Replay cùng payload trả ID cũ, cùng ID khác nguồn hoặc payload trả conflict và rollback. Kết quả bất biến theo (request_id, rank), retry không cấp rank mới. Repair hợp lệ dùng rank mới theo vòng repair đã lưu. Chuyển trạng thái so sánh trạng thái kỳ vọng. GSO vẫn sở hữu bảng batch. Không cho module ngoài import repository SSA. Thư viện thuần không I/O, không tự ghi. SIM chỉ ghi schema sim, dry-run chỉ ghi lab, không gọi writer vận hành (INV-012).

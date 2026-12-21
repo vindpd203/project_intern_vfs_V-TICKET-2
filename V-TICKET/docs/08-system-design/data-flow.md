@@ -126,7 +126,7 @@ flowchart TB
 flowchart LR
     P["Provider báo SUCCEEDED sau expires_at + grace"] --> PS["PAY: payment SUCCEEDED, bút toán Nợ clearing / Có escrow"]
     PS -->|"outbox: payment.payment.succeeded"| B["BKG: đơn EXPIRED/CANCELLED - không PAID, không đụng performance_seats"]
-    B -->|"port refundLatePayment"| R["PAY: refund LATE_PAYMENT tự duyệt"]
+    B -->|"outbox RefundLatePayment"| R["PAY: refund LATE_PAYMENT tự duyệt"]
     R -->|"payment.refund.succeeded"| N["MOD-14: thông báo khách"]
 ```
 

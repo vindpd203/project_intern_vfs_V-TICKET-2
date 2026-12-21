@@ -62,3 +62,9 @@ Dữ liệu sinh bằng PRNG có seed, lưu trong schema `lab` (INV-012).
 2. Warm-up 1 lần, đo 10 lần; báo cáo median, p95, p99.
 3. Lưu seed dataset, commit hash, script vào `lab.test_runs`; kết quả `lab.benchmark_results`.
 4. Kết quả chưa có cho tới khi chạy; không cập nhật PROGRESS.md khi chưa có bằng chứng.
+
+## Kiểm tra trước khi công bố kết quả
+
+Dùng bảng giá cố định làm đối chứng. Chạy lại cùng chuỗi nhu cầu, giữ nguyên báo giá đã khóa, ghi tỷ lệ chạm trần và sai số làm tròn VND.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

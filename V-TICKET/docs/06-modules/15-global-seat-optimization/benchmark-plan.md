@@ -120,3 +120,13 @@ Biến thể cho mỗi dataset:
 ## 9. Test case liên quan
 
 TC-GSO-020 (F(LS) ≥ F(greedy)), TC-GSO-036 (tái lập), TC-GSO-037 (báo cáo so sánh), TC-GSO-041, TC-GSO-056 (latency), TC-GSO-057 (sinh ứng viên quy mô lớn), TC-GSO-062, TC-GSO-063 (ví dụ đặc tả), TC-GSO-082 (chiến lược mới, Pareto) — xem [test-cases.md](test-cases.md).
+
+## Kiểm tra trước khi công bố kết quả
+
+So greedy và nghiệm tối ưu trên cùng lô nhỏ. Chỉ gọi nghiệm đối chứng là tối ưu khi solver xác nhận. Ghi cận và khoảng cách tối ưu nếu hết giờ.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.
+
+### Đọc kết quả PoC-05
+
+Áp dụng [quy tắc gap §6](algorithms.md) cho Q2, H3 và H8. Ghi rõ số mẫu so được trên tổng mẫu, nguyên nhân loại, tỷ lệ timeout. Không nhập giá trị null thành 0. Mục tiêu nghiên cứu tính trên cùng objective tuyến tính với solver. Điểm F vận hành, mức cải thiện so với greedy và served-seat ratio báo riêng.

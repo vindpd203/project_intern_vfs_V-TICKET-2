@@ -306,7 +306,7 @@ Tổng: **48** gạch đầu dòng — Đã có **22**, Mở rộng **11**, Mớ
 | Actor | System |
 | Điều kiện trước | Option có gán |
 | Điều kiện sau | `priceDiffRefundVnd` từng gán và tổng option |
-| Input | `order_items.paid_amount`, giá tier tại thời điểm mua (PRC `price_history` hoặc snapshot giá trong order item) |
+| Input | `order_items.final_amount`, giá tier tại thời điểm mua (PRC `price_history` hoặc snapshot giá trong order item) |
 | Output | `priceDiffRefundVnd` (BIGINT VND) |
 | Business Rules | BR-RCV-008 |
 | Main Flow | 1. Lấy giá tại thời điểm mua của hạng gốc và hạng thay thế. 2. Tính theo công thức. 3. Làm tròn xuống đơn vị VND |
@@ -784,18 +784,18 @@ Tổng: **48** gạch đầu dòng — Đã có **22**, Mở rộng **11**, Mớ
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Paid-without-Ticket Resolution (WF14, WF15) |
-| Mô tả | Incident `PAID_NO_TICKET` (nguồn `SYSTEM`) tạo khi nhận `payment.payment.orphaned` (MOD-08: payment `SUCCEEDED` nhưng không có đơn `PAID`/vé hợp lệ — ví dụ thanh toán về sau khi hold hết hạn, hoặc lỗi phát hành vé). Mỗi payment là một affected booking (`case_kind=PAID_NO_TICKET`). Xử lý theo nhánh: (1) Đơn `PAID` nhưng thiếu vé → yêu cầu MOD-09 phát hành vé (idempotent) — không đổi ghế; (2) Đơn `EXPIRED`, ghế gốc còn `AVAILABLE` → giữ ghế bằng hold `RECOVERY` (`AVAILABLE → RECOVERY_HOLD`) rồi hoàn tất đơn và phát hành vé **không cần khách đồng ý** (khách đã trả tiền cho đúng ghế đó); (3) Ghế gốc đã bán cho người khác → offer ghế cùng hạng (`REPLACEMENT`) hoặc hoàn tiền; mặc định khi hết hạn = hoàn tiền |
+| Mô tả | Incident `PAID_NO_TICKET` từ `payment.payment.orphaned` cho đơn PAID thiếu vé. Mỗi payment có một affected booking. Không tái giữ cho đơn EXPIRED/CANCELLED, kể cả ghế trống (WF14). |
 | Mục đích | Đặc tả 12.2 "Thanh toán thành công nhưng chưa có vé"; không để khách mất tiền mà không có vé, không cấp vé và hoàn tiền cùng lúc |
 | Actor | System; OPR (xử lý ngoại lệ); CUS (chọn khi ghế gốc không còn) |
-| Điều kiện trước | Payment `SUCCEEDED`; suất chưa `COMPLETED`/`CANCELLED` (nếu đã → chỉ hoàn tiền) |
+| Điều kiện trước | Đơn PAID, payment SUCCEEDED, item thiếu vé. Suất COMPLETED/CANCELLED chỉ xử lý qua PAY. |
 | Điều kiện sau | Affected booking `FULFILLED` (vé đã phát hành), `REISSUED` (ghế thay thế) hoặc `REFUNDED`; liên kết `support_cases` nếu khách đã khiếu nại |
 | Input | Payload `payment.payment.orphaned` (`paymentId`, `orderId?`, `holdId?`, `amount`) |
 | Output | Kết quả nhánh xử lý, `ticketIds[]` hoặc `refundId` |
 | Business Rules | BR-RCV-036, BR-RCV-005 |
-| Main Flow | 1. Consumer idempotent theo `paymentId`. 2. Tạo/gộp incident `PAID_NO_TICKET` theo suất (một incident mở/suất, nhiều affected booking). 3. Xác định nhánh. 4. Nhánh 2: BKG hold `RECOVERY` all-or-nothing → hoàn tất đơn → MOD-09 phát hành vé. 5. Nhánh 3: tìm ứng viên (FEAT-RCV-004) → offer qua luồng chuẩn (duyệt theo BR-RCV-039 khi có nâng hạng/bồi hoàn). 6. Quá `recovery.paid_no_ticket.resolution_minutes` mà nhánh tự động chưa xong → chuyển hoàn tiền |
-| Alternative Flow | A1. Ghế gốc bị khách khác giữ đúng lúc RCV giữ → chuyển nhánh 3 (EC-RCV-021). A2. Khách đã mở yêu cầu hỗ trợ → liên kết case, kết quả cập nhật vào case |
+| Main Flow | 1. Khử trùng theo paymentId và đọc lại đơn. 2. Tạo/gộp incident theo suất. 3. Đề nghị TKT phát bù item thiếu khi còn quyền. 4. Xung đột chủ ghế phải qua Operator xác minh trước khi offer theo plan được duyệt (BR-RCV-039). 5. Đồng bộ kết quả từng item từ TKT/PAY, cập nhật case. |
+| Alternative Flow | A1. Đơn đã hết hạn hoặc hủy → WF14, không tạo hold hay offer. A2. Liên kết case đang mở. |
 | Exception Flow | E1. Event trùng → bỏ qua (EC-RCV-022). E2. MOD-08 đã tự hoàn tiền trước khi RCV xử lý → `NO_ACTION`, không phát hành vé |
-| Validation | Số tiền payment = tổng đơn; không có refund `SUCCEEDED` cho cùng payment khi phát hành vé (INV-004, INV-005) |
+| Validation | Tiền thu khớp đơn, item còn quyền và chưa có quyết định hoàn được duyệt (INV-004/005). |
 | Permissions | PERM-RCV-002 (xem), PERM-RCV-017 (khách phản hồi); thực thi nội bộ bằng service account |
 | Màn hình liên quan | SCR-RCV-003, SCR-RCV-008 |
 | API dự kiến | API-RCV-003, API-RCV-019 |

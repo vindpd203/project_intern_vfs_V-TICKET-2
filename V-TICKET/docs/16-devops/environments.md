@@ -31,7 +31,7 @@
 | `LOG_LEVEL` | debug | warn | info | info | info |
 | Tracing sampling | 1.0 | 0 | 1.0 | 0.01–0.05 (đo overhead trước) | 0.1 |
 | Observability stack | Tùy chọn (profile) | Không | Có | Có (+ k6 → Prometheus) | Có |
-| Replica `api` / `worker` | 1 / 1 | 1 / 1 | 1 / 1 | Theo kịch bản đo | 1 / 1 (Phase 1–4), tăng theo số đo ở Phase 5 |
+| Replica `api` / `worker` (`worker` = 0 khi chưa tách — Proposed, ADR-018) | 1 / 0 | 1 / 0 | 1 / 0 | Theo kịch bản đo | 1 / 0 (Phase 1–4), tăng theo số đo ở Phase 5 |
 | Redis | Theo ADR-008 | Theo ADR-008 | Theo ADR-008 | Cả hai cấu hình để so sánh (PoC-01) | Theo ADR-008 |
 | Backup | Không | Không | `pg_dump` hằng ngày | Không | PITR (WAL) |
 | Cảnh báo | Không | Không | Kênh dev | Không (chỉ dashboard) | Kênh on-call |

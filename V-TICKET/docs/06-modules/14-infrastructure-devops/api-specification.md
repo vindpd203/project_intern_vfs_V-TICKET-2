@@ -5,10 +5,12 @@
 
 ## 1. Tổng hợp
 
+> API-OPS-005..008 (job/queue) giữ Planned. Proposed (ADR-018): job chạy trong process `api`, không pg-boss; dữ liệu `jobs` là mô hình logic chưa chốt bảng vật lý — xác nhận khi ADR-018 được duyệt ([data-model.md](data-model.md)).
+
 | API | Method | Endpoint | Auth | Permission | FEAT | Status |
 |---|---|---|---|---|---|---|
-| API-OPS-001 | GET | `/api/v1/health/live` | Không (mạng nội bộ) | — | 011 | Planned |
-| API-OPS-002 | GET | `/api/v1/health/ready` | Không (mạng nội bộ) | — | 011 | Planned |
+| API-OPS-001 | GET | `/api/v1/health/live` | Không (mạng nội bộ) | — | 011 | Implemented (TASK-089a, test/platform/health.spec.ts) |
+| API-OPS-002 | GET | `/api/v1/health/ready` | Không (mạng nội bộ) | — | 011 | Implemented (TASK-089a, test/platform/health.spec.ts) |
 | API-OPS-003 | GET | `/api/v1/ops/health` | JWT | PERM-OPS-001 | 011, 009 | Planned |
 | API-OPS-004 | GET | `/metrics` (cổng nội bộ 9464) | Không (mạng nội bộ) | — | 009 | Planned |
 | API-OPS-005 | GET | `/api/v1/ops/jobs` | JWT | PERM-OPS-002 | 007 | Planned |
@@ -59,7 +61,7 @@ Reverse proxy công khai **chặn** `/api/v1/health/*` và `/metrics` từ Inter
 | Mục | Nội dung |
 |---|---|
 | Mục đích | Replica sẵn sàng nhận traffic |
-| Kiểm tra | `SELECT 1` timeout 500 ms; migration mới nhất trong `_prisma_migrations` ≥ phiên bản app yêu cầu; Redis `PING` nếu `REDIS_ENABLED=true` |
+| Kiểm tra | `SELECT 1` timeout 500 ms; migration mới nhất trong lịch sử migration ≥ phiên bản app yêu cầu; Redis `PING` nếu `REDIS_ENABLED=true` |
 | Response 200 | `{ "status": "READY" }` |
 | Response 503 | problem+json `code: OPS_DEPENDENCY_UNAVAILABLE`, `checks: [{ "name": "database", "status": "DOWN" }]` — không kèm hostname/lỗi chi tiết |
 | BR | BR-OPS-008, BR-OPS-016 |
@@ -100,7 +102,7 @@ Giá trị trong ví dụ là **minh họa định dạng**, không phải số 
 | Mục | Nội dung |
 |---|---|
 | Định dạng | Prometheus text exposition (OpenTelemetry Prometheus exporter) |
-| Cổng | 9464 (api), 9465 (worker) — không publish ra host ở demo |
+| Cổng | 9464 (api), 9465 (worker, chỉ khi đã tách — ADR-018 Proposed) — không publish ra host ở demo |
 | Danh mục metric | [monitoring.md §3](../../16-devops/monitoring.md#3-metrics) |
 
 ### API-OPS-005 — Danh sách job

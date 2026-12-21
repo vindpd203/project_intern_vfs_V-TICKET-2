@@ -1,6 +1,6 @@
 # API Overview — V-TICKET 2.0
 
-> Bức tranh toàn bộ bề mặt API dự kiến của 20 module theo đặc tả v2 (đánh số module mới, [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md)). **Trạng thái mọi API: ⬜ Not Started (Planned)** — chưa có endpoint nào chạy thật, chưa có OpenAPI sinh từ code.
+> Bức tranh toàn bộ bề mặt API dự kiến của 20 module theo đặc tả v2 (đánh số module mới, [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md)). [OpenAPI Identity](openapi.json) mô tả 15 route đang có ở commit `a73d047`. Các API khác là đặc tả, gồm cả mã đã ngừng dùng.
 > Số liệu được **đếm bằng script** từ bảng danh mục `API-<CODE>-NNN` trong `06-modules/*/api-specification.md` (đợt đồng bộ wave-3, 20/12/2026), không ước lượng. Đặc tả chi tiết (params, body, lỗi, transaction) nằm ở file module được liên kết.
 
 ## 1. Kiến trúc bề mặt API

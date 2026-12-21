@@ -110,7 +110,14 @@ Vị trí mã nguồn thư viện (mindmap gọi là `packages/allocation`; repo
 | Orphan seat rate | $\lvert\{\text{orphan seats}\}\rvert / N_{sell}$ | SSA, GSO, FRG |
 | Group satisfaction rate | Tỷ lệ nhóm được phục vụ với block liền nhau **và** $u(g,b) \ge u_{\min}$ (mặc định 0,6) | SSA, GSO, RCV |
 | Revenue | $\sum_{s\ \text{SOLD}} \pi(s)$ (VND) | GSO, PRC, TWN |
-| Optimality gap | $(Z^{opt} - Z_H)/\lvert Z^{opt}\rvert$, với $Z^{opt}$ là nghiệm tối ưu (hoặc biên trên) từ OR-Tools, $Z_H$ là giá trị của heuristic | GSO, RCV |
+| Optimality gap | Bài toán cực tiểu: $(Z_H - Z^*)/\lvert Z^*\rvert$; cực đại: $(Z^* - Z_H)/\lvert Z^*\rvert$; $Z^*$ là nghiệm tối ưu do OR-Tools chứng minh, $Z_H$ là giá trị heuristic (luôn $\ge 0$; quy tắc và ví dụ ngay dưới bảng) | GSO, RCV |
+
+**Quy tắc báo cáo optimality gap**
+
+- Gap luôn không âm, hướng theo chiều tối ưu hóa: cực tiểu $(Z_H - Z^*)/\lvert Z^*\rvert$, cực đại $(Z^* - Z_H)/\lvert Z^*\rvert$. Ví dụ cực tiểu: $Z^* = 100$, chi phí heuristic $Z_H = 120$ ⇒ gap $= +20\%$ (không phải −20%).
+- $Z^* = 0$: không chia, báo gap tuyệt đối $\lvert Z_H - Z^*\rvert$.
+- Chỉ có cận của solver (timeout, chưa chứng minh tối ưu): báo "gap ≤ x so với cận" và không gọi là tối ưu. Kết quả solver hết thời gian không bao giờ được ghi là optimal.
+- Gap chỉ tính khi cận và điểm heuristic cùng hàm mục tiêu ([GSO §6](../06-modules/15-global-seat-optimization/algorithms.md)).
 
 ## 5. Quan hệ giữa các thuật toán
 

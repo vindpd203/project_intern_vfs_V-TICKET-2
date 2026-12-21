@@ -5,20 +5,38 @@
 > Một milestone chỉ được đánh dấu ✅ khi **mọi** exit criteria đạt và bằng chứng được liên kết trong [PROGRESS.md](../../../PROGRESS.md).
 > Hiện tại: chưa milestone nào đạt; Phase 0 đang thực hiện phần tài liệu (từ 20/12/2026).
 
+## 0. MS-VS — Lát cắt dọc
+
+Mốc giao đầu tiên theo quyết định 21/12/2026 ([mvp-scope §3.2](mvp-scope.md#32-phase-1--nền-tảng-quản-lý-mod-01-02-03-14-cơ-bản)). Gồm task VS-0..VS-6 ở [product-backlog §6](product-backlog.md#6-lát-cắt-dọc-phase-1), ước lượng ~Sprint 21 ([sprint-planning §3](sprint-planning.md#3-sprint-theo-lát-cắt-dọc)). Đạt MS-VS **không** có nghĩa đạt MS-1 hay MS-2: exit criteria của hai mốc đó giữ nguyên cho phạm vi đầy đủ.
+
+| Exit criteria | Bằng chứng yêu cầu |
+|---|---|
+| Migration chạy từ DB rỗng trong CI; readiness và tắt êm hoạt động | Link CI + test |
+| Deny-by-default: mọi route có khai báo quyền; truy cập chéo tổ chức bị từ chối | Test route ↔ OpenAPI, TC permission |
+| Organizer tạo sự kiện, nhập và publish sơ đồ, thêm Staff, Admin duyệt; suất diễn `ON_SALE` | Integration test và script dữ liệu demo qua API (TASK-078b; UI Organizer/Admin ngoài lát cắt, D-VS-08) |
+| PoC-01 có số đo; ADR-012 được PO quyết định theo Evidence | Báo cáo PoC-01 |
+| Concurrency: 0 double-sell (C01 quy mô vừa, C03, C18), 0 payment `SUCCEEDED` trùng (C02, C21), sweeper và thanh toán (C19), check-in (C11, C20) | Báo cáo test có số request thực tế, cấu hình máy |
+| Thanh toán mô phỏng: thành công, thất bại nhiều lần giữ hold (ADR-017), timeout, callback trùng; sổ cái cân | Integration test |
+| `booking.order.paid` → vé qua outbox; check-in đúng một lần (INV-006) | Integration test |
+| E2E Playwright từ chọn ghế đến check-in | Link CI (TASK-078a) |
+| Lõi SSA: TC-SSA-098..100 xanh; microbenchmark có cấu hình máy; không tuyên bố giảm ghế lẻ hay p95 API | Báo cáo benchmark |
+| Thanh toán muộn hoặc đơn `PAID` thiếu vé dừng ở trạng thái "đã thu, chưa hoàn" có cờ (D-VS-07) | Test + ghi chú demo |
+
 ## 1. Tổng quan
 
 Thời điểm là **ước lượng tương đối** theo năng lực giả định ~12 SP/sprint 2 tuần ([sprint-planning.md §2](sprint-planning.md#2-giả-định-năng-lực)) và tổng SP mỗi phase trong [product-backlog.md](product-backlog.md); không phải ngày cam kết.
 
 | Milestone | Phase | TASK | Thời điểm ước lượng (toàn bộ task) | Thời điểm ước lượng (chỉ Must) | Trạng thái |
 |---|---|---|---|---|---|
-| MS-0 | Phase 0 — Tài liệu, nền tảng kỹ thuật & PoC rủi ro cao | TASK-001..012, 017..020, 022..030, 087 | ~Sprint 6 | ~Sprint 6 | 🔄 In Progress (tài liệu) |
-| MS-1 | Phase 1 — Nền tảng quản lý | TASK-031..044, 088..103 | ~Sprint 20 | ~Sprint 15 | ⬜ Not Started |
+| MS-VS | Lát cắt dọc (Phase 1–2 rút gọn + lõi SSA) | TASK ở [product-backlog §6.3](product-backlog.md#63-task) | ~Sprint 21 | ~Sprint 21 | 🔄 In Progress (Sprint 1 code xong 21/12/2026, chờ CI GitHub) |
+| MS-0 | Phase 0 — Tài liệu, nền tảng kỹ thuật & PoC rủi ro cao | TASK-001..012, 017..020, 022..028, 030, 087 | ~Sprint 6 | ~Sprint 6 | 🔄 In Progress (tài liệu) |
+| MS-1 | Phase 1 — Nền tảng quản lý | TASK-029 (Sprint 15 của lát cắt), 031..044, 088..103 | ~Sprint 20 | ~Sprint 15 | ⬜ Not Started |
 | MS-2 | Phase 2 — Hoàn thiện hệ thống bán vé | TASK-045..052, 059..064, 078, 104..118 | ~Sprint 34 | ~Sprint 23 | ⬜ Not Started |
 | MS-3 | Phase 3 — Tối ưu chỗ ngồi | TASK-013, 014, 021, 053..058, 074, 119..123 | ~Sprint 41 | ~Sprint 27 | ⬜ Not Started |
 | MS-4 | Phase 4 — Nghiệp vụ nâng cao | TASK-015, 065..068, 071..073, 076, 124..129 | ~Sprint 51 | ~Sprint 32 | ⬜ Not Started |
 | MS-5 | Phase 5 — Nghiên cứu chuyên sâu | TASK-016, 069, 070, 075, 077, 079..086, 130..138 | ~Sprint 63 | ~Sprint 36 | ⬜ Not Started |
 
-Ánh xạ từ milestone của mindmap gốc (đánh số cũ): M1 "Kiểm chứng" → MS-0 (chỉ PoC-01/02/03; PoC-04/05/07 dời về đầu Phase 3/5); M2 "Bán vé" → MS-1 + MS-2; M3/M4 "Ba trụ cột" → MS-3 (Optimization), MS-4 (Recovery), MS-5 (Simulation); M5 "Hoàn thiện" → MS-5.
+Cột thời điểm của MS-0..MS-5 tính theo lịch sprint cũ, trước lát cắt dọc. Lập lại sau MS-VS. Ánh xạ từ milestone của mindmap gốc (đánh số cũ): M1 "Kiểm chứng" → MS-0 (chỉ PoC-01/02/03; PoC-04/05/07 dời về đầu Phase 3/5); M2 "Bán vé" → MS-1 + MS-2; M3/M4 "Ba trụ cột" → MS-3 (Optimization), MS-4 (Recovery), MS-5 (Simulation); M5 "Hoàn thiện" → MS-5.
 
 ## 2. MS-0 — Tài liệu, nền tảng kỹ thuật & PoC rủi ro cao
 
@@ -27,12 +45,12 @@ Thời điểm là **ước lượng tương đối** theo năng lực giả đ�
 | Đủ tài liệu `01`–`18` + mindmap theo đặc tả v2; không file rỗng/TODO; không link hỏng, không ID trùng | Kết quả script kiểm tra của TASK-009 |
 | 20 module, 10 role, 30 workflow WF-GEN-001..030, 6 portal nhất quán với [spec-v2-mapping.md](../04-requirements/spec-v2-mapping.md) và SOD-01..07 | Báo cáo review TASK-009 |
 | PoC-01: số double-sell = 0 với phương án được chọn; p50/p95/p99 cho SQL có điều kiện vs Redis lock | Báo cáo PoC-01: script, số request đồng thời thực tế, cấu hình máy |
-| PoC-02: replay cùng `Idempotency-Key` trả cùng kết quả; khác payload bị từ chối | Báo cáo PoC-02 + test tự động |
+| PoC-02 (gộp vào TASK-088a): replay cùng `Idempotency-Key` trả cùng kết quả; khác payload bị từ chối | Báo cáo PoC-02 + test tự động |
 | PoC-03: FPS và thời gian vẽ đầu cho 50.000 ghế | Báo cáo PoC-03 (trình duyệt, cấu hình máy) |
-| ADR-008, ADR-012 Accepted/Rejected; ADR-007 quyết định; DM-OPEN-01 chốt | File ADR có mục Evidence |
+| ADR-008, ADR-012 Accepted/Rejected; ADR-007 quyết định (gate A thiết kế trước Sprint 2, gate B đo outbox lag ở PoC-01: [dependencies §5.1](dependencies.md#51-gate-quyết-định-outbox-job-và-guard-quyền)); DM-OPEN-01 chốt | File ADR có mục Evidence |
 | Schema, API, wireframe Phase 1–2 cập nhật theo kết quả PoC | Diff tài liệu + Worklog |
-| Khung `V-TICKET/Backend`, `V-TICKET/Frontend` khởi động được; Docker Compose chạy PostgreSQL | Lệnh chạy + log |
-| PROGRESS ghi đúng: tài liệu xong, **0 chức năng triển khai** | [PROGRESS.md](../../../PROGRESS.md) |
+| Khung Backend khởi động được, Compose chạy PostgreSQL. Kiểm khung Frontend ở TASK-029 thuộc MS-1 | Lệnh chạy + log |
+| PROGRESS tách tài liệu, PoC và tính năng theo bằng chứng. Đối chiếu 15 route Identity với test và OpenAPI, không suy ra 15 feature xong | [PROGRESS.md](../../../PROGRESS.md) |
 
 ## 3. MS-1 — Nền tảng quản lý
 
@@ -41,7 +59,7 @@ Thời điểm là **ước lượng tương đối** theo năng lực giả đ�
 | Nền tảng dùng chung chạy trong CI: migration từ DB rỗng, outbox không mất event khi rollback, `audit_logs` append-only có `correlation_id`, `idempotency_records`, health check | Link CI xanh + test tích hợp |
 | Organizer tạo sự kiện → venue → suất diễn → 8 hạng vé → đợt mở bán → cấu hình khuyến mãi; Venue Manager thiết kế sơ đồ trên Studio và publish version | E2E test + ảnh/video demo |
 | Sự kiện đi đúng state machine 14 trạng thái; Admin duyệt qua `approval_requests` (`EVENT_REVIEW`), người tạo không tự duyệt (SOD-03) | Test state machine + permission |
-| Engine phê duyệt chung có registry 19 subject type (D9); requester ≠ approver cho mọi loại | Unit/integration test |
+| Engine phê duyệt chung có registry 21 subject type (D9); requester ≠ approver cho mọi loại | Unit/integration test |
 | Version sơ đồ đã publish không sửa được (INV-008); ghế có trạng thái mặc định `MAINTENANCE`/`RESERVED` và `view_restriction` | Test DB trigger + test dữ liệu |
 | Scoped RBAC: test Allow/Deny/Own/Organization cho role Phase 1 | Bộ TC permission xanh |
 | Notification Center gửi in-app + email cho đăng ký, duyệt tổ chức/sự kiện | Integration test |

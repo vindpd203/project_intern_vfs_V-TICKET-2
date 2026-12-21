@@ -84,3 +84,9 @@ Ngưỡng là **giả thuyết để đánh giá**, sẽ được sửa sau lầ
 | Chỉ một máy đo (R07) | Ghi cấu hình; ưu tiên so sánh tương đối; khi có thể chạy lại trên máy thứ hai |
 | Mobile mô phỏng ≠ thiết bị thật | Ghi rõ "mô phỏng"; bổ sung thiết bị thật nếu có |
 | JIT warm-up làm sai lệch micro-benchmark | Warm-up + nhiều lần lặp, báo cáo phân phối |
+
+## Kiểm tra trước khi công bố kết quả
+
+So sánh hit-test với quét tuyến tính trên cùng tọa độ, kể cả khi zoom và khi hai khung bao giao nhau. Ghi sai lệch trước khi báo FPS.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

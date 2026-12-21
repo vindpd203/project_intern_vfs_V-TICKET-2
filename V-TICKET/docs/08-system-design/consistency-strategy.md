@@ -140,17 +140,17 @@ Tặng miễn phí: phí 0, không tạo wallet hold.
 | INV-001 | Conditional UPDATE có thứ tự + `SKIP LOCKED` ([concurrency-strategy.md §2](concurrency-strategy.md#2-c1c2--giữ-ghế)) | `CHECK` status/hold_id; partial unique trên hold item đang hiệu lực | PoC-01, test đồng thời |
 | INV-002 | TKT phát hành trong transaction có `processed_events` | Partial unique `tickets(performance_seat_id) WHERE status IN ('ISSUED','LOCKED','CHECKED_IN')` | Test giao event trùng |
 | INV-003 | Hàm domain tạo entry luôn cân bằng | Trigger/constraint kiểm tra Σ Nợ = Σ Có; DB role chỉ INSERT | Test property-based |
-| INV-004 | Idempotency-Key + unique `provider_txn_id`; đơn tổng tiền 0 không có payment (D7) | Partial unique `payments(order_id) WHERE status='SUCCEEDED'` | PoC-02 |
-| INV-005 | Khóa dòng `orders` khi tạo refund | Kiểm tra lại khi refund `SUCCEEDED` | Test hoàn tiền đồng thời |
+| INV-004 | Idempotency-Key + unique `payments(provider, provider_ref)` + inbox `(provider, event_id)`; đơn tổng tiền 0 không có payment (D7) | Partial unique `payments(order_id) WHERE status='SUCCEEDED'` và `WHERE status='PENDING'` | PoC-02 |
+| INV-005 | Khóa dòng `payments` khi duyệt refund, cộng `refunded_amount` cùng transaction | `CHECK refunded_amount BETWEEN 0 AND amount`; partial unique `refund_items(order_item_id) WHERE active` | Test hoàn tiền đồng thời |
 | INV-006 | Conditional UPDATE `tickets` | Partial unique `checkins(ticket_id) WHERE result='ACCEPTED'` | Test hai cổng quét cùng lúc |
 | INV-007 | `tickets.owner_user_id NOT NULL`, đổi chủ trong một transaction với `ticket_ownerships` | — | Test chuyển nhượng |
 | INV-008 | Domain từ chối sửa version `PUBLISHED` | Trigger chặn UPDATE | Test API sửa map đã publish |
 | INV-009 | Hệ quả INV-001 (ghế có số); bộ đếm có điều kiện trên `performance_zone_inventories` (khu đứng) | Job đối soát số ghế theo tier | Test vượt sức chứa |
-| INV-010 | Server tính lại tổng tiền từ `price_locks`, không tin client | `CHECK (total_amount >= 0)` | Test client gửi giá giả |
+| INV-010 | Server tính lại tổng tiền từ `price_locks`, không tin client | CHECK đẳng thức `total_amount = subtotal_amount - discount_amount + fee_amount`, các cột ≥ 0 (`orders`, `order_items`) | Test client gửi giá giả |
 | INV-011 | Saga recovery chỉ đổi ghế sau `ACCEPTED` hoặc hành động mặc định đã duyệt | Audit mọi `ticket.ticket.voided` có `recoveryPlanId` | Test thực thi plan chưa duyệt |
 | INV-012 | Schema `sim`/`lab` + DB role tách ([ADR-010](../18-decisions/ADR-010-simulation-data-isolation.md)) | `environment` trong envelope | Test quyền DB role |
 | INV-013 | DB role chỉ INSERT/SELECT trên `audit_logs`, `domain_events` | Trigger chặn UPDATE/DELETE | Test quyền |
-| INV-014 | Domain kiểm tra mọi ghế cùng `performance_id`; `orders.performance_id` FK | — | Test đơn trộn suất diễn |
+| INV-014 | Domain kiểm tra mọi ghế cùng `performance_id` | FK tổ hợp `order_items(order_id, performance_id)`, `seat_hold_items(hold_id, performance_id)` ([constraints INV-014](../09-database/constraints.md#inv-014--một-đơn-một-suất-diễn)) | Test đơn trộn suất diễn |
 | INV-015 | Khóa dòng ví + kiểm tra số dư trong transaction PAY | `CHECK` số dư ≥ 0 trừ tài khoản hệ thống | Test chi vượt số dư |
 
 ## 6. Đối soát (reconciliation)
@@ -171,5 +171,24 @@ Bộ đếm kiểm tra tính đúng (ví dụ số ghế bán trùng phải bằ
 | ID | Nội dung | Trạng thái |
 |---|---|---|
 | DM-OPEN-01 | INV-002 khi TKT thu hồi/phát hành lại vé: (a) outbox + job đối soát (eventual vài giây — đề xuất của §3, 07-workflows); (b) TKT gọi port của BKG trong **cùng** transaction (đề xuất của MOD-09) | **Còn mở** — chốt sau PoC-01/02 ([domain-model §7](domain-model.md#mâu-thuẫn-còn-mở)) |
-| DM-OPEN-02 | Thời điểm thu hồi vé vs trả ghế khi hoàn tiền: MOD-09 thu hồi khi refund `APPROVED`, MOD-04 trả ghế khi `payment.refund.succeeded` — khoảng giữa vé `REVOKED` nhưng ghế còn `SOLD` | **Còn mở** (D8) — khi chốt, job đối soát §6 phải loại trừ khoảng này để không báo nhầm vi phạm INV-002 |
+| DM-OPEN-02 | Thời điểm thu hồi vé vs trả ghế khi hoàn tiền: MOD-09 thu hồi khi refund `APPROVED`, MOD-04 trả ghế khi `payment.refund.succeeded` — khoảng giữa vé `REVOKED` nhưng ghế còn `SOLD` | **Đã chốt 21/12/2026 — phương án A** (D8): giữ thứ tự trên, chỉ trả ghế sau `succeeded`. Job đối soát §6 loại trừ ghế có refund `APPROVED`/`PROCESSING` để không báo nhầm vi phạm INV-002 |
 | SOD-02 recompute | RCV tính lại phương án trong giới hạn đã duyệt có cần duyệt lại không | **Còn mở** — chờ người dùng/PO (D17) |
+
+## Bảng chuyển trạng thái liên module
+
+Bảng này xác định điểm bàn giao. Xem [domain-model §3](domain-model.md) và bảng từng module để biết đầy đủ các cạnh được phép. Chủ dữ liệu là module ghi trong cột Actor qua PostgreSQL. Snapshot, bộ nhớ đệm và thông báo chỉ phục vụ đọc. Các mốc tạm thời phải có cách thoát ở [ma trận lỗi](concurrency-strategy.md).
+
+| Entity | Current State | Action | Next State | Actor | Guard | Side Effects |
+|---|---|---|---|---|---|---|
+| Event | PUBLISHED hoặc SALES_CLOSED | Đợt mở | ON_SALE | EVT scheduler | D20, có suất mở, trước khi diễn | Ghi cùng TX suất, phát thay đổi khi đổi trạng thái |
+| Performance | SCHEDULED | Mở bán | ON_SALE | EVT | Đúng lịch, phiên bản và điều kiện bán | Kích hoạt tồn, không cho giữ nếu chưa sẵn sàng |
+| Seat Inventory | AVAILABLE | Giữ nhóm | HELD | BKG theo Customer | Đủ mọi ghế đúng suất | Hold và giá, nếu thiếu rollback |
+| Seat Hold | ACTIVE | Bắt đầu trả | PAYMENT_PENDING | BKG theo PAY | H2, giờ sau khóa nhỏ hơn hạn | Đặt deadline, chuyển ghế và cập nhật đơn |
+| Booking | Hold có hiệu lực | Checkout | Đơn PENDING_PAYMENT | BKG | Chủ hợp lệ, một suất, giá máy chủ | Booking là chuỗi thao tác, không tạo thêm bảng trạng thái |
+| Payment | PENDING | Xác nhận thu | SUCCEEDED | PAY | Xác thực nguồn, đúng số tiền, chưa ghi thành công | Journal cân bằng và outbox, xử lý muộn theo WF14 |
+| Order | PENDING_PAYMENT | Xác nhận đủ tiền hoặc tổng 0 | PAID | BKG | Quyền trên item, hạn và payment hợp lệ nếu cần | SOLD hoặc tăng sold_qty, booking.order.paid |
+| Ticket | Chưa phát | Nhận event | ISSUED | TKT | Item còn quyền, không vé hợp lệ khác, không bị chặn phát | Ownership, thông báo, đối soát WF15 |
+| Check-in | Ticket ISSUED | Quét online | Ticket CHECKED_IN | Staff qua TKT | Đúng cổng, thời gian, phiên bản, chưa dùng | Ghi ACCEPTED cùng TX, từ chối lần tiếp theo |
+| Refund | APPROVED | Chi | PROCESSING | PAY worker | Xác nhận theo WF16 với item vé, xác minh không có quyền vé với WF14 | Tra lại khi timeout, FAILED retry có giới hạn, SUCCEEDED cập nhật đúng item |
+
+**Phân biệt lệnh với sự kiện.** [WF14](../07-workflows/wf14-late-payment-after-hold-expiry.md) dùng command RefundLatePayment sau commit. Đối soát không phát payment.payment.orphaned cho đơn đã hết hạn. [WF15](../07-workflows/wf15-paid-without-ticket.md) chỉ bồi hoàn item thiếu của đơn đã PAID có khoản thu, theo hạn tuyệt đối do PAY quản lý. Khi hoàn gián đoạn, [WF16](../07-workflows/wf16-order-cancellation-refund.md) yêu cầu chặn chi nếu thiếu bằng chứng, giữ quyền trên tồn cho tới khi có đủ điều kiện trả. DM-OPEN-01/02 còn chờ chốt. R5 phải phân biệt item đang hoàn với vé chưa phát.

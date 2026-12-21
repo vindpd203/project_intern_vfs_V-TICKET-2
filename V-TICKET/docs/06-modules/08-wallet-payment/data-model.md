@@ -27,7 +27,7 @@
 | `finance_exports` | **đề xuất bổ sung (đặc tả v2)** | Export CSV/XLSX tài chính | PAY |
 | `kernel.idempotency_records` | Shared Kernel ([data-dictionary §3](../../09-database/data-dictionary.md#3-shared-kernel-schema-kernel)) | Kết quả request theo `Idempotency-Key`; PAY ghi qua `IdempotencyService` dùng chung với `scope='PAY'` | Shared Kernel (không thuộc PAY/BKG) |
 
-Dữ liệu PAY **đọc** từ module khác qua service interface: `orders`, `order_items` (`total_amount`, `fee_amount`, `fee_policy_version`, `list_price`, `discount_amount`, `paid_amount`, `voucher_code` — cột do MOD-04 sở hữu, giá/giảm do MOD-07 tính), `approval_requests` (MOD-01, trạng thái phê duyệt), `performances`, `event_policies` (MOD-02), `tickets.status` (MOD-09).
+Dữ liệu PAY **đọc** từ module khác qua service interface: `orders`, `order_items` (`total_amount`, `fee_amount`, `fee_policy_version`, `unit_price`, `discount_amount`, `final_amount`, `voucher_code` — cột do MOD-04 sở hữu, giá/giảm do MOD-07 tính), `approval_requests` (MOD-01, trạng thái phê duyệt), `performances`, `event_policies` (MOD-02), `tickets.status` (MOD-09).
 
 ## 2. Chi tiết bảng
 
@@ -115,7 +115,7 @@ Ràng buộc cân bằng (INV-003): `CONSTRAINT TRIGGER … DEFERRABLE INITIALLY
 | `version` | int | | |
 | audit fields | | | |
 
-Index/unique: partial unique `(order_id) WHERE status='SUCCEEDED'` (INV-004); partial unique `(order_id) WHERE status='PENDING'` (BR-PAY-035); unique `(provider, provider_ref)`; index `(status, next_check_at)`; index `(organization_id, created_at)`; index `(user_id, created_at DESC)`.
+Index/unique: index thường `(order_id)` cho tra cứu mọi payment của đơn (Phase 3, [indexing-strategy H0](../../09-database/indexing-strategy.md)); partial unique `(order_id) WHERE status='SUCCEEDED'` (INV-004); partial unique `(order_id) WHERE status='PENDING'` (BR-PAY-035); unique `(provider, provider_ref)`; index `(status, next_check_at)`; index `(organization_id, created_at)`; index `(user_id, created_at DESC)`.
 
 ### 2.6. `payment_attempts`
 
@@ -135,11 +135,12 @@ Index/unique: partial unique `(order_id) WHERE status='SUCCEEDED'` (INV-004); pa
 | Cột | Kiểu | Ràng buộc | Mô tả |
 |---|---|---|---|
 | `id` | uuid | PK | |
-| `payment_id` | uuid | FK, NOT NULL | |
+| `payment_id` | uuid | FK, NOT NULL | Với DUPLICATE_CHARGE dùng payment của attempt thừa, không mặc định lấy payment thắng. |
 | `order_id` | uuid | NOT NULL | |
 | `batch_id` | uuid | FK `refund_batches.id`, NULL | |
 | `kind` | varchar(8) | `FULL`,`PARTIAL`,`GOODWILL` | |
-| `reason` | varchar(24) | `CUSTOMER_REQUEST`,`SUPPORT`,`DISPUTE`,`RECOVERY`,`LATE_PAYMENT`,`EVENT_CANCELLED` | |
+| `reason` | varchar(24) | `CUSTOMER_REQUEST`,`SUPPORT`,`DISPUTE`,`RECOVERY`,`LATE_PAYMENT`,`EVENT_CANCELLED`,`TICKET_NOT_ISSUED`,`DUPLICATE_CHARGE` | Hai lý do cuối chỉ do hệ thống tạo. |
+| `surplus_attempt_id` | uuid | NOT NULL khi và chỉ khi reason = DUPLICATE_CHARGE | FK attempt đã xác minh khoản thu thừa, số hoàn đúng số provider thu thừa. |
 | `source_ref` | uuid | NULL | recovery plan / batch source |
 | `amount` | bigint | CHECK `> 0` | Gồm `fee_refunded` |
 | `fee_refunded` | bigint | CHECK `>= 0 AND fee_refunded <= amount` | |
@@ -155,7 +156,7 @@ Index/unique: partial unique `(order_id) WHERE status='SUCCEEDED'` (INV-004); pa
 | `note` | text | | |
 | `version` + audit fields | | | |
 
-Index/unique: partial unique `(batch_id, order_id) WHERE batch_id IS NOT NULL` (BR-PAY-022); partial unique `(payment_id) WHERE reason='LATE_PAYMENT'`; index `(status, next_retry_at)`; index `(order_id)`.
+Index/unique: partial unique `(batch_id, order_id) WHERE batch_id IS NOT NULL` (BR-PAY-022); partial unique `(payment_id) WHERE reason='LATE_PAYMENT'`; index `(status, next_retry_at)`; index `(order_id)`. Partial unique `(payment_id, surplus_attempt_id) WHERE reason='DUPLICATE_CHARGE'`. FK ghép tới payment_attempts(payment_id, id), đặt UNIQUE trên cặp đích. Đối soát provider_ref để tránh coi cùng charge là hai attempt. Không tạo refund_items hay cộng tiền thừa vào refunded_amount của khoản thu hợp lệ.
 
 ### 2.8. `refund_items` (đề xuất)
 
@@ -244,7 +245,7 @@ Partial unique `(source_ref) WHERE status IN ('PENDING_APPROVAL','APPROVED','RUN
 | `PAYOUT` (v2) | 2030 (organization) | 1020 |
 | `COMPENSATION` (v2) | Theo postings đã duyệt (≥ 2, cân bằng) | |
 
-Phí hủy (FEAT-PAY-020) **không** có entry riêng: refund chỉ hoàn `paid_amount − cancellation_fee (+ phí nền tảng nếu được hoàn)`, phần phí hủy nằm lại 2020 và vào 2030 khi `SETTLEMENT`. Đơn 0 ₫ không có payment và không có entry (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)).
+Phí hủy (FEAT-PAY-020) **không** có entry riêng: refund chỉ hoàn `final_amount − phí nền tảng không được hoàn − cancellation_fee`, phần phí hủy nằm lại 2020 và vào 2030 khi `SETTLEMENT`. Đơn 0 ₫ không có payment và không có entry (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)).
 
 ## 4. ER
 
@@ -353,7 +354,7 @@ erDiagram
 | TX-5 Settlement | {khóa escrow → entry SETTLEMENT → escrow CLOSED → outbox} |
 | TX-6 Xác nhận yêu cầu ví (v2) | {khóa `payments` (state guard `PENDING`, `confirmed_at IS NULL`, `expires_at > now`) → khóa `wallets` → entry `PAYMENT_WALLET_CAPTURE` → `wallet_holds` `CAPTURED` → payment `SUCCEEDED` → `payment_receipts` → `idempotency_records` → outbox} |
 | TX-7 Chi trả settlement (v2) | {khóa `settlements` (`APPROVED`) → kiểm tra số liệu không đổi → khóa 2030 của tổ chức → entry `PAYOUT` → settlement `COMPLETED` → outbox `payment.settlement.completed`} |
-| TX-8 Hết hạn yêu cầu (v2) | {khóa `payments` `PENDING` quá `expires_at` → entry `WALLET_HOLD_RELEASE` → `wallet_holds` `RELEASED` → payment `CANCELLED` → outbox}; sau commit gọi MOD-04 `releasePaymentPending` (idempotent) |
+| TX-8 Hết hạn yêu cầu (v2) | {khóa `payments` `PENDING` quá `expires_at` → entry `WALLET_HOLD_RELEASE` → `wallet_holds` `RELEASED` → payment `CANCELLED` → outbox}; sau commit gọi MOD-04 event `payment.payment.cancelled`/`failed` (BKG trả hold) (idempotent) |
 | Thứ tự khóa | Luôn `payments` → `wallets` → `ledger_accounts` (id tăng dần) để tránh deadlock; `settlements` trước `ledger_accounts` |
 | Lifecycle bổ sung (v2) | `payment_receipts`, `settlements`, `settlement_lines`: vĩnh viễn (chứng từ tài chính). `provider_webhook_events`: payload 90 ngày rồi xóa payload, giữ `(provider, event_id, status)`. `finance_exports`: file 7 ngày, metadata 1 năm. `ledger_rebuild_runs`: 1 năm. `wallet_holds`: vĩnh viễn (gắn entry) |
 
@@ -378,7 +379,7 @@ erDiagram
 | `payments` | `last_status_check_at` | timestamptz | Giới hạn `refresh` |
 | `payments` | `orphan_status` | varchar(24) NOT NULL DEFAULT `NONE`, CHECK IN (`NONE`,`DETECTED`,`RESOLVED_TICKETED`,`RESOLVED_COMPENSATED`) | FEAT-PAY-018 |
 | `payments` | `orphan_detected_at`, `orphan_resolved_at` | timestamptz | |
-| `refunds` | `reason` thêm `TICKET_NOT_ISSUED`, `DUPLICATE_CHARGE` | | FEAT-PAY-018, 011 |
+| `refunds` | Lý do và khóa bù trừ theo §2.7 | Phân biệt item thiếu vé với khoản thu provider thừa | FEAT-PAY-018, 011 |
 | `refunds` | `cancellation_fee` | bigint NOT NULL DEFAULT 0, CHECK `>= 0` | Snapshot phí hủy |
 | `refunds` | `cancellation_fee_policy_version` | int NULL | |
 | `refunds` | `approval_request_id` | uuid NULL | Engine MOD-01 |

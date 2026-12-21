@@ -314,7 +314,7 @@ Content-Type: application/json
 
 | Event | Hướng | Payload | Consumer / Producer |
 |---|---|---|---|
-| `ticket.ticket.issued` | Publish | `ticketId, orderItemId, performanceSeatId, ownerUserId` | MOD-20, MOD-11, notification |
+| `ticket.ticket.issued` | Publish | `ticketId, orderItemId, performanceSeatId?, zoneInventoryId?, ownerUserId` | MOD-20, MOD-11, notification |
 | `ticket.ticket.checked_in` | Publish | `ticketId, performanceId, gateId, at` | MOD-20, MOD-19 (dữ liệu tham chiếu) |
 | `ticket.ticket.locked` | Publish | `ticketId, lockReason` | MOD-10, MOD-12 |
 | `ticket.ticket.voided` | Publish | `ticketId, voidReason, replacedBy` | MOD-10, MOD-20 |
@@ -341,3 +341,13 @@ Content-Type: application/json
 | `identity.approval.approved`, `identity.approval.rejected` | Consume (`subject_type=CHECKIN_EXCEPTION`) | | Thực thi / từ chối ngoại lệ check-in (FEAT-TKT-019) |
 | `notification.delivery.failed` | Consume (template của TKT) | | Đánh dấu cảnh báo "Email chưa gửi được" trên vé (FEAT-TKT-014) |
 | `catalog.performance.completed` | Consume | | Dừng job tính tải cổng; chuyển case `CHECKIN_ISSUE` đang ở hàng đợi Staff về Operator khi assignment hết hạn |
+
+### Biểu diễn quyền vào cửa theo item
+
+Cho API-TKT-001/002 và kết quả tra cứu có vị trí, nhánh ghế dùng seat và seatLabel hiện có. Nhánh đứng trả seat, seatLabel và mapPreview bằng null, kèm section và tên khu từ sơ đồ đúng phiên bản. Không trả vị trí giả. Xác thực và check-in vẫn theo ticketId, scanId, suất, cổng và allowed_section_ids. Hai vé đứng cùng khu có hai ticketId khác nhau. API đổi ghế chỉ nhận newPerformanceSeatId cho vé đánh số. Không đổi loại vé qua thao tác cấp lại.
+
+### Xác nhận trước khi chi hoàn theo WF16
+
+Hợp đồng nội bộ đề xuất, chưa phải route. Trong Unit of Work, lớp điều phối khóa các item BKG theo ID tăng dần trước khi kiểm tra vé qua TKT. Với mỗi orderItemId, TKT trả bằng chứng REVOKED gắn đúng item, hoặc xác nhận chưa có vé sau khi đã đặt chặn phát hành. Nếu CHECKED_IN, thiếu bằng chứng hay phiên bản thay đổi, giữ hoàn ở đối soát. Không suy ra an toàn từ việc chưa thấy event.
+
+Với nhánh thiếu vé, PAY ghi quyết định bồi hoàn theo item trong cùng TX dưới khóa trên. Mọi đường phát hành và cấp lại phải kiểm quyết định đó qua lớp điều phối sau khóa trước INSERT, kể cả replay. Đã có vé hợp lệ thì không tự hoàn theo nhánh thiếu vé. Refund thông thường cần thu hồi theo WF16. Rời TX rồi mới gọi provider. Nếu adapter hoặc cổng kiểm tra không khả dụng thì dừng, không mặc định cho phép. Không dùng nhánh này để thu hồi vé của khoản thu chính khi chỉ hoàn khoản thu trùng.

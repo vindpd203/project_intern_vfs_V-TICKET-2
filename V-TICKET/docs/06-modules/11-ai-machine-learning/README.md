@@ -15,7 +15,7 @@
 | Nhóm | E. AI, phân tích & xử lý sự cố |
 | Bounded context | Intelligence ([domain-model §1](../../08-system-design/domain-model.md)) |
 | Bảng sở hữu | `ml_datasets`, `ml_models`, `ml_model_versions`, `predictions`; theo đặc tả v2: `anomaly_alerts`, `report_definitions`, `report_runs`, `report_exports` (đã có trong domain-model) và read model `analytics_daily_facts` (đề xuất, chờ domain-model) |
-| Runtime | (1) Module `ml` trong NestJS monolith: registry, API, phục vụ dự báo, phê duyệt. (2) **Pipeline Python offline** tách riêng: trích xuất, làm sạch, feature, huấn luyện, đánh giá, batch inference |
+| Runtime | (1) Module `ml` trong Express monolith: registry, API, phục vụ dự báo, phê duyệt. (2) **Pipeline Python offline** tách riêng: trích xuất, làm sạch, feature, huấn luyện, đánh giá, batch inference |
 | Ưu tiên | Phase 5 (khung báo cáo có thể cần sớm hơn — OD-AIM-8) |
 | Trạng thái | ⬜ Not Started (Planned) |
 
@@ -143,3 +143,9 @@ Chi tiết: [features.md](features.md), thuật toán: [algorithms.md](algorithm
 - Phòng thí nghiệm: [MOD-13](../13-performance-laboratory/README.md) · Định giá: [MOD-07](../07-dynamic-pricing/README.md) · Hàng đợi: [MOD-05](../05-virtual-waiting-room/README.md) · Công bằng: [MOD-16](../16-fair-access-engine/README.md)
 - Bảo vệ dữ liệu: [data-protection.md](../../15-security/data-protection.md) · Role: [analyst.md](../../05-roles-permissions/analyst.md)
 - ADR: [ADR-010 Simulation data isolation](../../18-decisions/ADR-010-simulation-data-isolation.md)
+
+### Nghiệm thu lát cắt đầu tiên
+
+Dùng TC-AIM-001/002 để kiểm nguồn dữ liệu và PII trước khi huấn luyện. Ghi khoảng thời gian, version và tập đánh giá tách khỏi dữ liệu học. Khi dự báo thiếu, tiếp tục đường đặt vé không phụ thuộc mô hình. Không cho mô hình sửa tồn.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

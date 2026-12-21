@@ -35,7 +35,7 @@
 | US-RCV-028 | Organizer | chuyển suất diễn sang địa điểm mới mà khách được đề xuất vị trí tương đương | giữ khách thay vì hủy suất | Gán chéo suất, đơn thay thế | FEAT-RCV-025 | Phase 4 | MOD-02, MOD-04 | AC-RCV-039 |
 | US-RCV-029 | Customer | khi sự kiện bị hoãn, chọn giữ vé cho lịch mới hoặc hoàn tiền 100% | tôi quyết định theo lịch cá nhân | Mặc định giữ vé | FEAT-RCV-026 | Phase 4 | MOD-02, MOD-08 | AC-RCV-040 |
 | US-RCV-030 | Accountant | theo dõi lô hoàn tiền và bồi hoàn thêm của một suất bị hủy tại một chỗ | chắc chắn không khách nào bị bỏ sót hoặc hoàn hai lần | Liên kết lô MOD-08 | FEAT-RCV-026, FEAT-RCV-017 | Phase 4 | MOD-08 | AC-RCV-041, AC-RCV-053 |
-| US-RCV-031 | Customer | đã thanh toán nhưng chưa có vé thì được cấp vé, ghế tương đương hoặc hoàn tiền | tôi không mất tiền mà không có vé | Tự hoàn tất khi ghế gốc còn trống | FEAT-RCV-027 | Phase 4 | MOD-08, MOD-09 | AC-RCV-042, AC-RCV-043 |
+| US-RCV-031 | Customer | đã thanh toán nhưng chưa có vé thì được cấp vé, ghế tương đương hoặc hoàn tiền | tôi không mất tiền mà không có vé | Phát bù cho đơn PAID, hoàn muộn theo WF14 | FEAT-RCV-027 | Phase 4 | MOD-08, MOD-09 | AC-RCV-042, AC-RCV-043 |
 | US-RCV-032 | Operator | xử lý sai lệch dữ liệu đặt vé bằng hành động khắc phục có duyệt và có truy vết | sửa đúng mà không can thiệp tay vào database | Hành động qua module sở hữu | FEAT-RCV-028 | Phase 4 | MOD-20, MOD-01 | AC-RCV-044 |
 | US-RCV-033 | Customer | yêu cầu một phương án khác nếu ghế đề xuất chưa phù hợp | tôi có thêm lựa chọn trước khi phải hoàn tiền | Tối đa 2 lần, lựa chọn đã xác nhận của người khác không bị ảnh hưởng | FEAT-RCV-014, FEAT-RCV-015 | Phase 4 | — | AC-RCV-045, AC-RCV-046 |
 | US-RCV-034 | Customer | nhận thông báo ngay khi sự cố được xác nhận, trước khi có phương án | tôi không bị bất ngờ và biết khi nào có đề xuất | Thông báo sự cố qua MOD-14 | FEAT-RCV-013 | Phase 4 | MOD-14 | AC-RCV-048 |
@@ -77,7 +77,7 @@
 | US-RCV-028 | Suất đích ở venue mới | Khách chấp nhận offer | Có đơn thay thế ở suất đích, vé mới `ISSUED`, vé cũ `VOIDED` |
 | US-RCV-029 | Sự kiện hoãn, có lịch mới | Khách không phản hồi tới hạn | Vé giữ nguyên, booking `KEPT` |
 | US-RCV-030 | Suất bị hủy, MOD-08 đã tạo lô | Accountant mở SCR-RCV-013 | Thấy tiến độ lô; không có refund RCV trùng |
-| US-RCV-031 | Thanh toán về sau khi hold hết hạn, ghế gốc vẫn trống | RCV xử lý | Ghế được giữ lại, đơn hoàn tất, vé phát hành, không refund |
+| US-RCV-031 | Thanh toán muộn khi đơn đã EXPIRED, ghế vẫn trống | RCV kiểm tra đơn | Không tạo hold hay vé, PAY hoàn theo WF14 |
 | US-RCV-032 | Hai vé hợp lệ cùng một ghế | Operator chọn `VOID_DUPLICATE_TICKET` cho vé chưa check-in | Vé chưa check-in nhận offer ghế thay thế; không sửa trực tiếp DB |
 | US-RCV-033 | Offer `OFFERED`, còn 2 lượt | Khách yêu cầu phương án khác | Offer mới được gửi; các offer đã `ACCEPTED` khác giữ nguyên |
 | US-RCV-034 | Incident `MEDIUM` vừa xác nhận | Hệ thống gửi thông báo | Chủ vé bị ảnh hưởng nhận thông báo sự cố đúng một lần |

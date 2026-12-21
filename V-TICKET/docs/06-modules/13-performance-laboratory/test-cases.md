@@ -91,3 +91,21 @@
 | Concurrency | 040–042, 062 |
 | Recovery | 043–045, 060, 061, 063 |
 | Performance | 046, 047, 058 (và 007, 008, 023 chạy bằng k6 ở quy mô lớn) |
+
+## Kiểm thử xuyên module do module này điều phối
+
+Các mã GEN tách khỏi thống kê TC riêng của module. Dùng dữ liệu thử cô lập. Đối chiếu toàn bộ điều kiện trong [NFR](../../04-requirements/non-functional-requirements.md) và [SEC](../../15-security/security-requirements.md). Ghi rõ SHA, môi trường, log và kết quả thực đo. Tải quy đổi không chứng minh đạt tải mục tiêu.
+
+| Mã | Liên kết | Thiết lập và thao tác | Kỳ vọng | Trạng thái |
+|---|---|---|---|---|
+| TC-GEN-001 | NFR-002 | Render 50.000 ghế rồi pan và zoom trên máy tham chiếu | Ghi cấu hình, lần đầu ≤ 2 s, tương tác ≥ 30 fps | Planned |
+| TC-GEN-002 | NFR-004 | Chạy gợi ý nhóm 1–6 người trên 50.000 ghế | Đo riêng từng cỡ nhóm, p95 ≤ 200 ms, không trả ghế không hợp lệ | Planned |
+| TC-GEN-003 | NFR-005 | Chạy phân bổ nhiều nhóm rồi ép solver chạm hạn | Trong hạn cấu hình trả lời khả thi, nếu hết ngân sách solver dùng greedy và ghi lý do | Planned |
+| TC-GEN-004 | NFR-006 | Đóng khu chứa 500 rồi 5.000 ghế với tập ghế thay thế khả thi | Có ít nhất một phương án hợp lệ được chấm điểm trong 60 s | Planned |
+| TC-GEN-005 | NFR-007 | Hoàn 10.000 khoản, làm lỗi tạm một phần rồi chạy lại | Hoàn tất trong 30 phút, chỉ thử lại FAILED, không trùng bút toán | Planned |
+| TC-GEN-006 | NFR-008, NFR-045 | Tạo 50.000 ghế, 8 hạng, chạy tải NFR-001 và báo giá 6 vé | Giữ ngưỡng NFR-001, p95 báo giá ≤ 150 ms và tổng hợp 8 trạng thái ≤ 500 ms, chú giải có ký hiệu ngoài màu | Planned |
+| TC-GEN-007 | NFR-009, SEC-014 | Mô phỏng 200.000 khách vào phòng chờ, thử dùng admission token sai phiên | p95 vào hàng ≤ 1 s, chỉ phiên hợp lệ đi tiếp theo tốc độ cấu hình | Planned |
+| TC-GEN-008 | NFR-010, NFR-012 | Tạo 50.000 kết nối HTTP và WS trong cửa sổ mở bán | Lỗi kết nối ≤ 1%, ít nhất 99,5% request thành công hoặc có lỗi nghiệp vụ hợp lệ. Báo riêng timeout và 5xx | Planned |
+| TC-GEN-009 | NFR-011, NFR-015 | Đồng bộ 10.000 yêu cầu khác người dùng giữ cùng ghế, cho bên thắng thanh toán, phát lại sự kiện | Một thành công, 9.999 phản hồi 409 BKG_SEAT_UNAVAILABLE, 0 response 5xx, có barrier và log chồng lấp. Sau xử lý chỉ một chủ và một vé hợp lệ | Planned |
+| TC-GEN-010 | NFR-013 | Dừng worker và cache nếu dùng, giữ ghế rồi khởi động lại sau TTL | PostgreSQL không bán trùng, giải phóng hold hết hạn sau phục hồi, ghi độ trễ | Planned |
+| TC-GEN-027 | NFR-044 | Đối chiếu báo cáo hai lần chạy với manifest và thử bỏ seed | Ghi máy, dataset, seed, commit, cách quy đổi. Báo cáo thiếu trường bị loại | Planned |

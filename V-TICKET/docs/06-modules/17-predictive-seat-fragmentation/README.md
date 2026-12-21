@@ -58,7 +58,7 @@ Chính (theo đặc tả v2): ROLE-03 Organizer, ROLE-08 Analyst, ROLE-07 Operat
 | Input | Nguồn | Output | Đích |
 |---|---|---|---|
 | Trạng thái `performance_seats` (đọc) | BKG | `fragmentation_snapshots` (segments, orphans, chỉ số) | Dashboard Analytics, API |
-| Hình học hàng/ghế, lối đi (`map_rows`, `map_seats`, `map_elements`) | MAP | Tiêu chí `fragmentationCriterion ∈ [0,1]` cho ứng viên | SSA, GSO (gọi đồng bộ) |
+| Hình học hàng/ghế, lối đi (`map_rows`, `map_seats`, `map_elements`) | MAP | `deltaOrphanSeats` cho điểm SSA, `orphanPiecesCreated` cho khóa hòa | SSA, GSO (gọi đồng bộ) |
 | Số vé của đơn `PAID` (tổng hợp) | BKG | Phân bố quy mô nhóm, xác suất bán, doanh thu kỳ vọng mất | Organizer, Accountant |
 | Giá hiện hành theo ghế/hạng | PRC | Heatmap rủi ro (`seatId → risk, level`) | MAP heatmap layer, Ops Center |
 | Trạng thái suất diễn, `order.max_tickets` | EVT | Đề xuất tư vấn (`fragmentation_recommendations`) | Organizer → PRC/SSA/GSO/BKG |
@@ -98,3 +98,7 @@ Upstream: MAP, BKG, EVT, PRC, ACC, GSO/RCV (sự kiện hoàn tất), AIM (Phase
 | [benchmark-plan.md](benchmark-plan.md) | Kế hoạch đo Q1–Q8 (chưa có kết quả) |
 
 Lý thuyết dùng chung: [11-algorithms/seat-fragmentation.md](../../11-algorithms/seat-fragmentation.md). Không bỏ qua file chuẩn nào.
+
+## Kiểm tra kết nối SSA
+
+So hàm thuần với đếm lại toàn snapshot theo BR-FRG-004/005 ở cả ba ngưỡng. Dùng deltaOrphanSeats cho điểm và orphanPiecesCreated cho khóa hòa, kiểm tra cả LOCAL và FRG theo [SSA §7](../06-smart-seat-allocation/algorithms.md). Trong đề xuất v3, FRG nhận nhóm hòa do SSA lập và không quyết định ε.

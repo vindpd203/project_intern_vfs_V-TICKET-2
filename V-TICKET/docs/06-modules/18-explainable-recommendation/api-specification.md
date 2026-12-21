@@ -41,7 +41,8 @@
 |---|---|
 | Header | `X-Admission-Token` khi phòng chờ bật |
 | Body | `{ "quantity": 4, "k": 5, "tierIds": ["…"], "budgetMaxPerSeatVnd": 1500000, "budgetTotalVnd": 5000000, "allowSplitRows": false, "accessibilityNeeds": ["WHEELCHAIR"], "presetId": "…", "weights": { "distance": 0.3, "viewingAngle": 0.2, "adjacency": 0.2, "price": 0.2, "fragmentation": 0.05, "accessibility": 0.05 } }` — `weights` ưu tiên hơn `presetId`; Guest không được gửi `weights` |
-| Response 201 | `{ recommendationId, expiresAt, resultVersion: 1, scoringVersion, presetId, presetVersion, weightsApplied, degraded, fragmentationNeutral, options: [ { optionId, rank, seatIds, seatLabels: ["B-12","B-13",…], sectionId, rowLabel, totalPriceVnd, priceAsOf, score: 0.8213, points: 82, breakdown: [ { criterion: "distance", weight: 0.3, value: 0.91, contribution: 0.273, points: 27 } … ], metrics: { distanceMeters: 18, viewAngleDeg: 8, obstructedSeatCount: 0, orphanDelta: 0, isSplit: false }, budgetFit: { basis: "TOTAL", budgetVnd: 5000000, totalPriceVnd: 4600000, differenceVnd: 400000 }, explanationSummary: ["Ngồi liền nhau đủ 4 người", "Thấp hơn ngân sách 400.000đ", "Cách sân khấu 18m"], origin: "TOP_K" } ], relaxHints: [], noResult: null }` — `metrics` do MOD-06 SSA trả cùng `scoringVersion` (BR-REC-025); `origin` ∈ `TOP_K`, `WHAT_IF` |
+| Response 201 | `{ recommendationId, expiresAt, resultVersion: 1, scoringVersion, presetId, presetVersion, weightsApplied, degraded, fragmentationSource, options: [ { optionId, rank, seatIds, seatLabels: ["B-12","B-13",…], sectionId, rowLabel, totalPriceVnd, priceAsOf, score: 0.8213, points: 82, breakdown: [ { criterion: "distance", weight: 0.3, value: 0.91, contribution: 0.273, points: 27 } … ], metrics: { distanceMeters: 18, viewAngleDeg: 8, obstructedSeatCount: 0, orphanDelta: 0, isSplit: false }, budgetFit: { basis: "TOTAL", budgetVnd: 5000000, totalPriceVnd: 4600000, differenceVnd: 400000 }, explanationSummary: ["Ngồi liền nhau đủ 4 người", "Thấp hơn ngân sách 400.000đ", "Cách sân khấu 18m"], origin: "TOP_K" } ], relaxHints: [], noResult: null }` — `metrics` do MOD-06 SSA trả cùng `scoringVersion` (BR-REC-025); `origin` ∈ `TOP_K`, `WHAT_IF` |
+| `fragmentationSource` | `FRG` khi đối chiếu thành công, `LOCAL` khi SSA dùng hàm thuần cục bộ, null nếu không có phương án. Cùng `resultVersion` giữ cùng nguồn và `metrics.orphanDelta` khi đọc API-REC-005/007. `LOCAL` tự nó không bật `degraded`. |
 | `relaxHints` | Khi 0 phương án: `ALLOW_SPLIT_ROWS`, `INCREASE_BUDGET`, `OTHER_TIER`, `REDUCE_QUANTITY` |
 | `noResult` (FEAT-REC-009) | Khi 0 phương án: `{ reasons: [ { code: "NO_CONTIGUOUS_BLOCK", message: "Hạng VIP chỉ còn tối đa 3 ghế liền nhau", facts: { tierId, largestBlockSize: 3 } } ], whatIfSuggestions: ["SPLIT_TWO_GROUPS", "OTHER_PERFORMANCE"] }`; `code` ∈ `NO_AVAILABLE_SEATS`, `TIER_UNAVAILABLE`, `NO_CONTIGUOUS_BLOCK`, `ACCESSIBILITY_UNAVAILABLE`, `OVER_BUDGET` (`facts.cheapestValidTotalVnd`, `facts.overBudgetVnd`) — BR-REC-028 |
 | Lỗi | 409 `REC_PERFORMANCE_NOT_ON_SALE`; 403 `REC_ADMISSION_REQUIRED`; 422 `REC_INVALID_QUANTITY`, `REC_INVALID_WEIGHTS`, `REC_INVALID_K`, `REC_INVALID_TIER`; 503 `REC_DISABLED`; 429 `REC_RATE_LIMITED` |
@@ -59,6 +60,7 @@ Query `cursor`, `limit` (≤ 100). 200: `{ items:[option…], nextCursor, totalC
 ```json
 {
   "optionId": "…",
+  "fragmentationSource": "LOCAL",
   "seatLabels": ["B-12", "B-13", "B-14", "B-15"],
   "points": 94,
   "summary": "Ghế B12 – B15 phù hợp 94/100 với ưu tiên của bạn.",

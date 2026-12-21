@@ -55,7 +55,7 @@ Mọi thành phần chuẩn hóa về [0,1], càng lớn càng tốt:
 |---|---|---|
 | f_occ (lấp đầy) | Σ_g k_g·y_g / N | 0.30 |
 | f_sat (hài lòng) | (1/G)·Σ_g Σ_b sat(g,b)·x_{g,b} — nhóm không được gán đóng góp 0 | 0.25 |
-| f_orph (ghế lẻ) | 1 − clamp(O_after − O_before, 0, ·) / max(1, 2·Σ_g y_g) — mỗi khối tạo tối đa 2 ghế lẻ mới (trái/phải) | 0.15 |
+| f_orph (ghế lẻ) | 1 − clamp(O_after − O_before, 0, D) / D với D=max(1,2·Σ_g y_g). Đề xuất dùng D làm mức bão hòa, vì khối tách hoặc k_min>2 có thể tạo hơn hai ghế lẻ | 0.15 |
 | f_split (giữ nhóm) | 1 − Σ_g Σ_b split(b)·x_{g,b} / max(1, Σ_g y_g) | 0.10 |
 | f_fair (công bằng) | 1 − inversions / max(1, G) | 0.10 |
 | f_rev (doanh thu) | Σ_g Σ_b P(b)·x_{g,b} / Σ_g cap_g, với cap_g = min(B_g, k_g·maxPrice(T_g)) | 0.10 (trần 0.5 — BR-GSO-036) |
@@ -168,8 +168,12 @@ with       c_{g,b} = λ_occ·k_g/N + λ_sat·sat(g,b)/G + λ_rev·P(b)/Σcap −
 | Công bằng chặt | Ràng buộc trên mạnh hơn định nghĩa inversion (đảm bảo 0 inversion) nhưng có thể O(G²·M) ràng buộc — chỉ dùng với dataset vừa |
 | Số nguyên | CP-SAT cần hệ số nguyên: nhân 10⁶ và làm tròn |
 | Tái lập | `num_workers = 1` + seed cố định khi so sánh (đánh đổi tốc độ) |
-| Gap | `gapToIlpBound = (UB − F_alg) / UB` với UB = best bound của CP-SAT (hoặc LP relaxation khi hết giờ) |
+| Gap | Chỉ so cận và nghiệm **cùng mục tiêu tuyến tính** theo quy tắc dưới đây. Không trừ F báo cáo khỏi cận solver. |
 | Phạm vi | Tối ưu **trên C_g giới hạn M**; để ước lượng mất mát do giới hạn M, chạy thêm với M lớn (100+) trên dataset nhỏ |
+
+**Quy ước gap cho dry-run.** Ghi cùng snapshot, tập C_g và M, ràng buộc (kể cả fairness), objectiveVersion, scale 10⁶ và hệ số nguyên đã làm tròn. Tính L của nghiệm heuristic bằng đúng các hệ số này và biến orphan của mô hình. UB là cận trên hợp lệ cùng đơn vị cho bài toán tối đa hóa đó, kể cả khi timeout. Chỉ với UB>0 và nghiệm khả thi trong cùng miền mới trả gapToIlpBound=(UB−L)/UB. Khi UB≤0 trả chênh lệch tuyệt đối UB−L và gapToIlpBound=null. Không có cận, sai miền hoặc nghiệm ngoài C_g thì trả null kèm lý do. UB<L là lỗi đối chiếu, không ép về 0. Luôn báo F riêng, không suy tối ưu F hoặc tối ưu ngoài C_g. Mô hình o_s ở trên áp dụng k_min=2 trên run đã loại ngoại lệ FRG. Nếu k_min khác, chỉ báo F cho đến khi có mô hình tương thích.
+
+Ví dụ tính tay với một nhóm hai vé, hai ghế vừa đủ, đồng giá dương, B bằng tổng giá. Gán cả hai đạt F=1 nhưng L=0,30+0,25+0,10=0,65. Khi chứng minh tối ưu, UB=L=650000 theo thang nguyên, gap=0.
 
 ## 7. Timeout và fallback
 

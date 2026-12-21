@@ -64,6 +64,6 @@ flowchart LR
 | Solver quá thời gian | Chậm lập phương án | Timeout 30 s + greedy fallback (BR-RCV-022) |
 | TWN không phản hồi (Phase 5) | Không trình được plan với `TWIN` | Timeout dry-run 5 phút → plan về `DRAFT`, cảnh báo; chạy lại bằng dry-run nội bộ |
 | MOD-01 engine phê duyệt lỗi | Plan kẹt `SIMULATED`/`PENDING_APPROVAL` | Retry tạo request; hold RECOVERY có TTL (EC-RCV-010) |
-| PAY chậm phát `payment.payment.orphaned` | Khách trả tiền chưa có vé lâu hơn | Đối soát MOD-08 (WF25) bắt lại; sau `recovery.paid_no_ticket.resolution_minutes` trả về hoàn tiền tự động |
+| PAY chậm phát `payment.payment.orphaned` | Khách chờ lâu | R5 và WF25 phát hiện, RCV báo Operator, không tạo đồng hồ hoàn riêng |
 | TKT/PAY lỗi khi giải quyết | Khách chưa có vé mới/tiền | Saga retry, hold RECOVERY giữ ghế, incident không đóng |
 | RCV lỗi | Không ảnh hưởng luồng bán vé thường (RCV không nằm trên đường đi của checkout) | Cô lập module |

@@ -55,6 +55,8 @@ stateDiagram-v2
 
 ### 1.4. Ánh xạ khi dùng thư viện (đề xuất pg-boss — chờ ADR-008)
 
+> Proposed (ADR-018): mặc định không dùng thư viện queue; bảng ánh xạ dưới đây chỉ áp dụng nếu sau này chọn pg-boss/BullMQ.
+
 | Trạng thái V-TICKET | pg-boss | BullMQ |
 |---|---|---|
 | `QUEUED` | `created`, `retry` | `waiting`, `delayed` |
@@ -88,7 +90,7 @@ stateDiagram-v2
 | Từ | Sang | Guard / ghi chú |
 |---|---|---|
 | `PENDING_APPROVAL` | `MIGRATING` | Người duyệt ≠ người kích hoạt (BR-OPS-005); staging bỏ qua bước duyệt |
-| `MIGRATING` | `FAILED` | `prisma migrate deploy` lỗi; phiên bản cũ vẫn chạy |
+| `MIGRATING` | `FAILED` | bước áp dụng migration lỗi; phiên bản cũ vẫn chạy |
 | `VERIFYING` | `ROLLED_BACK` | Smoke fail → image SHA trước; không chạy migration ngược |
 
 ## 3. Backup run (công cụ backup — không lưu trong DB ứng dụng)

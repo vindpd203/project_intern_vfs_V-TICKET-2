@@ -1,6 +1,6 @@
 # Integration Testing — V-TICKET 2.0
 
-> **Dự kiến** — chưa thực thi. Integration test chạy NestJS app (hoặc module) với **PostgreSQL thật qua Testcontainers**, áp dụng migration Prisma thật.
+> Identity, health, migration runner và `withTransaction` (deadlock thật, lock/statement timeout) có Jest trên PostgreSQL; `setup()` áp migration trước khi chạy. CI dùng PostgreSQL service container thay Testcontainers (D-VS-12, PO duyệt 21/12/2026). Các chỗ còn ghi Testcontainers trong tài liệu test đọc là PostgreSQL thật. Xem [test đang có](../../Backend/test/identity/).
 > Lý do không dùng SQLite/mock DB: invariant của V-TICKET nằm ở partial unique index, trigger, quyền DB role — chỉ PostgreSQL thật chứng minh được.
 
 ## 1. Thiết lập
@@ -8,7 +8,7 @@
 | Hạng mục | Đề xuất |
 |---|---|
 | Container | Một container PostgreSQL mỗi lần chạy suite (global setup), phiên bản trùng phiên bản dùng ở Docker Compose — chốt khi khởi tạo |
-| Schema | `prisma migrate deploy` trên DB sạch; thêm schema `sim`, `lab` và DB role theo ADR-010 |
+| Schema | Khởi tạo schema trên DB sạch; thêm schema `sim`, `lab` và DB role theo ADR-010 |
 | Cô lập giữa test | Mỗi file test một database tạo từ template (`CREATE DATABASE … TEMPLATE`) **hoặc** `TRUNCATE` các bảng nghiệp vụ trước mỗi test. Không dùng "rollback transaction bao ngoài" cho test có nhiều kết nối/transaction riêng (outbox, concurrency) |
 | Redis | Container Redis chỉ khi ADR-008 được chấp nhận |
 | Thời gian | Clock inject được; job expire hold gọi trực tiếp thay vì chờ cron |
@@ -50,7 +50,7 @@ Mỗi kịch bản sẽ trở thành `TC-<CODE>-NNN` loại `integration` trong 
 
 ## 4. Chạy trong CI
 
-Gate G5 ([code-quality §1](../13-engineering/code-quality.md)). Runner GitHub Actions cần Docker; thời gian mục tiêu < 10 phút. Container được dọn sau suite (Testcontainers tự xử lý).
+Gate G5 ([code-quality §1](../13-engineering/code-quality.md)). Runner GitHub Actions cần Docker; thời gian mục tiêu < 10 phút. Service container được dọn khi job kết thúc.
 
 ## 5. Liên kết
 

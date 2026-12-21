@@ -42,7 +42,7 @@ sequenceDiagram
     PAY-->>SIM: 204
     PAY-)BKG: payment.payment.succeeded (outbox)
     BKG-)BKG: booking.order.paid nếu hold còn hiệu lực
-    BKG->>PAY: refundLatePayment(paymentId) nếu hold đã hết hạn
+    BKG-->>PAY: Outbox RefundLatePayment(paymentId) khi đơn EXPIRED ngoài grace
 ```
 
 ### 2.2. Hợp đồng callback (API-PAY-006)
@@ -67,7 +67,7 @@ sequenceDiagram
 |---|---|
 | Callback trùng `eventId` | ≤ 1 payment `SUCCEEDED` mỗi đơn (INV-004) |
 | Callback đảo thứ tự | Trạng thái cuối đúng, sổ cái cân (INV-003) |
-| Callback sau khi hold hết hạn | BKG gọi port `refundLatePayment(paymentId)` của PAY → `payment.refund.requested` → hoàn tiền tự động |
+| Callback khi đơn EXPIRED ngoài grace | BKG ghi lệnh RefundLatePayment trong TX, relay chuyển PAY sau commit → `payment.refund.requested` → hoàn tiền tự động |
 | Provider không phản hồi | Payment `PENDING` quá hạn → job đối soát hỏi trạng thái, không tự đánh dấu thành công |
 | Sai chữ ký / timestamp cũ | 401, không ghi gì, audit |
 
@@ -100,7 +100,7 @@ Từ đặc tả v2, Notification Center là chức năng dùng chung thuộc **
 | Nộp kết quả | `POST /internal/ml/jobs/{jobId}/result` (API-AIM-010) — idempotent theo `jobId`; artifact kèm SHA-256 |
 | Nộp dự báo | `POST /internal/ml/predictions/batch` (API-AIM-015) — idempotent theo (`jobId`, `batchNo`), `INSERT … ON CONFLICT DO NOTHING` |
 | Xác thực | Token service account `svc-ml-pipeline` (PERM-AIM-017), chỉ mạng nội bộ Docker |
-| Một writer | Chỉ NestJS ghi bảng `ml.*`; pipeline không ghi DB trực tiếp |
+| Một writer | Chỉ Express ghi bảng `ml.*`; pipeline không ghi DB trực tiếp |
 | Sự kiện kết quả | `ml.model_version.trained`/`evaluated`/…, `ml.prediction.batch_completed`, `ml.model.promoted` ([domain-events](domain-events.md)) |
 
 ### 4.2. OR-Tools CP-SAT (MOD-15, MOD-13)
@@ -154,7 +154,7 @@ Event MOD-14 phát: `notification.delivery.failed` (canonical; consumer MOD-09 h
 
 | Đầu ra | Cơ chế | Ghi chú |
 |---|---|---|
-| Metrics | Prometheus scrape `/metrics` (chặn từ Internet) | Ví dụ `vticket_outbox_lag_seconds` (cảnh báo `OutboxLagHigh` > 30 s trong 5 phút — ngưỡng đề xuất) |
+| Metrics | Prometheus scrape `/metrics` (chặn từ Internet) | Ví dụ `vticket_outbox_lag_seconds` (NFR-031 cảnh báo trong 1 phút khi lag > 10 s, OutboxLagHigh > 30 s trong 5 phút là leo thang) |
 | Trace | OpenTelemetry SDK, propagate `traceparent` qua HTTP, WebSocket, outbox, job; `trace_id` lưu vào event và audit | Backend trace (Jaeger/Tempo) là quyết định mở |
 | Log | JSON có `X-Request-Id`, `traceId`, `correlationId`; không log token/mật khẩu | — |
 | Health | `GET /api/v1/health/live`, `GET /api/v1/health/ready` (API-OPS-001/002, chỉ nội bộ); `GET /api/v1/ops/health` (API-OPS-003, PERM-OPS-001) + WS `ops.health_changed` | — |

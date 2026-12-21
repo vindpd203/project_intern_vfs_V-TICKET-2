@@ -301,7 +301,7 @@ flowchart LR
 | Trigger | BKG tạo đơn từ hold |
 | Preconditions | Lock `ACTIVE` cho mọi item; breakdown từ `applyOffers` |
 | Main flow | 1. `attachOrderSnapshot(tx, holdId, orderId, breakdown)` (API-PRC-023) ghi `order_id`, `order_item_id` và `snapshot` vào lock; lock chuyển CONSUMED khi hold CONVERTED (thanh toán thành công). 2. BKG ghi `order_items` từ cùng breakdown. 3. Sau đó mọi thay đổi giá/chính sách/khuyến mãi không đụng tới đơn. 4. Khách xem ở SCR-PRC-018, Accountant ở SCR-PRC-017 (API-PRC-036) |
-| Alternative | A1. Hoàn tiền một phần: MOD-08 đọc `paid_amount` từ `order_items`/ảnh chụp (BR-PRC-029) |
+| Alternative | A1. Hoàn tiền một phần: MOD-08 đọc final_amount sau khi loại phí không được hoàn theo BR-PAY-020 từ `order_items`/ảnh chụp (BR-PRC-029) |
 | Exception | E1. Cố sửa giá đơn đã xác nhận → `PRC_ORDER_PRICE_IMMUTABLE`; trigger chặn UPDATE `snapshot` |
 | Postconditions | Mỗi `order_item` có đúng một ảnh chụp bất biến |
 | BR | BR-PRC-029, BR-PRC-039, BR-PRC-040 |

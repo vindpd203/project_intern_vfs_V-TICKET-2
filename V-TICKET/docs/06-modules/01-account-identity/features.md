@@ -1,7 +1,7 @@
 # Features — MOD-01 ACC
 
 > 29 feature (FEAT-ACC-001..016 từ round 1; FEAT-ACC-017..029 bổ sung theo đặc tả v2). FEAT-ACC-NNN ↔ FR-ACC-NNN cùng số (liệt kê tập trung tại [functional-requirements.md](../../04-requirements/functional-requirements.md)).
-> Implementation Status mọi feature: **⬜ Not Started (Planned)**. Ưu tiên: toàn bộ module thuộc **Phase 1 — Nền tảng quản lý** ([spec-v2-mapping.md §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)); ghi chú phụ thuộc phase sau nằm trong từng feature.
+> Trạng thái theo từng mục, xem [API](api-specification.md) và [test](../../../Backend/test/identity/) tại `a73d047`. Ưu tiên: toàn bộ module thuộc **Phase 1 — Nền tảng quản lý** ([spec-v2-mapping.md §2](../../04-requirements/spec-v2-mapping.md#2-ưu-tiên-5-phase-thay-cho-mvpp1p2)); ghi chú phụ thuộc phase sau nằm trong từng feature.
 
 ## Ánh xạ đặc tả v2
 
@@ -129,7 +129,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter (MOD-14), Shared kernel outbox |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-001, AC-ACC-002 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-002 — Đăng nhập
 
@@ -154,7 +154,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Đăng nhập bằng email hoặc số điện thoại** (mục 1.1): API-ACC-004 nhận `identifier` là email hoặc SĐT E.164; SĐT chỉ dùng làm định danh khi đã xác minh bằng OTP (BR-ACC-034); SĐT chưa xác minh/không tồn tại trả cùng 401 `ACC_INVALID_CREDENTIALS` (BR-ACC-007). Đăng nhập SĐT + OTP không mật khẩu: FEAT-ACC-018. Mỗi lần thử ghi `login_history` (FEAT-ACC-022) và được chấm rủi ro (FEAT-ACC-023). Liên quan: US-ACC-020, UC-ACC-015, TC-ACC-064, TC-ACC-065 |
 | Acceptance Criteria | AC-ACC-003, AC-ACC-004, AC-ACC-029 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-003 — Đăng xuất
 
@@ -179,7 +179,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Đăng xuất khỏi tất cả thiết bị** (mục 1.1): API-ACC-049 thu hồi **mọi** session ACTIVE của user kể cả phiên hiện tại (`revoked_reason=LOGOUT_ALL`), ngắt mọi WebSocket, xóa cookie; khác API-ACC-018 (chỉ "các phiên khác"). BR-ACC-037, PERM-ACC-035, US-ACC-023, TC-ACC-066 |
 | Acceptance Criteria | AC-ACC-005, AC-ACC-030 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-004 — Xác thực email
 
@@ -194,7 +194,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Output | `200 {status:"ACTIVE"}`; gửi lại: `202` chung |
 | Business Rules | BR-ACC-004, BR-ACC-005, BR-ACC-007 |
 | Main Flow | 1. Mở link `/verify-email?token=` (SCR-ACC-003) → 2. BE băm token, tìm bản ghi → 3. Kiểm tra hạn/đã dùng → 4. Cập nhật user + token trong 1 transaction → 5. Hiển thị thành công, nút "Khám phá sự kiện" |
-| Alternative Flow | A1. User đã ACTIVE → 200 idempotent. A2. Gửi lại email (tối đa 5 lần/ngày) → token cũ bị vô hiệu |
+| Alternative Flow | A1. Token đã dùng → 400 `ACC_TOKEN_INVALID`, kể cả tài khoản ACTIVE. A2. Gửi lại → 202, chỉ vô hiệu token cũ khi cấp token mới (BR-ACC-005) |
 | Exception Flow | E1. Token hết hạn → 410 `ACC_TOKEN_EXPIRED` + nút gửi lại; E2. Token không tồn tại/đã dùng → 400 `ACC_TOKEN_INVALID` |
 | Validation | Token 43 ký tự base64url (32 byte ngẫu nhiên) |
 | Permissions | PERM-ACC-004 `email.verify.own` |
@@ -203,7 +203,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter (MOD-14) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-006, AC-ACC-007 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-005 — Quên mật khẩu
 
@@ -227,7 +227,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | Email adapter |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-008 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-006 — Đặt lại mật khẩu
 
@@ -251,7 +251,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | FEAT-ACC-009 (thu hồi phiên) |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-009, AC-ACC-010 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-007 — Refresh Token
 
@@ -275,7 +275,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Dependencies | ADR-011 |
 | Priority | Phase 1 |
 | Acceptance Criteria | AC-ACC-011, AC-ACC-012 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-008 — Xác thực hai lớp (TOTP)
 
@@ -324,7 +324,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Kiểm soát phiên đồng thời** (mục 1.3): giới hạn phiên theo role (`roles.max_active_sessions`, `roles.session_limit_action` ∈ {`REVOKE_OLDEST`, `DENY_NEW`}); user giữ nhiều role áp dụng giới hạn chặt nhất; vượt giới hạn với `DENY_NEW` → 409 `ACC_SESSION_LIMIT_REACHED` kèm gợi ý đăng xuất phiên khác bằng OTP email. Super Admin cấu hình qua API-ACC-062 (PERM-ACC-041). BR-ACC-045 (thay thế giá trị cố định của BR-ACC-015 bằng mặc định theo role), US-ACC-031, TC-ACC-067, TC-ACC-068, EC-ACC-032 |
 | Acceptance Criteria | AC-ACC-015, AC-ACC-031 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-010 — Quản lý thiết bị
 
@@ -373,7 +373,7 @@ Feature round 1 được mở rộng theo đặc tả v2 (mục "Mở rộng (sp
 | Priority | Phase 1 |
 | Mở rộng (spec v2) | **Ảnh đại diện** (API-ACC-050/051, BR-ACC-038) và **thông tin liên hệ**: SĐT liên hệ (đổi SĐT phải xác minh OTP — FEAT-ACC-018), địa chỉ liên hệ `{province, district?}` dùng cho gợi ý sự kiện gần. `accessibilityNeeds` chuyển sang `user_profiles` (FEAT-ACC-019); trường trong `PATCH /me` giữ tương thích nhưng **Deprecated (ADR-014) → API-ACC-053**. US-ACC-024, TC-ACC-069 |
 | Acceptance Criteria | AC-ACC-017, AC-ACC-018, AC-ACC-032 |
-| Implementation Status | ⬜ Not Started (Planned) |
+| Implementation Status | 🔄 In Progress (a73d047, chưa nghiệm thu) |
 
 ## FEAT-ACC-012 — Quản lý tổ chức
 

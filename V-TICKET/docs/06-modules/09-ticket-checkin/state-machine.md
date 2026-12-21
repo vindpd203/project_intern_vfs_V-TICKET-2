@@ -35,7 +35,7 @@ stateDiagram-v2
 | `ISSUED` | `LOCKED` | Customer gửi yêu cầu chuyển nhượng (`TRANSFER`); MOD-10 (niêm yết, `RESALE`); MOD-12 (chờ phương án, `RECOVERY`) | Vé chưa check-in; trước giờ diễn; với `TRANSFER`: BR-TKT-033, phí đã thu | `lock_reason`, `lock_ref`; `ticket.ticket.locked`; với `TRANSFER` thêm `ticket.transfer.requested` |
 | `LOCKED` | `ISSUED` | Người nhận từ chối / người chuyển hủy / hết hạn chấp nhận (`TRANSFER`); MOD-10 hủy/hết hạn niêm yết; MOD-12 khách giữ ghế cũ | `lock_reason` khớp luồng mở khóa | Event `ticket.ticket.unlocked` (module-internal); `TRANSFER`: nhả phí giữ |
 | `ISSUED`/`LOCKED` | `VOIDED` | Người nhận chấp nhận chuyển nhượng (`LOCKED(TRANSFER)` → `VOIDED`), bán lại thành công, cấp lại (thêm `ticket.ticket.reissued`) | Vé thay thế được INSERT trong **cùng** TX | `void_reason`, `replaced_by`; `ticket.ticket.voided` |
-| `ISSUED`/`LOCKED` | `REVOKED` | `payment.refund.approved`, Operator/Organizer/Admin (gian lận, tranh chấp) | Lý do bắt buộc; port MOD-04 trả ghế cùng TX | `ticket.ticket.revoked` |
+| `ISSUED`/`LOCKED` | `REVOKED` | `payment.refund.approved`, Operator/Organizer/Admin (gian lận, tranh chấp) | Lý do bắt buộc; với refund không tự nhả tồn kho, xem WF16 | `ticket.ticket.revoked` |
 
 | Chuyển không hợp lệ | Lý do |
 |---|---|

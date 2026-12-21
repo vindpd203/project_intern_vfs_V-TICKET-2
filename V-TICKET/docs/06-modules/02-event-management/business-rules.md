@@ -180,7 +180,7 @@ Expected Result: ngoài giới hạn → 422 `EVT_POLICY_OUT_OF_BOUNDS`.
 ### BR-EVT-014 — Công khai & tự động mở bán
 | Mục | Nội dung |
 |---|---|
-| Description | Công khai: event APPROVED, tổ chức ACTIVE, checklist BR-EVT-002 vẫn đạt. Mở bán tự động: event ∈ {PUBLISHED, ON_SALE, SALES_PAUSED (chỉ khi không do tạm dừng cấp sự kiện)} **và** đợt đến `startsAt` → performance ON_SALE, outbox `catalog.performance.sales_opened` + `catalog.sales_phase.opened` (lần đầu: BKG pre-materialize `performance_seats`, đặt `first_sales_opened_at`). Giữa hai đợt: SALES_PAUSED (`BETWEEN_PHASES`). Hết đợt cuối hoặc tới `startAt`: SALES_CLOSED |
+| Description | Công khai: event APPROVED, tổ chức ACTIVE, checklist BR-EVT-002 vẫn đạt. Mở bán tự động: event ∈ {PUBLISHED, ON_SALE, SALES_CLOSED (suất SCHEDULED khác đủ điều kiện, D20), SALES_PAUSED (chỉ khi không do tạm dừng cấp sự kiện)} **và** đợt đến `startsAt` → performance ON_SALE, outbox `catalog.performance.sales_opened` + `catalog.sales_phase.opened` (lần đầu: BKG pre-materialize `performance_seats`, đặt `first_sales_opened_at`). Giữa hai đợt: SALES_PAUSED (`BETWEEN_PHASES`). Hết đợt cuối hoặc tới `startAt`: SALES_CLOSED |
 | Exception | Event APPROVED nhưng chưa PUBLISHED khi đợt bắt đầu → không mở bán, cảnh báo Organizer |
 
 ### BR-EVT-015 — Đóng băng chính sách bán
@@ -288,11 +288,11 @@ Expected Result: 422 `EVT_LIMIT_EXCEEDED`.
 ### BR-EVT-031 — Trạng thái bán của Event tổng hợp từ Performance
 | Mục | Nội dung |
 |---|---|
-| Description | Sau mỗi lần một suất đổi trạng thái, `EventLifecycleService` tính lại trạng thái sự kiện **trong cùng transaction** (khóa dòng `events`), chỉ khi sự kiện ∈ {PUBLISHED, ON_SALE, SALES_PAUSED, SALES_CLOSED, IN_PROGRESS}: (1) `PUBLISHED → ON_SALE` khi ≥ 1 suất `ON_SALE`; (2) `ON_SALE ↔ SALES_PAUSED` **chỉ** do tạm dừng/tiếp tục cấp sự kiện (BR-EVT-054) — suất tạm dừng giữa hai đợt hoặc khẩn cấp không đổi trạng thái sự kiện; (3) `ON_SALE | SALES_PAUSED → SALES_CLOSED` khi không còn suất `ON_SALE`/`SALES_PAUSED` và không còn suất `SCHEDULED` có đợt mở bán tương lai; (4) `ON_SALE | SALES_PAUSED | SALES_CLOSED → IN_PROGRESS` khi suất đầu tiên `IN_PROGRESS`; (5) `IN_PROGRESS → COMPLETED` khi mọi suất `COMPLETED`/`CANCELLED` |
+| Description | Sau mỗi lần một suất đổi trạng thái, `EventLifecycleService` tính lại trạng thái sự kiện **trong cùng transaction** (khóa dòng `events`), chỉ khi sự kiện ∈ {PUBLISHED, ON_SALE, SALES_PAUSED, SALES_CLOSED, IN_PROGRESS}: (1) `PUBLISHED → ON_SALE` hoặc `SALES_CLOSED → ON_SALE` khi ≥ 1 suất `ON_SALE`; (2) `ON_SALE ↔ SALES_PAUSED` **chỉ** do tạm dừng/tiếp tục cấp sự kiện (BR-EVT-054) — suất tạm dừng giữa hai đợt hoặc khẩn cấp không đổi trạng thái sự kiện; (3) `ON_SALE | SALES_PAUSED → SALES_CLOSED` khi không còn suất `ON_SALE`/`SALES_PAUSED` (kể cả khi có suất SCHEDULED tương lai); (4) `ON_SALE | SALES_PAUSED | SALES_CLOSED → IN_PROGRESS` khi suất đầu tiên `IN_PROGRESS`; (5) `IN_PROGRESS → COMPLETED` khi mọi suất `COMPLETED`/`CANCELLED` |
 | Reason | domain-model §3.1: trạng thái bán của sự kiện được tổng hợp từ suất diễn; suất vẫn có vòng đời riêng |
 | Trigger | Mọi chuyển trạng thái suất (scheduler, Organizer, Operator) |
 | Expected Result | Trạng thái sự kiện luôn nhất quán với tập trạng thái suất; mỗi lần đổi ghi `catalog.event.updated` (nội bộ) |
-| Exception | Điểm (3) là cách hiểu của EVT để tránh `SALES_CLOSED → ON_SALE` (không có trong domain-model) khi sự kiện nhiều suất còn đợt tương lai — cần xác nhận khi chốt domain-model |
+| Exception | D20 chỉ mở lại Event khi suất hợp lệ mở bán. Không hồi sinh Performance SALES_CLOSED. Khi đã IN_PROGRESS, không hạ Event về trạng thái bán. |
 
 ### BR-EVT-032 — Bắt đầu và kết thúc suất (`IN_PROGRESS`)
 | Mục | Nội dung |
@@ -471,7 +471,7 @@ Expected Result: 422 `EVT_LIMIT_EXCEEDED`.
 ### BR-EVT-060 — Chia sẻ sự kiện
 | Mục | Nội dung |
 |---|---|
-| Description | Liên kết chia sẻ là URL chuẩn `/events/:slug` (tham số UTM tùy chọn, không chứa định danh người dùng hay PII); trang render sẵn thẻ Open Graph/Twitter (tiêu đề, banner chính, thời gian suất đầu, địa điểm); chỉ sự kiện ở trạng thái công khai (BR-EVT-036) có thẻ chia sẻ |
+| Description | Liên kết chia sẻ là URL chuẩn `/events/:eventSlug` (tham số UTM tùy chọn, không chứa định danh người dùng hay PII); trang render sẵn thẻ Open Graph/Twitter (tiêu đề, banner chính, thời gian suất đầu, địa điểm); chỉ sự kiện ở trạng thái công khai (BR-EVT-036) có thẻ chia sẻ |
 
 ### BR-EVT-061 — Giá niêm yết theo suất
 | Mục | Nội dung |

@@ -55,7 +55,7 @@ stateDiagram-v2
 | S1 | AVAILABLE | HELD | Tạo hold / thêm ghế / đổi ghế (ghế mới) / hold `ALLOCATION` | Customer, MOD-15 | `WHERE status='AVAILABLE'`, đủ N dòng; đợt bán hợp lệ (BR-BKG-033) | `hold_id`; delta WS |
 | S2 | HELD | AVAILABLE | Bỏ ghế, hết TTL, force-release, hủy đơn, hủy suất diễn, đổi ghế (ghế cũ) | Customer, System, Operator | `hold_id = :holdId AND status='HELD'` | `hold_id = null`; delta WS |
 | S3 | HELD | PAYMENT_PENDING | `beginPayment` (API-BKG-022) | MOD-08 | Hold `ACTIVE → PAYMENT_PENDING` cùng transaction; đơn đã xác nhận | `booking.hold.payment_started`; delta WS |
-| S4 | PAYMENT_PENDING | HELD | `payment.payment.failed`, `now < expires_at` | System ← MOD-08 | Hold `PAYMENT_PENDING → ACTIVE` | Delta WS |
+| S4 | PAYMENT_PENDING | HELD | `payment.payment.failed`, `decision_at < expires_at` (clock_timestamp sau khóa, C4) | System ← MOD-08 | Hold `PAYMENT_PENDING → ACTIVE` | Delta WS |
 | S5 | PAYMENT_PENDING | AVAILABLE | Quá `payment_deadline_at`, MOD-08 xác nhận không `SUCCEEDED`; hoặc failed khi `now ≥ expires_at` | System | Hold → `EXPIRED` | `hold_id = null`; đơn `EXPIRED` |
 | S6 | PAYMENT_PENDING | SOLD | `payment.payment.succeeded` trong hạn | System ← MOD-08 | Hold `PAYMENT_PENDING`, số tiền khớp (BR-BKG-028) | `order_item_id`, `hold_id = null`; `booking.order.paid` |
 | S7 | HELD | SOLD | Xác nhận đơn tổng 0 đồng (API-BKG-029) | System (BKG) | Đơn `confirmed`, `total_amount = 0` (BR-BKG-040) | Như S6, `payment_id` null |
@@ -100,10 +100,10 @@ stateDiagram-v2
 | # | Từ | Sang | Trigger | Actor | Guard | Side effects |
 |---|---|---|---|---|---|---|
 | H1 | — | ACTIVE | API-BKG-003 / API-BKG-020 | Customer / MOD-15, MOD-12 | BR-BKG-004, 005, 008, 009, 023, 033 | Ghế S1 (`CUSTOMER`/`ALLOCATION`) hoặc S15 (`RECOVERY`); bộ đếm khu đứng `held_qty +q`; `booking.hold.created` |
-| H2 | ACTIVE | PAYMENT_PENDING | API-BKG-022 | MOD-08 | `hold_type = CUSTOMER`, có đơn PENDING_PAYMENT **đã xác nhận**, `now < expires_at` | Ghế S3; `payment_deadline_at = expires_at + grace`; `orders.expires_at` cập nhật; `booking.hold.payment_started` |
-| H3 | PAYMENT_PENDING | CONVERTED | `payment.payment.succeeded` | System | `now ≤ payment_deadline_at` (theo `succeeded_at` của payment), amount khớp | Ghế S6; khu đứng `held_qty → sold_qty`; đơn PAID; `booking.hold.converted` |
-| H4 | PAYMENT_PENDING | ACTIVE | `payment.payment.failed` | System | `now < expires_at` | Ghế S4; `payment_deadline_at = null` |
-| H5 | PAYMENT_PENDING | EXPIRED | Sweeper / failed sau `expires_at` | System | Payment không SUCCEEDED | Ghế S5; khu đứng `held_qty −q`; đơn EXPIRED; `booking.hold.expired` |
+| H2 | ACTIVE | PAYMENT_PENDING | API-BKG-022 | MOD-08 | `hold_type = CUSTOMER`, có đơn PENDING_PAYMENT **đã xác nhận**, `decision_at < expires_at` (clock_timestamp sau khóa, C4) | Ghế S3; `payment_deadline_at = expires_at + grace`; `orders.expires_at` cập nhật; `booking.hold.payment_started` |
+| H3 | PAYMENT_PENDING | CONVERTED | `payment.payment.succeeded` | System | `succeeded_at ≤ payment_deadline_at` (theo `succeeded_at` của payment), amount khớp | Ghế S6; khu đứng `held_qty → sold_qty`; đơn PAID; `booking.hold.converted` |
+| H4 | PAYMENT_PENDING | ACTIVE | `payment.payment.failed` (hết attempt) / `payment.payment.cancelled` (Proposed, ADR-017) | System | `seat_holds.payment_id = event.paymentId` (Proposed, ADR-017 — event cũ/trùng của payment trước bị bỏ qua và ghi log); `decision_at < expires_at` (clock_timestamp sau khóa, C4) | Ghế S4; `payment_deadline_at = null` |
+| H5 | PAYMENT_PENDING | EXPIRED | Sweeper / failed hoặc cancelled sau `expires_at` (cùng guard `payment_id` như H4) | System | Payment không SUCCEEDED | Ghế S5; khu đứng `held_qty −q`; đơn EXPIRED; `booking.hold.expired` |
 | H6 | ACTIVE | RELEASED | API-BKG-007 (ghế cuối), 008, 011, 019; handover; hủy suất diễn; `identity.user.locked`; `releaseSystemHold` | Customer, Operator, System, MOD-12 | Đúng sở hữu / quyền | Ghế S2 (S17 với `RECOVERY`; trừ handover S18); đơn chờ CANCELLED; `booking.hold.released` |
 | H7 | ACTIVE | EXPIRED | Sweeper / lazy | System | `expires_at ≤ now()` | Ghế S2; đơn EXPIRED |
 | H8 | ACTIVE | CONVERTED | `convertRecoveryHold` (offer ACCEPTED) | MOD-12 | `hold_type = RECOVERY` | Ghế S16 gắn order item thay thế; đã bổ sung vào domain-model §3.5 (OD-BKG-9 đã xử lý) |
@@ -111,7 +111,7 @@ stateDiagram-v2
 | H10 | ACTIVE | ACTIVE | Thêm/bỏ/đổi ghế, đổi số lượng khu đứng | Customer | Không gia hạn `expires_at`; `swap_count < hold.max_swaps` | Ghế S1/S2; `booking.hold.items_swapped` khi đổi |
 
 **Không hợp lệ:** mọi chuyển ra khỏi `CONVERTED/RELEASED/EXPIRED`; `ACTIVE → PAYMENT_PENDING` với hold `RECOVERY/ALLOCATION`; `PAYMENT_PENDING → RELEASED` (khách không release khi tiền đang xử lý); `ACTIVE → CONVERTED` với hold `CUSTOMER` trừ H9 (đơn 0 đồng); sweeper không expire hold `RECOVERY` (MOD-12 kết thúc — H6/H8).
-**Recovery:** PAYMENT_PENDING kẹt → R1/R3; hold ACTIVE quá hạn mà sweeper bỏ sót → lazy check + R4.
+**Recovery:** PAYMENT_PENDING kẹt → R1/R3/R9; hold ACTIVE quá hạn mà sweeper bỏ sót → lazy check + R4.
 
 ## 3. Order (`orders`)
 

@@ -53,7 +53,7 @@
 | WF29 | [WF-GEN-029](../07-workflows/wf29-transaction-trace-complaint.md) | Truy vết giao dịch và xử lý khiếu nại | Operations Center (`/ops/timeline`), Customer Portal (`/me/support`), Finance Portal | J-07 | 5 (hỗ trợ khách hàng: 2) |
 | WF30 | [WF-GEN-030](../07-workflows/wf30-post-event-analysis.md) | Tổng kết và phân tích sau sự kiện | Organizer Portal, Finance Portal, Operations Center (`/ops/analytics`) | J-09 | 2 (khung báo cáo, dự báo: 5) |
 
-Mọi luồng: ⬜ Not Started (Planned). Phê duyệt trong các luồng (tổ chức, sự kiện, đổi sơ đồ sau mở bán, chính sách giá, hoàn tiền hàng loạt, thanh quyết toán, phương án phục hồi, chuyển cấu hình Digital Twin) đi qua engine phê duyệt chung MOD-01 (`approval_requests`); thông báo đi qua Notification Center MOD-14.
+WF01 đã có một phần backend. Chưa nghiệm thu end-to-end. Phê duyệt trong các luồng (tổ chức, sự kiện, đổi sơ đồ sau mở bán, chính sách giá, hoàn tiền hàng loạt, thanh quyết toán, phương án phục hồi, chuyển cấu hình Digital Twin) đi qua engine phê duyệt chung MOD-01 (`approval_requests`); thông báo đi qua Notification Center MOD-14.
 
 ---
 
@@ -221,7 +221,7 @@ flowchart TB
 | Không hoàn vượt số đã trả | INV-005 |
 | Hoàn tiền hàng loạt idempotent, chạy lại an toàn (mục tiêu nghiên cứu 10.000 giao dịch/lô) | BRQ-011, NFR tại [non-functional-requirements.md](../04-requirements/non-functional-requirements.md) |
 | Người tạo yêu cầu thủ công không tự duyệt; duyệt qua engine phê duyệt chung MOD-01 | SOD-01, BR-GEN-005 |
-| Thời điểm trả ghế về bán sau hoàn tiền vẫn là quyết định mở | DM-OPEN-02, [domain-model.md §6](../08-system-design/domain-model.md#6-quyết-định-còn-mở-liên-quan-domain) |
+| Thời điểm trả ghế về bán sau hoàn tiền đã chốt phương án A (21/12/2026): sau thu hồi vé và chi `SUCCEEDED` | DM-OPEN-02, [domain-model.md §6](../08-system-design/domain-model.md#6-quyết-định-còn-mở-liên-quan-domain) |
 
 ---
 

@@ -7,7 +7,7 @@
 | # | Câu hỏi | Liên quan |
 |---|---|---|
 | Q1 | Snapshot 50.000 ghế mất bao lâu, chi phí trội ở I/O hay tính toán? | TC-FRG-041, BR-FRG-012 |
-| Q2 | `evaluateImpact` có đủ nhanh để SSA gọi cho mọi ứng viên? | TC-FRG-042, BR-FRG-010 |
+| Q2 | Đối chiếu `evaluateImpact` cho tối đa K′≤20 khối có đáp ứng ngân sách chung của SSA? | TC-FRG-042, BR-FRG-010 |
 | Q3 | Snapshot có làm tăng latency giữ ghế của BKG không? | TC-FRG-036, BR-FRG-001 |
 | Q4 | Mô hình E(L) (V(L) chung + λ) dự báo số ghế bán được sai lệch bao nhiêu so với mô phỏng? | FEAT-FRG-004 |
 | Q5 | Tiêu chí Fragmentation có giảm orphan rate cuối đợt bán của SSA/GSO không? | FEAT-FRG-006, phối hợp MOD-06/MOD-15 |
@@ -72,3 +72,9 @@
 ## 6. Báo cáo
 
 Mỗi lượt chạy ghi: commit, dataset ID + seed, cấu hình máy, số lần lặp, p50/p95/p99, độ lệch chuẩn, ghi chú bất thường. Kết quả chỉ được trích dẫn trong tài liệu khi có bản ghi `lab.benchmark_results` tương ứng.
+
+## Kiểm tra trước khi công bố kết quả
+
+Đối chiếu bộ đếm cập nhật cục bộ với quét lại cả hàng sau mỗi giữ, nhả và bán. Bao gồm ghế ở hai đầu hàng và cạnh lối đi.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

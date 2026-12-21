@@ -1,6 +1,6 @@
 # Technical Design — MOD-01 ACC
 
-> Phân biệt: **[Đã chốt]** = quyết định đã có ADR Accepted hoặc từ mindmap gốc; **[Đề xuất]** = cần ADR/PoC trước khi triển khai. Chưa có source code.
+> Phân biệt: **[Đã chốt]** = quyết định đã có ADR Accepted hoặc từ mindmap gốc; **[Đề xuất]** = cần ADR/PoC trước khi triển khai. [Identity hiện tại](../../../Backend/src/modules/identity/index.ts) dùng Express, Zod và pg. Các thành phần mở rộng là đề xuất.
 
 ## 1. Problem
 
@@ -17,8 +17,8 @@
 
 | Thành phần | Giải pháp | Trạng thái |
 |---|---|---|
-| Kiến trúc | Module `identity` trong Modular Monolith NestJS; các module khác chỉ dùng `IdentityQueryService` và `AuthGuard` export từ module | [Đã chốt] ADR-001 |
-| Access token | JWT ES256, 15 phút, claims `sub, sid, ver, iat, exp, kid`; **không** nhúng permission (tránh token phình và quyền cũ) | [Đề xuất] ADR-011 |
+| Kiến trúc | Module `identity` trong Modular Monolith. Chỉ import qua `index.ts`, xác thực bằng `requireUser`. Scoped RBAC còn dự kiến. | ADR-001, ADR-015/016 (Accepted 21/12/2026) |
+| Access token | JWT ES256, 15 phút, header `kid`, payload đích `sub, sid, ver, amr, iss, aud, iat, exp, jti` theo [SEC-003 và trạng thái adapter](../../10-api/authentication.md#3-access-token-jwt); **không** nhúng permission (tránh token phình và quyền cũ) | [Đề xuất] ADR-011 |
 | Refresh token | Opaque 256-bit, lưu SHA-256, xoay vòng theo family, reuse detection, cookie httpOnly | [Đề xuất] ADR-011 |
 | Mật khẩu | Argon2id (thư viện `argon2` native) | [Đề xuất] |
 | Phân quyền | Scoped RBAC: `PermissionResolver` tính `Set<{code, scopeType, scopeId}>` từ `role_assignments ⋈ role_permissions`; decorator `@RequirePermission('event.update.organization', {scopeFrom: 'params.eventId'})` + `ScopeResolver` hỏi module sở hữu tài nguyên "tài nguyên này thuộc org/venue/event nào" | [Đề xuất] |
@@ -60,7 +60,7 @@ flowchart TB
         APS["ApprovalService + ApprovalPolicyRegistry"]
         VS["ViolationService (consumer access.risk.flagged, ml.anomaly.detected)"]
         AG["AuthGuard / PermissionGuard (export)"] --> PR
-        REPO["Prisma repositories"]
+        REPO["Repository pg"]
         OB["OutboxWriter"]
     end
     AS --> REPO
@@ -145,12 +145,12 @@ RFC 9457 qua `ProblemDetailsFilter` toàn cục; mapping lỗi domain → `ACC_*
 |---|---|
 | Strategy | `PasswordHasher`, `MfaVerifier` (TOTP, OTP SMS mô phỏng/email; WebAuthn ngoài phạm vi) có thể thay thế |
 | Policy object | `SodPolicy` gom mọi quy tắc SoD, test độc lập |
-| Repository | Truy cập Prisma tách khỏi domain service |
+| Repository | Truy cập pg tách khỏi domain service |
 | Transactional Outbox | Sự kiện `identity.*` |
 | Guard/Decorator | `@RequirePermission` khai báo quyền tại controller |
 | SRP | Tách `TokenService` (cấp/xoay token) khỏi `AuthService` (luồng nghiệp vụ) |
 | OCP | Thêm permission mới = seed dữ liệu, không sửa guard |
-| DIP | Module khác phụ thuộc interface `IdentityQueryService`, không phụ thuộc Prisma model của ACC |
+| DIP | Module khác phụ thuộc interface `IdentityQueryService`, không phụ thuộc mô hình dữ liệu của ACC |
 | ISP | `ScopeResolver` là interface nhỏ mỗi module tự hiện thực cho tài nguyên của mình |
 
 ## 12. Quyết định mở

@@ -170,3 +170,5 @@
 | Actions | Hành động khắc phục (phát hành lại vé, đề xuất ghế thay thế, yêu cầu hoàn tiền — qua phê duyệt, hủy vé trùng, đánh dấu không cần xử lý), lý do bắt buộc; mở Time Machine (MOD-20) |
 | Disabled | Hành động không hợp lệ cho loại case bị ẩn; hành động tiền với người thiếu quyền bị disabled kèm tooltip |
 | States | Empty: "Không có sai lệch cần xử lý" · 422 `RCV_CORRECTIVE_ACTION_NOT_ALLOWED`: thông báo tại panel |
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.

@@ -31,7 +31,7 @@ flowchart TB
     subgraph Edge["Edge / CDN (MOD-14)"]
         RL["Rate limit + cache API-WRM-006"]
     end
-    subgraph App["NestJS Modular Monolith"]
+    subgraph App["Express Modular Monolith"]
         API["WRM Controller"]
         SVC["QueueService (join, claim, leave)"]
         ADM["AdmissionWorker (tick / room)"]

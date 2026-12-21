@@ -9,7 +9,7 @@ flowchart LR
     ACC["MOD-01 ACC"] -->|"hạng hội viên, engine phê duyệt, identity.approval.* (sync + async)"| PRC
     BKG["MOD-04 BKG"] -->|"lockPrices, applyOffers, attachOrderSnapshot trong tx (sync)"| PRC
     BKG -->|"order.paid, cancelled, expired (async)"| PRC
-    BKG -->|"đếm ghế theo trạng thái, tốc độ bán (sync, tổng hợp)"| PRC
+    BKG -->|"snapshot tổng hợp do điều phối cung cấp, không gọi ngược"| PRC
     WRM["MOD-05 WRM"] -->|"backlog hàng đợi (sync, tổng hợp)"| PRC
     PAY["MOD-08 PAY"] -->|"FeeCalculator (sync), refund.succeeded (async)"| PRC
     AIM["MOD-11 AIM"] -->|"dự báo doanh thu (sync, tùy chọn)"| PRC
@@ -27,7 +27,7 @@ flowchart LR
 | MOD-02 EVT | Performance, tiers, `order.max_tickets`, trạng thái bán, `sales_phases`, `promotions`/`vouchers` (giới hạn, điều kiện — đọc qua port, ADR-014) | Sync + Async | Không đọc được → không tạo bảng giá; không đọc được khuyến mãi → báo giá không có ưu đãi khuyến mãi, mã voucher trả lỗi rõ ràng | Có (bỏ ưu đãi) |
 | MOD-03 MAP | Zone, hàng, ghế, nhãn che tầm nhìn của `seat_map_version` gắn suất | Sync + Async | Không đọc được → không lưu giá ZONE/ROW/SEAT mới; giá đã công bố vẫn dùng | Có (dùng bảng giá đã công bố) |
 | MOD-01 ACC | Hạng hội viên; engine phê duyệt (`approval_requests`, `identity.approval.approved/rejected`) | Sync + Async | Không đọc được hạng → bỏ biến thể MEMBER; engine lỗi → không gửi duyệt được, chính sách giữ `DRAFT` | Có (bỏ biến thể) / Không |
-| MOD-04 BKG | Transaction hold/đơn; tín hiệu tổng hợp (SOLD, HELD, PAYMENT_PENDING; ghế loại khỏi bán) | Sync | Lỗi trong tx → BKG rollback toàn bộ; thiếu tín hiệu → `SKIPPED_INSUFFICIENT_DATA` | Không / Có |
+| MOD-04 BKG | Transaction hold/đơn; tín hiệu tổng hợp (SOLD, HELD, PAYMENT_PENDING; ghế loại khỏi bán) | BKG gọi PRC trong TX, tín hiệu do job điều phối truyền vào | Lỗi trong tx → BKG rollback toàn bộ; thiếu tín hiệu → `SKIPPED_INSUFFICIENT_DATA` | Không / Có |
 | MOD-05 WRM | Backlog tổng hợp | Sync | Thiếu → SALES_VELOCITY chỉ dùng tốc độ bán | Có |
 | MOD-08 PAY | `FeeCalculator` (phí theo item); `payment.refund.succeeded` | Sync + Async | Phí lỗi → `GEN_SERVICE_UNAVAILABLE`, không tạo đơn; refund trễ → REVERSED trễ | Không / Outbox retry |
 | MOD-11 AIM | Dự báo doanh thu bằng mô hình | Sync | `PRC_FORECAST_UNAVAILABLE` | Có (baseline nội bộ) |
@@ -56,11 +56,11 @@ flowchart LR
 
 | Module | Yêu cầu |
 |---|---|
-| MOD-04 BKG | Gọi `lockPrices` trong tx tạo hold (truyền `salesPhaseId`, eligibility facts: hạng thành viên, kích thước nhóm), `attachOrderSnapshot` + `applyOffers` trong tx tạo đơn (kiểm tra `quoteHash`), `consumeLocks`/`releaseLocks` trong tx chuyển trạng thái hold; lưu `list_price_vnd`, `discount_vnd`, `paid_amount_vnd` trên `order_items` (tên cột theo [domain-model.md §7](../../08-system-design/domain-model.md)); nhận `expectedPriceVersions` theo `pricePointKey` từ client; cung cấp đếm ghế theo trạng thái và điểm giá |
+| MOD-04 BKG | Gọi `lockPrices` trong tx tạo hold (truyền `salesPhaseId`, eligibility facts: hạng thành viên, kích thước nhóm), `attachOrderSnapshot` + `applyOffers` trong tx tạo đơn (kiểm tra `quoteHash`), `consumeLocks`/`releaseLocks` trong tx chuyển trạng thái hold; lưu `unit_price`, `discount_amount`, `fee_amount`, `final_amount` trên `order_items` (tên cột theo [domain-model.md §7](../../08-system-design/domain-model.md)); nhận `expectedPriceVersions` theo `pricePointKey` từ client; cung cấp đếm ghế theo trạng thái và điểm giá |
 | MOD-02 EVT | Port đọc `promotions`/`vouchers` (giới hạn, điều kiện, `restore_on_refund`) trong cùng transaction; đọc bộ đếm `pricing_usage_counters` của PRC thay vì cột đếm trên bảng EVT (EC-PRC-028); phát `catalog.sales_phase.*`, `catalog.promotion.*` |
 | MOD-01 ACC | Service `getMembershipTier(userId)`; đăng ký loại đối tượng duyệt `PRICE_TABLE`, `PRICING_POLICY`; chính sách hai bước (Accountant → Admin) khi giới hạn tăng vượt ngưỡng nền tảng |
 | MOD-03 MAP | Service đọc zone/hàng/ghế theo `seat_map_version`; phát `venue.seat_map_version.published` |
 | MOD-05 WRM | Cung cấp backlog tổng hợp theo performance |
-| MOD-08 PAY | Port `FeeCalculator.calculateFees(items)` thuần, tất định; hoàn theo `paid_amount_vnd` từng item |
+| MOD-08 PAY | Port `FeeCalculator.calculateFees(items)` thuần, tất định; hoàn theo final_amount sau khi áp BR-PAY-020 từng item |
 | MOD-11 AIM | Service dự báo doanh thu (P10/P50/P90, `modelVersion`); khung báo cáo xuất phân tích giá |
 | MOD-14 OPS | Template thông báo trong Notification Center |

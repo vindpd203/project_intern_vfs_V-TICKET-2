@@ -127,7 +127,7 @@
 ### Bổ sung theo đặc tả v2 — mức đánh giá xem risk-management.md
 - RISK-023 Phạm vi tăng từ 275 lên 466 FEAT cho 1 intern
 - RISK-024 Xung đột phụ thuộc giữa phase: RCV cần dry-run trước khi có MOD-19, chính sách chuyển nhượng MOD-10 cần ở Phase 2, khuyến mãi cần áp dụng trước MOD-07
-- RISK-025 Engine phê duyệt chung MOD-01 là điểm phụ thuộc tập trung của 19 loại đối tượng
+- RISK-025 Engine phê duyệt chung MOD-01 là điểm phụ thuộc tập trung của 21 loại đối tượng
 - RISK-026 Lát cắt tối thiểu dùng trước phase chính thức phải tái cấu trúc khi module đầy đủ ra đời
 ### Reserved
 - RISK-004 — R04 không có trong mindmap gốc
@@ -152,7 +152,7 @@
 ## Open Decisions
 ### Nghiệp vụ
 - DM-OPEN-01 Đảm bảo INV-002 khi thu hồi/phát hành lại vé
-- DM-OPEN-02 Thời điểm trả ghế về bán sau hoàn vé (refund_returns_inventory)
+- DM-OPEN-02 Thời điểm trả ghế về bán sau hoàn vé: đã chốt A (sau thu hồi vé và chi SUCCEEDED)
 - OD-WRM-8, OD-WRM-9 Mang lượt chờ sang đợt sau, giới hạn gọi lại
 - Tính lại phương án phục hồi trong giới hạn đã duyệt có cần duyệt lại không (SOD-02)
 - Tài khoản Super Admin/Admin đầu tiên — seed migration có audit

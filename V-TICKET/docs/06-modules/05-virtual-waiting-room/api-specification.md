@@ -92,7 +92,7 @@ Content-Type: application/json
 
 | Mục | Nội dung |
 |---|---|
-| Response 200 | `{ "admissionToken": "<JWS>", "expiresAt", "bookingUrl": "/events/{eventId}/performances/{performanceId}/seats" }` |
+| Response 200 | `{ "admissionToken": "<JWS>", "expiresAt", "bookingUrl": "/events/{eventSlug}/performances/{performanceId}/seats" }` |
 | JWS claims | `iss=vticket-wrm`, `aud=vticket-bkg`, `sub`=userId, `pid`, `rid`, `eid`, `jti`, `iat`, `exp`; header `kid` |
 | BR | BR-WRM-005, 006, 010, 013, 022 |
 | Errors | 401 `WRM_LOGIN_REQUIRED`; 404 `WRM_ENTRY_NOT_FOUND`; 409 `WRM_ENTRY_NOT_ADMITTED`, `WRM_ENTRY_REJECTED_DUPLICATE` (kèm `survivingEntryId`); 410 `WRM_TOKEN_EXPIRED` |

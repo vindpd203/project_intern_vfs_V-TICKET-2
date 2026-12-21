@@ -301,21 +301,18 @@ Luồng tổng: [wf14-late-payment-after-hold-expiry.md](../../07-workflows/wf14
 
 ```mermaid
 flowchart TD
-    A["payment.payment.orphaned"] --> B{"Đã có affected booking cho paymentId?"}
-    B -- "Có" --> X["Bỏ qua (idempotent, EC-RCV-022)"]
-    B -- "Không" --> C["Ghép vào incident PAID_NO_TICKET mở của suất (hoặc tạo mới)"]
-    C --> D{"Đơn PAID nhưng thiếu vé?"}
-    D -- "Có" --> E["Yêu cầu MOD-09 phát hành vé"]
-    D -- "Không, đơn EXPIRED" --> F{"Ghế gốc còn AVAILABLE?"}
-    F -- "Có" --> G["Hold RECOVERY, BKG hoàn tất đơn, phát hành vé"]
-    F -- "Không" --> H["Offer ghế tương đương cùng hạng hoặc hoàn tiền"]
-    G --> I{"Thắng tranh chấp ghế?"}
-    I -- "Không (EC-RCV-021)" --> H
-    I -- "Có" --> J["Booking FULFILLED"]
-    E --> J
-    H --> K["Phản hồi: REISSUED hoặc REFUNDED"]
-    C --> T{"Quá resolution_minutes?"}
-    T -- "Có" --> U["Trả về MOD-08 hoàn tiền tự động"]
+    A["payment.payment.orphaned"] --> B{"Đơn PAID còn thiếu vé?"}
+    B -- "EXPIRED hoặc CANCELLED" --> X["WF14, không giữ lại"]
+    B -- "Đã đủ hoặc đã hoàn" --> Y["Đối chiếu và kết thúc"]
+    B -- "Có" --> C["Gộp incident theo suất, dedupe paymentId"]
+    C --> D{"Item còn quyền, đúng chủ ghế?"}
+    D -- "Có" --> E["TKT kiểm lại và phát bù theo item"]
+    D -- "Xung đột" --> F["Operator điều tra trước plan thay thế"]
+    D -- "Đã duyệt hoàn" --> G["Không phát, theo dõi PAY"]
+    C --> H["Đến ngưỡng RCV chỉ cảnh báo. PAY quản lý hạn theo WF15"]
+    E --> I["Kiểm kết quả thực tế trước khi đóng"]
+    F --> I
+    G --> I
 ```
 
 ## WF-RCV-011 — Sai lệch dữ liệu đặt vé và truy vết — WF29 (WF-GEN-029)

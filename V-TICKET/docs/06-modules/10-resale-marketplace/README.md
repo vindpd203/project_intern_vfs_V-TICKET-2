@@ -140,3 +140,9 @@ Upstream: MOD-09 TKT, MOD-08 PAY, MOD-02 EVT, MOD-04 BKG, MOD-01 ACC (kể cả 
 - Vé & check-in: [MOD-09](../09-ticket-checkin/README.md) · Thanh toán & sổ cái: [MOD-08](../08-wallet-payment/README.md) · Phục hồi: [MOD-12](../12-adaptive-recovery/README.md)
 - Invariant: [business-invariants.md](../../03-business-analysis/business-invariants.md) · Role/SoD: [role-overview.md](../../05-roles-permissions/role-overview.md)
 - ADR: [ADR-007 Outbox](../../18-decisions/ADR-007-transactional-outbox-event-log.md), [ADR-013 Simulated payment](../../18-decisions/ADR-013-simulated-payment-provider.md)
+
+### Nghiệm thu lát cắt đầu tiên
+
+Từ TC-RSL-001/002, thử đăng lại cùng ticketId và đồng thời chuyển nhượng. Chỉ chấp nhận một khóa còn hiệu lực do TKT quản lý. Khi PAY timeout, tra cứu kết quả trước khi mở khóa, không bán lại vé lần nữa.
+
+Tra [quyền](roles-permissions.md), [ca kiểm thử](test-cases.md) và [điều kiện hoàn thành](../../17-planning/definition-of-done.md).

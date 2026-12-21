@@ -38,5 +38,5 @@ Delivery at-least-once; consumer idempotent qua `processed_events(consumer, even
 | Bằng chứng | Cách đo | Tiêu chí |
 |---|---|---|
 | Độ trễ commit → WS | Đo trong PoC-01 | Ghi p50/p95 thực tế; ngưỡng chấp nhận do Product Owner chốt |
-| Không mất event khi crash | Kill relay/API giữa chừng (Testcontainers) | 0 event mất, trùng được consumer loại bỏ |
+| Không mất event khi crash | Kill relay/API giữa chừng (PostgreSQL service container theo D-VS-12) | 0 event mất, trùng được consumer loại bỏ |
 | Replay | Dựng lại trạng thái `seat_holds` một performance từ `domain_events` | Khớp với bảng hiện tại |

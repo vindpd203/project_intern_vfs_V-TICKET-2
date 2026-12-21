@@ -36,7 +36,7 @@ flowchart TB
         AN --> CORE
         AC2["ApprovalConsumer"] --> PPS
         SS["SnapshotService"] --> REPO
-        PLS["PriceLockService"] --> REPO["Prisma repositories"]
+        PLS["PriceLockService"] --> REPO["Repository pg"]
         OE --> CORE
         OE --> REPO
         PTS --> REPO
@@ -85,7 +85,7 @@ flowchart TB
 
 | Điểm | Cơ chế |
 |---|---|
-| Hold & lock | Cùng tx; unique `price_locks(seat_hold_item_id)` |
+| Hold & lock | Cùng tx; unique `price_locks(seat_hold_item_id, unit_index)` |
 | Voucher/early bird/ngân sách | UPDATE có điều kiện trên `pricing_usage_counters`; thứ tự khóa promotion → voucher → early bird; tx ngắn |
 | Giới hạn mỗi user | Đếm sau khi đã khóa dòng promotion (đã tuần tự hóa theo promotion) |
 | Retry tạo đơn | Idempotency-Key của BKG + unique `(order_id, promotion_id)` |
@@ -148,6 +148,6 @@ Metrics: `prc_price_changes_total{reason}`, `prc_price_changed_conflicts_total` 
 | Specification | Điều kiện tư cách promotion (thời gian, tier, hạng, số vé) |
 | Facade | `PricingService` cho BKG |
 | Transactional Outbox | Event giá/redemption |
-| SRP / DIP | `pricing-core` thuần không phụ thuộc Prisma; BKG phụ thuộc `PricingPort` |
+| SRP / DIP | `pricing-core` thuần không phụ thuộc pg; BKG phụ thuộc `PricingPort` |
 | OCP | Thêm strategy = thêm `PricingStrategy` + schema validate; thêm loại khuyến mãi = thêm `BenefitCalculator` + Specification |
 | Ports & Adapters | `PromotionReadPort` (MOD-02), `FeeCalculator` (MOD-08), `ApprovalPort` (MOD-01), `ForecastPort` (MOD-11) |

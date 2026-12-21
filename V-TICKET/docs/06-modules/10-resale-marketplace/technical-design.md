@@ -10,7 +10,7 @@ Hoán đổi quyền sở hữu vé giữa hai khách hàng liên quan **ba** mo
 
 | Thành phần | Thiết kế | Trạng thái |
 |---|---|---|
-| Kiến trúc | Module `resale` trong NestJS modular monolith; gọi TKT/PAY qua service interface in-process | [Đã chốt] ADR-001 |
+| Kiến trúc | Module `resale` trong modular monolith; gọi TKT/PAY qua service interface in-process | [Đã chốt] ADR-001 |
 | Điều phối | **Saga orchestration** trong RSL (`ResaleSagaOrchestrator`), trạng thái lưu ở `resale_transactions.saga_step` | [Đề xuất] |
 | Hoán đổi vé | Một DB transaction **bên trong TKT** (`reissueForResale`): void → insert → ownership → outbox | [Đề xuất] |
 | Idempotency | Key theo bước `rsl:{txId}:{step}`; TKT/PAY lưu và trả kết quả cũ | [Đề xuất] (PoC-02 áp dụng) |

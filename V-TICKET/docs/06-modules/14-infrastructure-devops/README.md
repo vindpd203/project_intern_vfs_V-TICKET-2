@@ -10,7 +10,7 @@
 | Role (đặc tả v2) | Operator, Admin, Super Admin và đội ngũ kỹ thuật được phân quyền; mọi người dùng đã đăng nhập dùng hộp thư thông báo của chính mình |
 | Nguồn đặc tả | [product-specification-v2.md](../../04-requirements/product-specification-v2.md) mục M14 (14.1–14.5) và §V.1 Notification Center; quyết định ràng buộc: [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md). Mindmap gốc (đánh số cũ) M20 |
 | Phase | Phase 1 (cơ bản: Compose, CI, migration, kernel tables, job, log, health, thông báo in-app/email) → Phase 5 (hoàn thiện: tracing, PITR, DR/RTO, scale ngang) — chi tiết từng FEAT tại [features.md](features.md) |
-| Trạng thái thực tế | ⬜ Not Started (Planned). Repository chỉ có `V-TICKET/Backend`, `V-TICKET/Frontend` rỗng; chưa có Dockerfile, Compose, workflow CI, migration, dashboard hay kênh thông báo nào |
+| Trạng thái thực tế | In Progress — Docker Compose và CI ở a73d047. Sprint 1 lát cắt dọc (21/12/2026, chưa commit, CI GitHub chưa chạy): migration runner + service `migrate`, config Zod, API-OPS-001/002, `X-Request-Id` + log JSON, `withTransaction`. [CI/CD](../../16-devops/ci-cd.md) ghi kết quả từng job. Outbox, job, metrics chưa có. |
 
 ## 1. Mô tả
 
@@ -21,7 +21,7 @@ MOD-14 cung cấp **nền tảng chạy** cho 19 module còn lại: môi trườ
 | Vấn đề của V-TICKET | Đóng góp của MOD-14 |
 |---|---|
 | Tải đột biến khi mở bán (mục tiêu nghiên cứu: 200.000 người truy cập, 50.000 đồng thời — **chưa đạt, chưa đo**) | Mở rộng ngang API/worker, connection pooling, metric hàng đợi để phát hiện quá tải sớm (FEAT-OPS-015, FEAT-OPS-009) |
-| Hold 5 phút phải hết hạn đúng giờ, kể cả khi một worker chết | Background job có lease, retry, singleton scheduler (FEAT-OPS-007) |
+| Hold 5 phút phải hết hạn đúng giờ, kể cả khi process khởi động lại | Job trong process API với advisory lock và `SKIP LOCKED`; hết hạn lười khi đọc (FEAT-OPS-007, Proposed ADR-018) |
 | Giao dịch dở dang khó truy vết | Correlation id xuyên HTTP → outbox → job; tracing (FEAT-OPS-008, FEAT-OPS-010) |
 | Bán trùng ghế (R02), thanh toán trùng (R03) | Cảnh báo P1 khi job kiểm tra invariant phát hiện vi phạm INV-001/INV-004 (FEAT-OPS-012) |
 | Mất dữ liệu sổ cái/vé | Backup PITR, diễn tập khôi phục có kiểm tra invariant (FEAT-OPS-013, FEAT-OPS-014) |
@@ -85,7 +85,7 @@ Tài liệu module tập trung vào **năng lực và yêu cầu**; cấu hình,
 | Notification Center: in-app, email qua SMTP sink, SMS/push **mô phỏng** | Gửi SMS/email/push tới người thật qua nhà cung cấp thương mại |
 | Feature flag bật/tắt tính năng | Thử nghiệm A/B, phân đoạn người dùng theo % |
 | GitHub Actions CI/CD, GHCR | Hệ thống CD riêng (ArgoCD, Spinnaker) |
-| Prisma Migrate + quy trình expand/contract | Công cụ migration thứ hai song song |
+| Migration có phiên bản + quy trình expand/contract | Công cụ migration thứ hai song song |
 | Hạ tầng cache/queue/job; job **runtime** | Logic nghiệp vụ trong job (thuộc module sở hữu: BKG hết hạn hold, PAY hoàn tiền…) |
 | Observability tự host (OpenTelemetry, Prometheus, Loki, Tempo, Grafana) — đề xuất | APM thương mại trả phí |
 | Backup PostgreSQL + diễn tập khôi phục | Backup dữ liệu Redis (không chứa nguồn sự thật) |
@@ -95,7 +95,7 @@ Tài liệu module tập trung vào **năng lực và yêu cầu**; cấu hình,
 
 | Input | Output |
 |---|---|
-| Mã nguồn `V-TICKET/Backend`, `V-TICKET/Frontend` (khi có), `prisma/migrations` | Docker image gắn tag theo git SHA, stack Compose theo môi trường |
+| Mã nguồn `V-TICKET/Backend`, `V-TICKET/Frontend` (khi có), thư mục migration | Docker image gắn tag theo git SHA, stack Compose theo môi trường |
 | Biến môi trường + secret | Ứng dụng khởi động fail-fast nếu cấu hình sai |
 | Job do module nghiệp vụ enqueue; message trong `outbox_messages` | Job được thực thi at-least-once; event được giao tới handler/WebSocket |
 | Log, metric, span từ API/worker | Dashboard, cảnh báo, truy vết theo correlation id |
@@ -105,7 +105,7 @@ Tài liệu module tập trung vào **năng lực và yêu cầu**; cấu hình,
 
 - Upstream: hạ tầng bên ngoài (GitHub, GHCR, host Docker, object storage S3-compatible, SMTP sink). Phần hạ tầng không phụ thuộc module nghiệp vụ; Notification Center và cấu hình vận hành đọc có giới hạn từ MOD-01 (tùy chọn thông báo, MFA), MOD-02 (lịch mở bán), MOD-04 (trạng thái hold), MOD-09 (chủ vé) qua service interface và tiêu thụ domain event.
 - Downstream: cả 19 module dùng runtime job, logger, metric, health, migration, thông báo, cấu hình vận hành, object storage, rate limit; MOD-09 (hỗ trợ khách) và MOD-20 dùng `notification.delivery.failed`.
-- Quyết định đang chờ: [ADR-008](../../18-decisions/ADR-008-redis-usage.md) (Redis, chờ PoC-01) quyết định cache phân tán, WebSocket fan-out và thư viện job (pg-boss vs BullMQ). [ADR-007](../../18-decisions/ADR-007-transactional-outbox-event-log.md) (outbox).
+- Quyết định đang chờ: [ADR-008](../../18-decisions/ADR-008-redis-usage.md) (Redis, chờ PoC-01) quyết định cache phân tán và WebSocket fan-out. Job nền theo Proposed ADR-018 (trong process API, không pg-boss). [ADR-007](../../18-decisions/ADR-007-transactional-outbox-event-log.md) (outbox).
 
 Chi tiết: [dependencies.md](dependencies.md).
 
@@ -137,7 +137,7 @@ Chi tiết: [dependencies.md](dependencies.md).
 | Chủ đề | Phương án | Phụ thuộc |
 |---|---|---|
 | Redis có/không | Theo PoC-01 | ADR-008 |
-| Thư viện job | pg-boss (PostgreSQL) đề xuất mặc định; BullMQ nếu Redis được chấp nhận | ADR-008 |
+| Thư viện job | Không dùng thư viện: job chạy trong process API (`pg_try_advisory_lock`, `SKIP LOCKED`). Worker riêng hoặc thư viện job chỉ khi đạt trigger của ADR-018 | Proposed ADR-018 |
 | WebSocket fan-out nhiều replica | PostgreSQL `LISTEN/NOTIFY` vs Redis adapter | ADR-008 |
 | Nơi host môi trường demo | 1 VM chạy Docker Compose (đề xuất) vs PaaS | Trước Phase 5 |
 | Công cụ backup | pgBackRest vs WAL-G | Trước Phase 5 |
@@ -146,3 +146,9 @@ Chi tiết: [dependencies.md](dependencies.md).
 | Kênh push | Web Push thật vs chỉ adapter mô phỏng | Phase 5 |
 | Bảng `recovery_runs` | Bảng mới do MOD-14 đề xuất, chưa có trong [domain-model](../../08-system-design/domain-model.md) | Cần cập nhật tài liệu trung tâm |
 | Package manager | npm vs pnpm | [technology-stack §5](../../13-engineering/technology-stack.md#5-quyết-định-còn-mở) |
+
+## 10. Trình tự kiểm chứng theo phase
+
+1. **Phase 1** — Đối chiếu [CI/CD](../../16-devops/ci-cd.md) với workflow ở đúng SHA. Tách kết quả build, smoke, scan và publish. Chạy TC-GEN-017/018, giữ báo cáo đã lọc. Nếu kiểm tra còn thiếu, ghi rõ chưa đạt điều kiện phát hành.
+2. **Khi có outbox và worker** — Tạo sự kiện thử, dừng relay, đo từ mốc vượt ngưỡng đến lúc nhận cảnh báo. Thực hiện [TC-OPS-035 và TC-GEN-021](test-cases.md), tách cảnh báo sớm NFR-031 khỏi mức leo thang. Khởi động lại và kiểm sự kiện tồn được xử lý, không phát sinh tác động trùng.
+3. **Phase 5** — Khôi phục PostgreSQL demo sang môi trường cô lập theo [runbook](../../16-devops/backup-recovery.md). Ghi mốc thực tế, kiểm invariant rồi so với NFR-014. TC-OPS-063 đánh giá lịch sử và cách tính, TC-GEN-011 đánh giá ngưỡng. Không suy RTO từ thời gian chạy lệnh restore. Không đổi traffic thật trong drill.

@@ -86,3 +86,9 @@ Bảng trên **cố ý để trống** — chỉ điền khi đã chạy, kèm �
 ## 8. Liên kết test
 
 TC-AIM-012 (tái lập), TC-AIM-022 (bất thường), TC-AIM-035 (báo cáo đánh giá), TC-AIM-050, 051, 052 (hiệu năng); đặc tả v2: TC-AIM-062 (lưu lượng), TC-AIM-064, 065 (khu, sở thích), TC-AIM-067, 069 (khuyến mãi, giá), TC-AIM-071..073 (quy tắc bất thường), TC-AIM-077 (giám sát), TC-AIM-086 (projection), TC-AIM-089, 090 (hiệu năng xuất, chu kỳ chấm điểm).
+
+## Kiểm tra trước khi công bố kết quả
+
+Chia tập theo thời gian sự kiện, giữ tập đánh giá riêng và so với dự báo đơn giản. Báo lỗi theo từng phân khúc, loại dữ liệu phát sinh sau thời điểm dự báo.
+
+Lưu [bản ghi tái lập](../../11-algorithms/benchmark-strategy.md) theo NFR-044. Báo riêng trường hợp không đủ tải, hết giờ hoặc vi phạm ràng buộc. Chưa có số đo cho lần rà soát này.

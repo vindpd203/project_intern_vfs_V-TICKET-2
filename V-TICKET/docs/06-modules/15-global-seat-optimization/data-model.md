@@ -1,6 +1,6 @@
 # Data Model — MOD-15 GSO
 
-> Trạng thái: **Đề xuất (Planned)** — chưa có migration/Prisma schema.
+> Trạng thái: **Đề xuất (Planned)** — chưa có migration có phiên bản.
 > Quy ước: bảng `snake_case` số nhiều, PK UUID (UUIDv7), tiền `BIGINT` VND, `timestamptz` UTC, audit fields
 > `created_at, created_by, updated_at, updated_by`, `version` cho optimistic locking.
 > Bảng GSO sở hữu: `allocation_batches`, `allocation_batch_items`, `allocation_batch_runs`, `allocation_solver_limits`
@@ -269,9 +269,9 @@ Batch `DRY_RUN` và runs của nó lưu ở schema `lab` với cùng cấu trúc
 
 | Transaction | Phạm vi |
 |---|---|
-| T1 Submit | INSERT `allocation_requests` + `allocation_batch_items` (+ đóng batch nếu đủ size) — một transaction; `SELECT … FOR UPDATE` dòng batch để cấp rank |
+| T1 Submit | AllocationHistoryPort tạo `allocation_requests` + `allocation_batch_items` (+ đóng batch nếu đủ size) — một transaction; `SELECT … FOR UPDATE` dòng batch để cấp rank |
 | T2 Close | UPDATE batch `OPEN→CLOSED` + snapshot (read-only REPEATABLE READ trên `performance_seats`) + ghi payload |
-| T3 Solve result | INSERT runs + `allocation_results` + UPDATE items + UPDATE batch `SOLVED` + INSERT outbox — một transaction |
+| T3 Solve result | INSERT runs + AllocationHistoryPort lưu `allocation_results` + UPDATE items + UPDATE batch `SOLVED` + INSERT outbox — một transaction |
 | T4 Commit từng item | Gọi MOD-04 (transaction của BKG cho hold) → sau khi thành công UPDATE item `HELD` (idempotency key `gso:{batchId}:{itemId}` đảm bảo gọi lại an toàn) |
 | T5 Event consumer | UPDATE item theo `booking.hold.*` + kiểm tra FINALIZED (khi FINALIZED: tính và ghi `evaluation`) — một transaction, idempotent theo `event_id` |
 | T6 Hồ sơ | INSERT/UPDATE `allocation_objective_profiles` với `version` (optimistic lock) + audit — một transaction |

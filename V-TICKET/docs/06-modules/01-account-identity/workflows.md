@@ -46,7 +46,7 @@ flowchart TD
     R --> G["Guest mở link xác thực"]
     G --> H{"Token hợp lệ?"}
     H -- "Hết hạn" --> H1["410 ACC_TOKEN_EXPIRED, nút gửi lại"]
-    H -- "Không tồn tại" --> H2["400 ACC_TOKEN_INVALID"]
+    H -- "Không tồn tại, đã dùng hoặc bị thay" --> H2["400 ACC_TOKEN_INVALID"]
     H -- "Hợp lệ" --> I["TX: users ACTIVE, token consumed, outbox"]
     I --> J["Có role CUSTOMER, được giữ ghế"]
 ```
@@ -115,7 +115,7 @@ flowchart TD
 | Actor / Trigger | Guest / SCR-ACC-004 |
 | DB changes | INSERT `verification_tokens`(PASSWORD_RESET), vô hiệu token cũ; khi đặt lại: UPDATE `user_credentials`, consume token, UPDATE `sessions`/`refresh_tokens` → REVOKED |
 | Events | `identity.session.revoked` (nội bộ) |
-| Failure handling | Token đã dùng/hết hạn → 410; email lỗi → outbox retry |
+| Failure handling | Token đã dùng hoặc lạ → 400, hết hạn khi còn mở → 410; email lỗi → outbox retry |
 
 ```mermaid
 flowchart TD
@@ -124,7 +124,8 @@ flowchart TD
     B -- Có --> C["Tạo token 30 phút, gửi email"] --> R
     R --> D["Mở link, nhập mật khẩu mới"]
     D --> E{"Token hợp lệ?"}
-    E -- Không --> E1["410 ACC_TOKEN_EXPIRED"]
+    E -- "Hết hạn" --> E1["410 ACC_TOKEN_EXPIRED"]
+    E -- "Đã dùng hoặc lạ" --> E2["400 ACC_TOKEN_INVALID"]
     E -- Có --> F{"Policy OK?"}
     F -- Không --> F1["422 ACC_WEAK_PASSWORD"]
     F -- Có --> G["TX: hash mới, consume token, revoke mọi phiên"] --> H["204 + email thông báo"]

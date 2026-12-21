@@ -135,14 +135,14 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Mô tả | Thu tiền cho một đơn `PENDING_PAYMENT` của MOD-04 bằng `WALLET` (đồng bộ) hoặc `SIM_CARD` (provider giả lập, bất đồng bộ qua callback). Hỗ trợ thanh toán sát hạn hold với grace period. |
 | Mục đích | Chuyển đơn sang `PAID` đúng một lần, không thu trùng (INV-004), không thu sai số tiền (INV-010). |
 | Actor | Customer (ROLE-02); hệ thống (callback provider) |
-| Điều kiện trước | Đơn thuộc khách, trạng thái `PENDING_PAYMENT`; hold `ACTIVE` còn ≥ `payment.min_hold_remaining_seconds` (10 s); đơn chưa có payment `PENDING`/`SUCCEEDED`. |
+| Điều kiện trước | Đơn thuộc khách, trạng thái `PENDING_PAYMENT`; hold `ACTIVE` còn ≥ 15 s (biên kiểm một lần ở checkout MOD-04 qua `order.min_remaining_seconds` — Proposed, ADR-017, BR-PAY-008); đơn chưa có payment `PENDING`/`SUCCEEDED`. |
 | Điều kiện sau | Thành công: payment `SUCCEEDED`, entry `PAYMENT_WALLET`/`PAYMENT_PROVIDER` (Có 2020 escrow của suất diễn), outbox `payment.payment.succeeded` → MOD-04 chuyển đơn `PAID`. Thất bại: payment `FAILED`/attempt mới; hold quay `ACTIVE` nếu còn TTL. |
 | Input | `orderId` (path), `method` (`WALLET`/`SIM_CARD`), `scenario` (demo/test), header `Idempotency-Key`. **Không nhận `amount` từ client.** |
 | Output | `paymentId`, `status`, `amount`, `attemptNo`, `holdExpiresAt`, `graceUntil`. |
 | Business Rules | BR-PAY-003, BR-PAY-005, BR-PAY-006, BR-PAY-007, BR-PAY-008, BR-PAY-009, BR-PAY-010, BR-PAY-012, BR-PAY-024, BR-PAY-030, BR-PAY-035 |
 | Main Flow | 1. Khách bấm "Thanh toán" → 2. PAY đọc đơn từ MOD-04 (số tiền server) → 3. Gọi MOD-04 chuyển hold `ACTIVE → PAYMENT_PENDING` (guard thời gian còn lại) → 4. Tạo payment `PENDING` + attempt #1 → 5a. `WALLET`: khóa ví, kiểm tra số dư, ghi entry, payment `SUCCEEDED`, outbox — cùng transaction. 5b. `SIM_CARD`: gọi adapter `createCharge`, chờ callback ký HMAC → ghi entry + `SUCCEEDED` → 6. MOD-04 nhận event, đơn `PAID`. |
 | Alternative Flow | A1. Retry cùng key → trả payment cũ. A2. Attempt `FAILED` và hold còn TTL → khách thử lại (attempt ≤ 3), hold về `ACTIVE`. A3. Callback đến trong grace (`expires_at` < now ≤ `expires_at + 120 s`) → vẫn hợp lệ. |
-| Exception Flow | E1. Hold còn < 10 s → 409 `PAY_HOLD_TOO_CLOSE_TO_EXPIRY`. E2. Hold/đơn đã hết hạn → 409 `PAY_ORDER_NOT_PAYABLE`. E3. Ví không đủ → 402 `PAY_INSUFFICIENT_FUNDS`. E4. Đơn đã có payment khác đang xử lý → 409 `PAY_PAYMENT_IN_PROGRESS`. E5. Đã trả → 409 `PAY_ORDER_ALREADY_PAID`. E6. Callback thành công sau khi đơn hết hạn → FEAT-PAY-013 hoàn tiền tự động (BR-PAY-010). |
+| Exception Flow | E1. Hold còn < 15 s bị chặn từ checkout MOD-04 (API-BKG-029, `BKG_HOLD_TOO_CLOSE_TO_EXPIRY`); PAY không còn phát `PAY_HOLD_TOO_CLOSE_TO_EXPIRY` (Proposed, ADR-017). E2. Hold/đơn đã hết hạn (kể cả `beginPayment` gặp `BKG_HOLD_EXPIRED`) → 409 `PAY_ORDER_NOT_PAYABLE`. E3. Ví không đủ → 402 `PAY_INSUFFICIENT_FUNDS`. E4. Đơn đã có payment khác đang xử lý → 409 `PAY_PAYMENT_IN_PROGRESS`. E5. Đã trả → 409 `PAY_ORDER_ALREADY_PAID`. E6. Callback thành công sau khi đơn hết hạn → FEAT-PAY-013 hoàn tiền tự động (BR-PAY-010). |
 | Validation | `method` ∈ enum; `Idempotency-Key` UUID; chữ ký callback hợp lệ; `providerRef` khớp attempt. |
 | Permissions | PERM-PAY-003 `payment.create.own`, PERM-PAY-004 `payment.read.own` |
 | Màn hình liên quan | SCR-PAY-002 |
@@ -217,7 +217,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Input | `orderId`, `reason` (`CUSTOMER_REQUEST`/`SUPPORT`/`DISPUTE`/`RECOVERY`/`LATE_PAYMENT`/`EVENT_CANCELLED`), `note`, `Idempotency-Key`. |
 | Output | `refundId`, `status`, `amount`, `feeRefunded`, `requiresApproval`. |
 | Business Rules | BR-PAY-004, BR-PAY-014, BR-PAY-015, BR-PAY-016, BR-PAY-017, BR-PAY-020, BR-PAY-025, BR-PAY-031 |
-| Main Flow | 1. Tạo refund `REQUESTED` (khóa dòng payment, kiểm tra INV-005) → 2. amount ≤ ngưỡng và nguồn tự động → `APPROVED`; ngược lại `PENDING_APPROVAL` → 3. Accountant duyệt → `APPROVED`: entry Nợ 2020 / Có 2040, event `payment.refund.approved` → 4. Worker `PROCESSING` → ví: Nợ 2040 / Có 2010; thẻ giả lập: adapter `refund` rồi Nợ 2040 / Có 1010 → 5. `SUCCEEDED`, event `payment.refund.succeeded`. |
+| Main Flow | 1. Tạo refund `REQUESTED` (khóa dòng payment, kiểm tra INV-005) → 2. amount ≤ ngưỡng và nguồn tự động → `APPROVED`; ngược lại `PENDING_APPROVAL` → 3. Accountant duyệt → `APPROVED`: entry Nợ 2020 / Có 2040, event `payment.refund.approved` → 4. Khi hoàn gắn với quyền vé, kiểm đủ bằng chứng TKT theo WF16 trước khi worker chuyển `PROCESSING` → ví: Nợ 2040 / Có 2010; thẻ giả lập: adapter `refund` rồi Nợ 2040 / Có 1010 → 5. `SUCCEEDED`, event `payment.refund.succeeded`. |
 | Alternative Flow | A1. Accountant từ chối → `REJECTED`, event `payment.refund.rejected`, vé giữ nguyên. A2. Nguồn `EVENT_CANCELLED`/`LATE_PAYMENT`/`RECOVERY` đã duyệt → `REQUESTED → APPROVED` trực tiếp. |
 | Exception Flow | E1. Ngoài refund window → 422 `PAY_REFUND_WINDOW_CLOSED`. E2. Vé đã check-in → 422 `PAY_TICKET_ALREADY_USED`. E3. Đã hoàn hết → 409 `PAY_ALREADY_REFUNDED`. E4. Provider refund lỗi → `FAILED` → retry (BR-PAY-025). E5. Người tạo tự duyệt → 403 `PAY_SOD_VIOLATION`. |
 | Validation | `reason` ∈ enum; `note` bắt buộc (10–500 ký tự) với refund thủ công. |
@@ -253,7 +253,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Dependencies | MOD-04, MOD-09, MOD-12 |
 | Priority | Phase 2 |
 | Acceptance Criteria | AC-PAY-013, AC-PAY-014 |
-| Mở rộng (đặc tả v2) | Đặc tả v2 8.3 (Mở rộng — hoàn theo từng vé): API nhận `ticketIds` (ánh xạ 1:1 sang `order_item_id` qua MOD-09) thay cho `orderItemIds`; số hoàn mỗi vé = `order_items.paid_amount` (đã trừ voucher) − phí hủy + phí nền tảng nếu được hoàn; `refund_items` lưu `ticket_id` và trạng thái hoàn từng vé hiển thị ở SCR-PAY-019 (AC-PAY-064). |
+| Mở rộng (đặc tả v2) | Đặc tả v2 8.3 (Mở rộng — hoàn theo từng vé): API nhận `ticketIds` (ánh xạ 1:1 sang `order_item_id` qua MOD-09) thay cho `orderItemIds`; số hoàn mỗi vé = `order_items.final_amount` (đã trừ voucher, gồm phí) − phí hủy − phí nền tảng không hoàn; `refund_items` lưu `ticket_id` và trạng thái hoàn từng vé hiển thị ở SCR-PAY-019 (AC-PAY-064). |
 | Implementation Status | ⬜ Not Started (Planned) |
 
 ## FEAT-PAY-007 — Hoàn tiền hàng loạt
@@ -424,7 +424,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Input | Thủ công: `paymentId` hoặc `refundId`, `reason`. |
 | Output | Trạng thái mới, `resolution` (`PROVIDER_CONFIRMED_SUCCESS`, `PROVIDER_CONFIRMED_FAILURE`, `LATE_SUCCESS_REFUNDED`, `RETRY_SCHEDULED`). |
 | Business Rules | BR-PAY-010, BR-PAY-024, BR-PAY-025, BR-PAY-003, BR-PAY-006 |
-| Main Flow | 1. Job khóa bản ghi bằng `FOR UPDATE SKIP LOCKED` → 2. `adapter.getStatus(providerRef)` → 3. `SUCCEEDED` → ghi entry + `SUCCEEDED` + outbox (như callback) → 4. MOD-04 nhận event: đơn còn `PENDING_PAYMENT` → `PAID`; đơn đã `EXPIRED/CANCELLED` → gọi `refundLatePayment(paymentId)` → refund `LATE_PAYMENT` tự duyệt. |
+| Main Flow | 1. Job khóa bản ghi bằng `FOR UPDATE SKIP LOCKED` → 2. `adapter.getStatus(providerRef)` → 3. `SUCCEEDED` → ghi entry + `SUCCEEDED` + outbox (như callback) → 4. MOD-04 nhận event: đơn còn `PENDING_PAYMENT` → `PAID`; đơn đã `EXPIRED/CANCELLED` → ghi outbox, sau commit giao command `RefundLatePayment(paymentId)` cho PAY → refund `LATE_PAYMENT` tự duyệt. |
 | Alternative Flow | A1. Provider `FAILED` → payment `FAILED`, event `payment.payment.failed`. A2. Provider vẫn `PROCESSING` → lùi lịch theo backoff. A3. `booking.order.expired` khi payment `PENDING` → gọi `adapter.cancel`; chỉ `CANCELLED` khi provider xác nhận không thu tiền. |
 | Exception Flow | E1. Provider không trả lời quá 24 h → item `PROVIDER_STATUS_MISMATCH` cho đối soát, alert Operator. E2. Refund hết 5 lượt → `FAILED`, event `payment.refund.failed`, alert. |
 | Validation | `reason` bắt buộc khi thao tác thủ công. |
@@ -496,7 +496,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Thanh toán đơn đã áp dụng voucher |
-| Mô tả | Voucher được cấu hình ở MOD-02 (`promotions`, `vouchers`) và được MOD-07 kiểm tra, tính giảm vào báo giá, giữ lượt dùng (`voucher_redemptions`) khi MOD-04 tạo đơn. PAY thu đúng `orders.total_amount` **sau giảm**, hiển thị dòng giảm giá, ; đơn giảm 100% (tổng 0 ₫) là đơn 0 đồng do MOD-04 chuyển `PAID` không có payment (BR-BKG-040, D7 — `VOUCHER_ONLY` — Deprecated (ADR-014)). Hoàn tiền tính trên `order_items.paid_amount`. |
+| Mô tả | Voucher được cấu hình ở MOD-02 (`promotions`, `vouchers`) và được MOD-07 kiểm tra, tính giảm vào báo giá, giữ lượt dùng (`voucher_redemptions`) khi MOD-04 tạo đơn. PAY thu đúng `orders.total_amount` **sau giảm**, hiển thị dòng giảm giá, ; đơn giảm 100% (tổng 0 ₫) là đơn 0 đồng do MOD-04 chuyển `PAID` không có payment (BR-BKG-040, D7 — `VOUCHER_ONLY` — Deprecated (ADR-014)). Hoàn tiền tính trên `order_items.final_amount`. |
 | Mục đích | Khách dùng voucher trong cùng luồng thanh toán; không thu sai tiền (INV-010); đơn miễn phí vẫn đi qua `payment.payment.succeeded` để MOD-04/MOD-09 xử lý thống nhất. |
 | Actor | Customer (ROLE-02); MOD-07 (giữ/xác nhận/hoàn lượt voucher) |
 | Điều kiện trước | Đơn `PENDING_PAYMENT` đã có `discount_amount` và `voucher_code` snapshot (MOD-04/MOD-07). |
@@ -505,7 +505,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Output | Như FEAT-PAY-002 + `discountAmount`, `voucherCode` (che một phần). |
 | Business Rules | BR-PAY-040, BR-PAY-041, BR-PAY-007 |
 | Main Flow | 1. Checkout hiển thị giá gốc, giảm giá, phí, tổng → 2. Khách chọn phương thức → 3. PAY lấy `total_amount` từ MOD-04 (không nhận từ client) → 4. Thanh toán như FEAT-PAY-002/017. |
-| Alternative Flow | A1. Tổng 0 ₫ → MOD-04 xác nhận đơn 0 đồng (API-BKG-029), không payment, không entry, không biên nhận PAY (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)). A2. Hoàn tiền vé có voucher → số hoàn = `paid_amount` của item (không hoàn phần giảm); khôi phục lượt voucher theo BR-PAY-041. |
+| Alternative Flow | A1. Tổng 0 ₫ → MOD-04 xác nhận đơn 0 đồng (API-BKG-029), không payment, không entry, không biên nhận PAY (D7; `VOUCHER_ONLY` — Deprecated (ADR-014)). A2. Hoàn tiền vé có voucher → số hoàn = `final_amount` trừ phí không hoàn và phí hủy của item (không hoàn phần giảm); khôi phục lượt voucher theo BR-PAY-041. |
 | Exception Flow | E1. Tạo payment cho đơn tổng 0, hoặc `VOUCHER_ONLY` (Deprecated) → 422 `PAY_PAYMENT_METHOD_NOT_ALLOWED`. E2. Phí nền tảng của vé giảm 100% — theo BR-PAY-019 tính trên giá sau giảm nên = 0 (nếu `min` > 0 thì vẫn thu `min` → tổng > 0, không phải đơn 0 đồng). |
 | Validation | `method` ∈ {`WALLET`, `SIM_CARD`} (`VOUCHER_ONLY` — Deprecated (ADR-014)); không nhận `voucherCode`/`amount` từ client ở bước thanh toán. |
 | Permissions | PERM-PAY-003 `payment.create.own` |
@@ -521,22 +521,22 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Vòng đời yêu cầu thanh toán (payment request) |
-| Mô tả | Một `payments` ở trạng thái `PENDING` là **yêu cầu thanh toán** có `expires_at`. Tạo (API-PAY-004 với `confirm=false`): ghế chuyển `PAYMENT_PENDING` (MOD-04), với ví thì số tiền bị **giữ** (2010 → 2011). Xác nhận (API-PAY-041): ví → capture vào escrow; cổng sandbox → xác nhận đến từ callback/`getStatus`. Kiểm tra trạng thái (API-PAY-005, `refresh=true` hỏi lại provider). Hết hạn: job release tiền giữ, payment `CANCELLED` (`cancel_reason=EXPIRED`), gọi MOD-04 `releasePaymentPending`. Mặc định `confirm=true` giữ hành vi một bước của FEAT-PAY-002. |
+| Mô tả | Một `payments` ở trạng thái `PENDING` là **yêu cầu thanh toán** có `expires_at`. Tạo (API-PAY-004 với `confirm=false`): ghế chuyển `PAYMENT_PENDING` (MOD-04), với ví thì số tiền bị **giữ** (2010 → 2011). Xác nhận (API-PAY-041): ví → capture vào escrow; cổng sandbox → xác nhận đến từ callback/`getStatus`. Kiểm tra trạng thái (API-PAY-005, `refresh=true` hỏi lại provider). Hết hạn: job release tiền giữ, payment `CANCELLED` (`cancel_reason=EXPIRED`), gọi MOD-04 event `payment.payment.cancelled`/`failed` (BKG trả hold). Mặc định `confirm=true` giữ hành vi một bước của FEAT-PAY-002. |
 | Mục đích | Tách bước xem lại (tổng tiền, voucher, phí) khỏi bước chi tiền; hiện thực "Tạo yêu cầu", "Xác nhận", "Kiểm tra trạng thái", "Xử lý hết hạn" của đặc tả. |
 | Actor | Customer (ROLE-02); hệ thống (job hết hạn) |
-| Điều kiện trước | Như FEAT-PAY-002 (đơn `PENDING_PAYMENT`, hold `ACTIVE` còn ≥ 10 s, không có payment `PENDING/SUCCEEDED` khác). |
+| Điều kiện trước | Như FEAT-PAY-002 (đơn `PENDING_PAYMENT`, hold `ACTIVE` còn ≥ 15 s (Proposed, ADR-017), không có payment `PENDING/SUCCEEDED` khác). |
 | Điều kiện sau | Tạo: payment `PENDING`, `expires_at` theo BR-PAY-039, ghế `PAYMENT_PENDING`, (ví) `wallet_holds` `ACTIVE`. Xác nhận: payment `SUCCEEDED`, khoản giữ `CAPTURED`. Hết hạn/hủy: payment `CANCELLED`, khoản giữ `RELEASED`, ghế về `HELD` (hold còn TTL) hoặc `AVAILABLE` (MOD-04 thu hồi). |
 | Input | Tạo: `orderId`, `method`, `confirm` (mặc định `true`), `Idempotency-Key`. Xác nhận: `paymentId`, `Idempotency-Key`. Hủy: `paymentId`. Trạng thái: `paymentId`, `refresh`. |
 | Output | `paymentId`, `status`, `amount`, `expiresAt`, `walletHoldId?`, `nextAction` (`CONFIRM`/`WAIT_PROVIDER`/`NONE`). |
 | Business Rules | BR-PAY-039, BR-PAY-037, BR-PAY-053, BR-PAY-008, BR-PAY-009, BR-PAY-035 |
-| Main Flow | 1. Khách vào bước thanh toán → 2. Tạo yêu cầu (`confirm=false`) → 3. PAY gọi `markPaymentPending` (ghế `HELD → PAYMENT_PENDING`) → 4. Ví: giữ tiền; Sandbox: `createCharge` → 5. Khách xem tóm tắt và bấm "Xác nhận" → 6. Ví: TX {capture Nợ 2011 / Có 2020, payment `SUCCEEDED`, outbox}; Sandbox: chờ callback → 7. SCR-PAY-017 hiển thị kết quả (WS `payment.status_changed`, dự phòng poll API-PAY-005). |
-| Alternative Flow | A1. Khách hủy (API-PAY-042) → release + `releasePaymentPending` → ghế `HELD`, khách chọn lại phương thức. A2. `refresh=true` với payment sandbox `PENDING` → `adapter.getStatus` (tối đa 1 lần/10 s/payment). A3. `confirm=true` → tạo và xác nhận trong cùng request (hành vi FEAT-PAY-002). |
+| Main Flow | 1. Khách vào bước thanh toán → 2. Tạo yêu cầu (`confirm=false`) → 3. PAY gọi `beginPayment` (API-BKG-022) (ghế `HELD → PAYMENT_PENDING`) → 4. Ví: giữ tiền; Sandbox: `createCharge` → 5. Khách xem tóm tắt và bấm "Xác nhận" → 6. Ví: TX {capture Nợ 2011 / Có 2020, payment `SUCCEEDED`, outbox}; Sandbox: chờ callback → 7. SCR-PAY-017 hiển thị kết quả (WS `payment.status_changed`, dự phòng poll API-PAY-005). |
+| Alternative Flow | A1. Khách hủy (API-PAY-042) → release + event `payment.payment.cancelled`/`failed` (BKG trả hold) → ghế `HELD`, khách chọn lại phương thức. A2. `refresh=true` với payment sandbox `PENDING` → `adapter.getStatus` (tối đa 1 lần/10 s/payment). A3. `confirm=true` → tạo và xác nhận trong cùng request (hành vi FEAT-PAY-002). |
 | Exception Flow | E1. Xác nhận sau `expires_at` → 409 `PAY_PAYMENT_REQUEST_EXPIRED`. E2. Xác nhận payment đã `SUCCEEDED` → 200 trạng thái hiện tại (state guard). E3. Ví bị khóa giữa chừng → 409 `PAY_WALLET_LOCKED`, khoản giữ release. E4. Provider báo thành công sau khi yêu cầu đã hết hạn → FEAT-PAY-013 (thành công muộn, WF14). |
 | Validation | `confirm` boolean; `expires_at` > now khi xác nhận; chỉ chủ đơn xác nhận/hủy. |
 | Permissions | PERM-PAY-003 `payment.create.own`, PERM-PAY-004 `payment.read.own` |
 | Màn hình liên quan | SCR-PAY-002 (mở rộng), SCR-PAY-017 |
 | API dự kiến | API-PAY-004 (mở rộng), API-PAY-005 (mở rộng), API-PAY-041, API-PAY-042 |
-| Dependencies | MOD-04 (`markPaymentPending`, `releasePaymentPending`, FEAT-BKG-014), MOD-14 (scheduler job hết hạn) |
+| Dependencies | MOD-04 (`beginPayment` (API-BKG-022), event `payment.payment.cancelled`/`failed`, FEAT-BKG-014), MOD-14 (scheduler job hết hạn) |
 | Priority | Phase 2 |
 | Acceptance Criteria | AC-PAY-039, AC-PAY-040, AC-PAY-041, AC-PAY-042 |
 | Implementation Status | ⬜ Not Started (Planned) |
@@ -556,7 +556,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Business Rules | BR-PAY-036, BR-PAY-010, BR-PAY-004 |
 | Main Flow | 1. Job mỗi 60 s quét đơn `PAID` > 10 phút thiếu vé → 2. payment `orphan_status: NONE → DETECTED`, outbox `payment.payment.orphaned` → 3. MOD-09 thử phát hành → `ticket.ticket.issued` → 4. PAY ghi nhận đủ vé → `RESOLVED_TICKETED`. |
 | Alternative Flow | A1. Quá `payment.orphan_resolution_minutes` (đề xuất 60 phút) vẫn thiếu vé → refund `TICKET_NOT_ISSUED` cho item thiếu (tự duyệt, hoàn cả phí) → `RESOLVED_COMPENSATED`. A2. Operator chọn `REFUND` sớm hoặc `RETRY_ISSUANCE` (phát lại event) ở SCR-PAY-015. A3. MOD-12 đề xuất ghế thay thế và khách chấp nhận → vé phát hành → `RESOLVED_TICKETED`. |
-| Exception Flow | E1. Vé được phát hành **sau** khi refund `TICKET_NOT_ISSUED` đã `APPROVED` → MOD-09 thu hồi vé đó theo `payment.refund.approved` (refund thắng, BR-PAY-036). E2. Hành động thủ công trên payment không `DETECTED` → 409 `PAY_INVALID_STATE`. |
+| Exception Flow | E1. Vé đã commit thì không duyệt hoàn do thiếu vé. Nếu APPROVED commit trước, TKT chặn phát (BR-PAY-036). E2. Thao tác trên payment không DETECTED → 409 PAY_INVALID_STATE. |
 | Validation | `reason` 10–500 ký tự khi thủ công; `orderItemIds` thuộc đơn. |
 | Permissions | PERM-PAY-035 `payment.orphan.resolve` |
 | Màn hình liên quan | SCR-PAY-015 (tab "Đã trả chưa có vé"), SCR-PAY-017 (thông báo khách) |
@@ -596,13 +596,13 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Kiểm tra điều kiện hoàn từng vé và tính phí hủy |
-| Mô tả | API báo giá hoàn tiền (refund eligibility) trả cho từng vé: đủ/không đủ điều kiện và lý do (`CHECKED_IN`, `TRANSFERRED`, `LOCKED`, `WINDOW_CLOSED`, `ALREADY_REFUNDED`, `CUSTOMER_REFUND_DISABLED`), số tiền đã trả (`paid_amount`), phí nền tảng hoàn/không hoàn, **phí hủy** theo bậc thời gian trước giờ diễn, số tiền thực nhận. Organizer cấu hình bảng bậc phí hủy cho sự kiện của mình trong trần do Super Admin đặt (`fee.cancellation_max_bps`). |
+| Mô tả | API báo giá hoàn tiền (refund eligibility) trả cho từng vé: đủ/không đủ điều kiện và lý do (`CHECKED_IN`, `TRANSFERRED`, `LOCKED`, `WINDOW_CLOSED`, `ALREADY_REFUNDED`, `CUSTOMER_REFUND_DISABLED`), số tiền đã trả (`final_amount`), phí nền tảng hoàn/không hoàn, **phí hủy** theo bậc thời gian trước giờ diễn, số tiền thực nhận. Organizer cấu hình bảng bậc phí hủy cho sự kiện của mình trong trần do Super Admin đặt (`fee.cancellation_max_bps`). |
 | Mục đích | Khách biết trước số tiền nhận lại; chính sách hủy minh bạch, không hồi tố. |
 | Actor | Customer (xem báo giá, yêu cầu hoàn); Organizer (cấu hình); Super Admin (trần phí qua FEAT-PAY-008) |
 | Điều kiện trước | Đơn `PAID`/`PARTIALLY_REFUNDED` của khách; sự kiện có policy phí hủy (mặc định nền tảng nếu BTC chưa cấu hình). |
 | Điều kiện sau | Không đổi dữ liệu (báo giá). Khi khách gửi yêu cầu (FEAT-PAY-005/006), `refunds.cancellation_fee` và `cancellation_fee_policy_version` được snapshot. |
 | Input | Báo giá: `orderId`, `ticketIds?`. Cấu hình: `eventId`, `tiers[] {minHoursBefore, feeBps}`, `effectiveFrom`. |
-| Output | `items[] {ticketId, orderItemId, eligible, reasons[], paidAmount, platformFeeRefundable, cancellationFee, refundAmount}`, `total`, `policyVersion`, `deadline`. |
+| Output | `items[] {ticketId, orderItemId, eligible, reasons[], paidAmount, platformFeeRefundable, cancellationFee, refundAmount}`, `total`, `policyVersion`, `deadline`. `paidAmount` là `order_items.final_amount` (DD-01). |
 | Business Rules | BR-PAY-043, BR-PAY-017, BR-PAY-020, BR-PAY-031, BR-PAY-018 |
 | Main Flow | 1. Khách mở SCR-PAY-004 → 2. API-PAY-045 tính theo từng vé (đọc trạng thái vé MOD-09, policy MOD-02, giờ diễn) → 3. Hiển thị bảng tính → 4. Khách chọn vé hợp lệ và gửi yêu cầu (API-PAY-008). |
 | Alternative Flow | A1. Lý do hủy không do khách (`EVENT_CANCELLED`, `RECOVERY`, `TICKET_NOT_ISSUED`, `LATE_PAYMENT`, `DUPLICATE_CHARGE`) → phí hủy = 0. A2. Organizer đổi bậc phí → chỉ áp dụng cho yêu cầu tạo sau `effectiveFrom` (≥ now + 1 giờ). |
@@ -671,7 +671,7 @@ Ranh giới với chức năng dùng chung (mục V đặc tả): thông báo th
 | Mục | Nội dung |
 |---|---|
 | Tên chức năng | Báo cáo doanh thu theo sự kiện / suất diễn |
-| Mô tả | Tổng hợp cho từng sự kiện và từng suất diễn: doanh thu gộp (Σ `list_price`), giảm giá voucher, đã thu, đã hoàn, phí hủy giữ lại, phí nền tảng, phí chuyển nhượng, đang giữ trong escrow, đã settlement, phải trả BTC, đã chi trả (mô phỏng). Số liệu lấy từ `ledger_postings` và snapshot đơn, đối chiếu được với sổ cái. Là nguồn dữ liệu cho "Dashboard doanh thu" (MOD-11 có thể render) và WF30 (tổng kết sau sự kiện). |
+| Mô tả | Tổng hợp cho từng sự kiện và từng suất diễn: doanh thu gộp (Σ `unit_price`), giảm giá voucher, đã thu, đã hoàn, phí hủy giữ lại, phí nền tảng, phí chuyển nhượng, đang giữ trong escrow, đã settlement, phải trả BTC, đã chi trả (mô phỏng). Số liệu lấy từ `ledger_postings` và snapshot đơn, đối chiếu được với sổ cái. Là nguồn dữ liệu cho "Dashboard doanh thu" (MOD-11 có thể render) và WF30 (tổng kết sau sự kiện). |
 | Mục đích | Accountant/Organizer nắm doanh thu thật theo sự kiện; đầu vào thanh quyết toán (FEAT-PAY-024). |
 | Actor | Accountant; Organizer (tổ chức mình); Analyst (số liệu tổng hợp, không PII) |
 | Điều kiện trước | Sự kiện trong scope. |

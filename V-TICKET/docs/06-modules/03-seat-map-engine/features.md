@@ -221,6 +221,8 @@ Chức năng dùng chung (mục V của đặc tả) có liên quan tới module
 
 ## FEAT-MAP-004 — Tự động sinh ghế
 
+Cấu hình giới hạn sinh ghế dùng SCR-MAP-011 và API-MAP-020 (PERM-MAP-012, chỉ Super Admin). Quyền sử dụng công cụ sinh ghế không bao gồm quyền sửa giới hạn BR-MAP-005.
+
 | Thuộc tính | Nội dung |
 |---|---|
 | Tên chức năng | Tự động sinh ghế (Auto Seat Generation) |

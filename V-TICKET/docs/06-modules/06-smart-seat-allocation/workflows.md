@@ -52,6 +52,8 @@ flowchart TD
 
 ## WF-SSA-002 — Không có khối liền: tách nhóm / nới ràng buộc
 
+Nếu allowSplit=true, preferTogether=false và chế độ cho phép, chạy nhánh sinh khối tách cả khi có khối liền. Hai loại cùng vào hai heap của [SSA §5](algorithms.md), chọn AVOID trước phá hòa.
+
 | Bước | Hành động | Rẽ nhánh |
 |---|---|---|
 | 1 | Quét không ra cửa sổ liền nào | — |

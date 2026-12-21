@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V-TICKET · Phòng vé thử nghiệm</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ef;color:#152d31;font:16px/1.5 system-ui}
+main{width:min(940px,94%);margin:4vh auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:16px 0;border-bottom:1px solid #a6baba}strong{letter-spacing:2px}small,footer{color:#425c60}
+h1{font-size:clamp(25px,4vw,40px);letter-spacing:-1px;margin:22px 0 6px}h2{font-size:21px}
+article{background:white;padding:clamp(13px,3vw,32px);border-radius:18px;margin:20px 0}
+button,select{font:inherit;padding:11px 15px;border:1px solid #91a6a9;background:white;color:inherit;border-radius:9px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #d76721;outline-offset:3px}
+button:hover:enabled{border-color:#007769}button:disabled{cursor:default;opacity:.55}
+.primary,button[aria-pressed=true]{background:#075c53;color:white;border-color:#075c53}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-width:490px;margin:22px auto}
+.grid button{padding:10px 0;font-size:14px;min-height:44px}.stage{text-align:center;background:#d9e9e2;padding:7px;max-width:520px;margin:auto;border-radius:50% 50% 0 0}
+aside{padding:14px 0;border-top:1px dashed #92a9a6;margin-top:18px}output{font-weight:700}footer{font-size:14px}select{max-width:100%}
+</style>
+<main>
+<header><strong>V-TICKET</strong><small>PROTOTYPE · Dữ liệu mẫu</small><button id="reset">Làm lại</button></header>
+<h1>Đêm nhạc bên sông</h1><small>Nhà hát A · 19 giờ 30 · Khu trung tâm</small>
+<article aria-live="polite" id="view"></article>
+<footer><span>Mô phỏng cục bộ · Không gọi API, không thu tiền</span><label>Góc nhìn <select id="portal"><option>Khách mua vé</option><option>Organizer · Sơ đồ ghế</option><option>Staff · Soát vé</option><option>Finance · Đối soát</option><option>Ops · Phục hồi</option><option>Admin · Phê duyệt</option></select></label></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id), view=$('view'), portal=$('portal')
+const seats=Array.from({length:24},(_,i)=>'ABCD'[Math.floor(i/6)]+(i%6+1))
+let pick=new Set(),sold=new Set(['A1','B2','B3','C5']),step=0,end=0,free=false,late=false,used=false
+const summary=()=>[...pick].join(', ')||'Chưa chọn ghế'
+const price=()=> (free?0:pick.size*350000).toLocaleString('vi-VN')+' ₫'
+function button(label,action,disabled=false){
+ const b=document.createElement('button')
+ b.textContent=label;b.className='primary';b.disabled=disabled;b.onclick=action;view.append(b)
+}
+function grid(edit=false){
+ const el=document.createElement('div');el.className='grid'
+ for(const s of seats){
+  const b=document.createElement('button'),taken=sold.has(s),yes=pick.has(s)
+  b.textContent=taken?'×':yes?'✓'+s:s
+  b.setAttribute('aria-label',s+(taken?' đã khóa':''))
+  b.setAttribute('aria-pressed',String(yes))
+  b.disabled=edit?step>1:taken||(!yes&&pick.size>=6)
+  b.onclick=()=>{
+   const list=edit?sold:pick
+   list.has(s)?list.delete(s):list.add(s)
+   if(edit)pick.delete(s)
+   draw();view.querySelectorAll('.grid button')[seats.indexOf(s)].focus()
+  }
+  el.append(b)
+ }
+ view.append(el)
+}
+function move(n){step=n;draw()}
+function draw(){
+ const role=portal.selectedIndex
+ view.innerHTML=''
+ if(role===1){
+  view.innerHTML='<h2>Seat Map Studio · Bản nháp</h2>Chọn để khóa hoặc mở ghế mẫu trước khi giữ chỗ.'
+  grid(true);return
+ }
+ if(role===2){
+  view.innerHTML='<h2>Staff · Quét vé mẫu</h2>'+ (used?'Đã dùng · Không cho vào lần hai':step===4?summary():'Chưa có vé hợp lệ')+'<hr>'
+  button('Xác nhận vào cửa',()=>{used=true;draw()},step!==4||used);return
+ }
+ if(role===3){
+  view.innerHTML='<h2>Đối soát đơn mẫu</h2>'+(step<3?'Chưa xác nhận đơn':(free?'Đơn 0 đồng · Không tạo payment':'Đã thu '+price())+' · '+(step===3?'Thiếu vé':'Đủ vé'));return
+ }
+ if(role===4){
+  view.innerHTML='<h2>Phục hồi phát hành vé</h2>'+(step===3?'Đơn PAID · Ghế '+summary()+' · Giữ nguyên quyền nhận vé':'Không có bất thường mở')+'<hr>'
+  button('Phát lại R5',()=>move(4),step!==3);return
+ }
+ if(role===5){
+  view.innerHTML='<h2>Hàng đợi phê duyệt</h2><p>Đề nghị do chính bạn tạo · Không thể tự duyệt</p>'
+  button('Phê duyệt',()=>{},true);return
+ }
+ if(step===0){
+  view.innerHTML='<h2>Phòng chờ</h2><p>Đến lượt bạn. Mỗi đơn được chọn tối đa 6 vé.</p>'
+  button('Vào chọn ghế',()=>move(1))
+ }else if(step===1){
+  view.innerHTML='<h2>Chọn ghế · 350.000 ₫ mỗi vé</h2><div class="stage">Sân khấu</div>'
+  grid()
+  view.insertAdjacentHTML('beforeend','<small>× Đã khóa　✓ Đang chọn</small><aside>'+summary()+' · '+price()+'</aside>')
+  button('Giữ ghế 5 phút',()=>{end=Date.now()+300000;move(2)},!pick.size)
+ }else if(step===2){
+  view.innerHTML='<div class="row"><h2>Xác nhận đơn</h2><output id="timer"></output></div>'+summary()+'<p><label><input type="checkbox" id="free"> Giảm 100% (đơn 0 đồng)</label></p><p><label><input type="checkbox" id="delay"> Mô phỏng lỗi phát hành vé</label></p><aside>Tổng cộng <output id="total">'+price()+'</output></aside>'
+  $('free').onchange=e=>{free=e.target.checked;$('total').textContent=price()}
+  $('delay').onchange=e=>late=e.target.checked
+  $('free').checked=free;$('delay').checked=late
+  button('Xác nhận mô phỏng',()=>{tick();if(step===2)move(late?3:4)})
+  tick()
+ }else if(step===3){
+  view.innerHTML='<h2>Đã xác nhận đơn · Đang cấp vé</h2><p>Ghế '+summary()+' vẫn thuộc đơn. Không thanh toán lại.</p><small>Để thử WF15, chuyển sang Ops và phát lại R5.</small>'
+ }else if(step===4){
+  view.innerHTML='<h2>Vé của tôi</h2><strong>'+summary()+'</strong><aside>'+price()+' · '+(used?'Đã sử dụng':'Đã phát hành')+'</aside>'
+ }else{view.innerHTML='<h2>Hết thời gian giữ ghế</h2>';button('Chọn lại',reset)}
+}
+function tick(){
+ if(step!==2)return
+ const t=Math.ceil((end-Date.now())/1000)
+ if(t<=0){pick.clear();move(-1);return}
+ if($('timer'))$('timer').textContent='Còn '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+}
+function reset(){portal.selectedIndex=0;pick.clear();sold=new Set(['A1','B2','B3','C5']);free=late=used=false;move(0)}
+$('reset').onclick=reset;portal.onchange=draw;setInterval(tick,500);draw()
+</script>
+</html>

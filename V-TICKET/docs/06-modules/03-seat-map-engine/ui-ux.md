@@ -17,7 +17,7 @@ Route theo 6 portal của đặc tả v2 ([spec-v2-mapping §7](../../04-require
 | SCR-MAP-006 | Import/Export | Organizer Portal | `/organizer/studio/seat-maps/:seatMapId/import` | Organizer, Venue Manager | Phase 1 |
 | SCR-MAP-007 | Preview | Organizer Portal; Operations Center; Staff Portal | `/organizer/studio/seat-maps/:seatMapId/versions/:versionId/preview`; `/ops/seat-maps/:seatMapId/versions/:versionId/preview`; `/staff/performances/:performanceId/seat-map` (Staff, version của suất được phân công) | Organizer, Venue Manager, Operator, Staff (assigned) | Phase 1 (Staff: Phase 2) |
 | SCR-MAP-008 | Heatmap & dashboard sơ đồ ghế | Organizer Portal; Operations Center | `/organizer/performances/:performanceId/heatmap` (chờ chuẩn hóa UI-OD-02 sang dạng lồng `/organizer/events/:eventId/performances/:performanceId/heatmap`), `/ops/performances/:performanceId/heatmap` | Organizer, Operator, Analyst, Admin | Phase 2 |
-| SCR-MAP-009 | Seat Map Viewer / Customer Seat Viewer (component dùng chung) | Customer Portal (nhúng trong SCR-BKG-001 `/events/:eventId/performances/:performanceId/seats`); nhúng ở SCR-MAP-007, SCR-MAP-008, SCR-MAP-010 | Không có route riêng | Mọi role | Phase 1 (layout) · Phase 2 (trạng thái realtime, chọn ghế) |
+| SCR-MAP-009 | Seat Map Viewer / Customer Seat Viewer (component dùng chung) | Customer Portal (nhúng trong SCR-BKG-001 `/events/:eventSlug/performances/:performanceId/seats`); nhúng ở SCR-MAP-007, SCR-MAP-008, SCR-MAP-010 | Không có route riêng | Mọi role | Phase 1 (layout) · Phase 2 (trạng thái realtime, chọn ghế) |
 | SCR-MAP-010 | Đánh giá tác động đổi bố cục | Organizer Portal; Operations Center | `/organizer/studio/seat-maps/:seatMapId/versions/:versionId/impact`; `/ops/seat-maps/:seatMapId/versions/:versionId/impact` | Organizer, Venue Manager, Operator | Phase 2 |
 | SCR-MAP-011 | Cấu hình chính sách sơ đồ | Admin Portal | `/admin/settings/seat-maps` | Super Admin | Phase 1 |
 | SCR-MAP-012 | Tạo sơ đồ (trống / từ mẫu / nhân bản) | Organizer Portal | `/organizer/studio/venues/:venueId/seat-maps/new` | Organizer, Venue Manager | Phase 1 |
@@ -25,7 +25,7 @@ Route theo 6 portal của đặc tả v2 ([spec-v2-mapping §7](../../04-require
 | SCR-MAP-014 | Panel cấu hình ghế | Organizer Portal (drawer phải trong SCR-MAP-002) | Drawer trong SCR-MAP-002 (`?panel=seat-config`) | Organizer, Venue Manager | Phase 1 |
 | SCR-MAP-015 | Lịch sử chỉnh sửa | Organizer Portal; Operations Center (chỉ đọc) | `/organizer/studio/seat-maps/:seatMapId/versions/:versionId/history`; `/ops/seat-maps/:seatMapId/versions/:versionId/history` | Organizer, Venue Manager; Operator, Admin (đọc) | Phase 1 |
 | SCR-MAP-016 | Yêu cầu thay đổi sơ đồ đã mở bán | Organizer Portal; Operations Center | `/organizer/studio/seat-maps/:seatMapId/change-requests/:changeRequestId`; `/ops/seat-maps/:seatMapId/change-requests/:changeRequestId` | Organizer, Venue Manager, Operator | Phase 2 · Phase 4 |
-| SCR-MAP-017 | Thanh lọc, tìm ghế và thẻ thông tin ghế | Customer Portal (nhúng trong SCR-BKG-001 cùng SCR-MAP-009) | Không có route riêng (`/events/:eventId/performances/:performanceId/seats`, query `?seat=B-12&budgetMax=&tiers=`) | Guest, Customer; Staff (tìm ghế ở SCR-MAP-007) | Phase 2 |
+| SCR-MAP-017 | Thanh lọc, tìm ghế và thẻ thông tin ghế | Customer Portal (nhúng trong SCR-BKG-001 cùng SCR-MAP-009) | Không có route riêng (`/events/:eventSlug/performances/:performanceId/seats`, query `?seat=B-12&budgetMax=&tiers=`) | Guest, Customer; Staff (tìm ghế ở SCR-MAP-007) | Phase 2 |
 
 ## 2. Đặc tả màn hình
 
@@ -236,3 +236,5 @@ Route theo 6 portal của đặc tả v2 ([spec-v2-mapping §7](../../04-require
 | Accessibility | Ô tìm có `aria-autocomplete`; kết quả tìm đọc được; thẻ ghế là dialog có focus trap; thanh trượt điều khiển bằng bàn phím |
 | Responsive | Mobile: bộ lọc thu gọn thành nút "Lọc" mở bottom sheet; thẻ ghế dạng bottom sheet |
 | APIs | API-MAP-016; bảng giá MOD-07 |
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.

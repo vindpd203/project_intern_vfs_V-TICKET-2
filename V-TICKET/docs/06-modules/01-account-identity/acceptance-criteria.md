@@ -82,7 +82,7 @@
 **Given** user `PENDING_VERIFICATION` **When** mở link xác thực hợp lệ **Then** status thành ACTIVE và từ đó API giữ ghế không còn trả `ACC_EMAIL_NOT_VERIFIED`.
 
 ### AC-ACC-007 — Link hết hạn được xử lý rõ ràng
-**Given** token xác thực tạo hơn 24 giờ trước **When** user mở link **Then** nhận 410 với nút gửi lại; gửi lại tối đa 5 lần/ngày, lần thứ 6 không phát sinh email.
+**Given** token xác thực còn mở đã đủ 24 giờ **When** user mở link **Then** nhận 410 với nút gửi lại; token đã dùng, bị thay hoặc lạ trả 400, không cấp phiên. **Given** một thư đăng ký vừa phát **When** yêu cầu gửi lại năm lần liên tiếp **Then** tất cả trả 202, chỉ bốn thư mới được phát theo BR-ACC-005.
 
 ### AC-ACC-008 — Quên mật khẩu không lộ thông tin
 **Given** một email tồn tại và một email không tồn tại **When** gửi yêu cầu quên mật khẩu cho mỗi email **Then** cả hai nhận 202 cùng nội dung; chỉ email tồn tại (và không LOCKED) nhận link 30 phút.

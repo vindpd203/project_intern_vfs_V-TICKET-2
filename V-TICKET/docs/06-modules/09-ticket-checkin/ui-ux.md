@@ -246,3 +246,9 @@
 | Mã vé | `ticketRef` đủ 26 ký tự chia nhóm 4 (để Staff nhập thủ công — FEAT-TKT-018) |
 | QR | QR tĩnh (≥ 35 mm, mức sửa lỗi M) hoặc ghi chú "Dùng QR động trong ứng dụng" nếu QR tĩnh bị tắt |
 | Chân trang | Điều khoản: vé chỉ dùng một lần; vé cấp lại/chuyển nhượng làm vô hiệu bản in cũ |
+
+**Bản mẫu luồng liên module.** [Thử trên trình duyệt](../../12-ui-ux/prototype.html) · [Các bước và giới hạn](../../12-ui-ux/screen-inventory.md#cách-thử-bản-mẫu). Các màn hình nghiệp vụ vẫn ở trạng thái Planned.
+
+### Soát vé khu đứng và lỗi quét
+
+Thẻ vé đứng dùng tên khu, suất và cổng thay cho số ghế. Phân biệt từng vé bằng mã riêng. Verify chưa cho vào cửa. Chỉ báo thành công sau ACCEPTED. Khi REJECTED_ALREADY_CHECKED_IN, hiển thị chữ “Vé đã được sử dụng” kèm biểu tượng và hướng dẫn liên hệ trưởng cổng. Nếu mất kết nối khi gửi, giữ scanId để tra lại, không hiện thành công giả. Thử quét hai vé cùng khu và quét lại một vé tại cổng khác.

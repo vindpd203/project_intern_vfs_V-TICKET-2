@@ -13,7 +13,7 @@
 | TC-RCV-005 | Permission | I | Staff báo cáo cho performance không được phân công | Assignment performance khác | 403; không tạo incident | PERM-RCV-001, AC-RCV-001 | ⬜ Planned |
 | TC-RCV-006 | Positive | I | Hủy bỏ sự cố ở `ASSESSING` | TC-RCV-002 | `DISMISSED`; ghế về trạng thái trước (AVAILABLE/SOLD), vé `ISSUED` | AC-RCV-003, BR-RCV-002 | ⬜ Planned |
 | TC-RCV-007 | Positive | I | Assessment đếm đúng | Dữ liệu chuẩn | sold=900, orders=350, tickets=900, `supplyByTier` khớp truy vấn đối chiếu | AC-RCV-004 | ⬜ Planned |
-| TC-RCV-008 | Business rule | I | Hold khách trong khu vực bị release khi xác nhận | 3 hold ACTIVE trong khu B | 3 hold `RELEASED`, khách nhận thông báo; hold ngoài khu giữ nguyên | BR-RCV-002, EC-RCV-014, AC-RCV-002 | ⬜ Planned |
+| TC-RCV-008 | Business rule | I | Hold khách trong khu vực bị release khi xác nhận | 3 hold ACTIVE trong khu B | 3 hold `RELEASED`, khách nhận thông báo; hold ngoài khu giữ nguyên | BR-RCV-002, EC-RCV-014, AC-RCV-002, BR-GEN-014 | ⬜ Planned |
 | TC-RCV-009 | Positive | U | Gom affected booking theo (order, chủ vé) | Đơn 4 vé, 1 vé đã chuyển nhượng | 2 affected booking (3 + 1) | AC-RCV-005, BR-RCV-005 | ⬜ Planned |
 | TC-RCV-010 | Permission | I | Organizer tổ chức khác xem affected bookings | Org X, incident của Org Y | 404 `RCV_INCIDENT_NOT_FOUND` | PERM-RCV-005, AC-RCV-005 | ⬜ Planned |
 | TC-RCV-011 | Security | I | PII che khi Operator xem danh sách | — | Email dạng `n***@domain`, SĐT 3 số cuối; audit ghi lượt xem | AC-RCV-005, BR-RCV-024 | ⬜ Planned |
@@ -48,7 +48,7 @@
 | TC-RCV-040 | Concurrency | I | Chấp nhận vs expiry job tại đúng hạn | 100 lần lặp, 2 luồng song song | Mỗi lần đúng một kết quả, không có offer vừa ACCEPTED vừa refund | EC-RCV-006, BR-RCV-021, AC-RCV-022 | ⬜ Planned |
 | TC-RCV-041 | Concurrency | I | 10 request chấp nhận cùng Idempotency-Key song song | — | 1 saga reissue, 1 vé mới, 9 response giống response đầu | EC-RCV-007, BR-RCV-021, AC-RCV-021 | ⬜ Planned |
 | TC-RCV-042 | Positive | I | Hết hạn áp dụng mặc định REFUND | Không phản hồi | `EXPIRED`, refund tạo, vé `REVOKED` | AC-RCV-023, BR-RCV-016 | ⬜ Planned |
-| TC-RCV-043 | Positive | I | Từ chối → hoàn toàn phần | Paid 3.000.000 | 1 refund 3.000.000, key `rcv-offer-{id}-refund` | AC-RCV-026, BR-RCV-019 | ⬜ Planned |
+| TC-RCV-043 | Positive | I | Từ chối → hoàn toàn phần | Paid 3.000.000 | 1 refund 3.000.000, key `rcv-offer-{id}-refund`. Không tự gán ghế mới hay cấp vé thay thế khi khách từ chối | AC-RCV-026, BR-RCV-019, INV-011 | ⬜ Planned |
 | TC-RCV-044 | Business rule | I | Vượt số vòng tính lại | round = 2 | 409 `RCV_RECOMPUTE_LIMIT` | AC-RCV-024, BR-RCV-017 | ⬜ Planned |
 | TC-RCV-045 | Integration | I | Reissue toàn vẹn | Offer `ACCEPTED` | Vé cũ `VOIDED`, vé mới `ISSUED`; mỗi ghế SOLD đúng 1 vé hợp lệ (INV-002); ghế cũ vẫn `BLOCKED(INCIDENT)` | AC-RCV-025, BR-RCV-018 | ⬜ Planned |
 | TC-RCV-046 | Recovery | I | TKT lỗi khi reissue | TKT stub lỗi 3 lần rồi OK | Retry thành công, đúng 1 vé mới | EC-RCV-012, BR-RCV-018, AC-RCV-025 | ⬜ Planned |
@@ -85,8 +85,8 @@
 | TC-RCV-077 | Positive | I | Hoãn: offer giữ vé/hoàn tiền | Lịch mới + `refundDeadline` | Offer `POSTPONEMENT_CHOICE`; không phản hồi → `KEPT`; chọn hoàn → refund 100% `EVENT_POSTPONED` | AC-RCV-040, BR-RCV-034 | ⬜ Planned |
 | TC-RCV-078 | Business rule | I | Hoãn: khách đã tự hoàn trước | Refund `SUCCEEDED` trước khi gửi offer | Booking `NO_ACTION`, không gửi offer | AC-RCV-040, EC-RCV-023 | ⬜ Planned |
 | TC-RCV-079 | Integration | I | Hủy suất: không hoàn hai lần | MOD-08 tạo lô theo `catalog.performance.cancelled` | Incident liên kết lô; RCV không tạo refund nào; `RESOLVED` sau `payment.refund_batch.completed` | AC-RCV-041, BR-RCV-035 | ⬜ Planned |
-| TC-RCV-080 | Positive | I | Thanh toán muộn, ghế gốc còn trống | `payment.payment.orphaned`, đơn `EXPIRED` | Ghế `RECOVERY_HOLD → SOLD`, 1 vé `ISSUED`, không refund, `FULFILLED` | AC-RCV-042, BR-RCV-036 | ⬜ Planned |
-| TC-RCV-081 | Concurrency | I | Ghế gốc bị khách khác giữ cùng lúc | 2 luồng: khách giữ ghế, RCV giữ ghế | Đúng một bên thắng (INV-001); nếu RCV thua → offer cùng hạng/hoàn tiền | AC-RCV-043, EC-RCV-021 | ⬜ Planned |
+| TC-RCV-080 | Positive | I | PAID thiếu vé | Giao orphaned trước hạn | Một vé hợp lệ, FULFILLED, không hoàn | AC-RCV-042, BR-RCV-036 | ⬜ Planned |
+| TC-RCV-081 | Concurrency | I | Đơn EXPIRED, thử ghế trống và ghế đã có chủ mới | Giao lặp callback và event cũ | Không tái giữ, không cấp vé, PAY hoàn một lần theo WF14 | AC-RCV-043, EC-RCV-021, INV-001 | ⬜ Planned |
 | TC-RCV-082 | Recovery | I | Event orphaned nhận 2 lần | Redelivery | Một affected booking, một kết quả | AC-RCV-043, EC-RCV-022 | ⬜ Planned |
 | TC-RCV-083 | Business rule | I | Hai vé hợp lệ cùng ghế | 1 vé `CHECKED_IN`, 1 vé `ISSUED` | Vé check-in giữ nguyên; vé kia nhận offer; hành động `REQUEST_REFUND` tạo approval request; hành động sai loại → 422 | AC-RCV-044, BR-RCV-037, EC-RCV-028 | ⬜ Planned |
 | TC-RCV-084 | Positive | I | Yêu cầu phương án khác | 10 offer `ACCEPTED`, 1 khách `REQUEST_ALTERNATIVE` | Offer mới gửi; 10 gán `ACCEPTED` không đổi (so checksum) | AC-RCV-045, BR-RCV-038 | ⬜ Planned |

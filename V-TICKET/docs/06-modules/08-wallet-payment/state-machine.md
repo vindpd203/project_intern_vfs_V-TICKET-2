@@ -18,7 +18,7 @@ stateDiagram-v2
 
 | Từ | Sang | Actor / Trigger | Guard | Side effects |
 |---|---|---|---|---|
-| (khởi tạo) | `PENDING` | Customer (API-PAY-004/002) | Đơn `PENDING_PAYMENT`, hold còn ≥ 10 s, không có payment `PENDING/SUCCEEDED` khác (BR-PAY-035) | Hold → `PAYMENT_PENDING` (MOD-04); attempt #1 |
+| (khởi tạo) | `PENDING` | Customer (API-PAY-004/002) | Đơn `PENDING_PAYMENT` (checkout đã đòi hold còn ≥ 15 s — BKG validations), không có payment `PENDING/SUCCEEDED` khác (BR-PAY-035) | Ghi payment `PENDING` (TX riêng của PAY) **trước**, rồi gọi API-BKG-022 `beginPayment(orderId, paymentId)` (TX của MOD-04, chỉ kiểm `decision_at < expires_at` sau khóa) → hold `PAYMENT_PENDING`; lỗi → payment `CANCELLED`; attempt #1; gọi provider ngoài mọi TX DB (Proposed, ADR-017) |
 | `PENDING` | `SUCCEEDED` | Callback HMAC hợp lệ / `getStatus` / ví đủ tiền | Partial unique index INV-004 | Entry vào escrow (hoặc ví với top-up); outbox `payment.payment.succeeded` |
 | `PENDING` | `FAILED` | Provider từ chối và hết `max_attempts`; ví thiếu | — | Outbox `payment.payment.failed`; hold về `ACTIVE` nếu còn TTL |
 | `PENDING` | `CANCELLED` | Đơn hết hạn/hủy **và** provider xác nhận không thu tiền | Provider trả `CANCELLED` | Không ghi sổ |
@@ -29,7 +29,9 @@ stateDiagram-v2
 | `FAILED/CANCELLED → SUCCEEDED` | Không cho phép. Nếu provider báo thành công cho attempt thuộc payment đã `FAILED` (không thể xảy ra với provider giả lập đúng hợp đồng) → item đối soát `PROVIDER_STATUS_MISMATCH` |
 | `PENDING → CANCELLED` khi chưa có xác nhận provider | Có thể dẫn tới thu tiền mà không ghi sổ |
 
-`payment_attempts`: `PENDING → SUCCEEDED | FAILED | TIMED_OUT`; tối đa 3 attempt/payment (BR-PAY-030).
+`payment_attempts`: `PENDING → SUCCEEDED | FAILED | TIMED_OUT`; `TIMED_OUT → SUCCEEDED | FAILED` (Proposed, 21/12/2026: `TIMED_OUT` = **chưa biết kết quả**, không terminal — chỉ callback HMAC hoặc `getStatus` chốt). Không tạo attempt mới khi còn attempt `PENDING`/`TIMED_OUT` chưa chốt ([error-handling §4](../../13-engineering/error-handling.md#4-retry)). Tối đa 3 attempt/payment (BR-PAY-030).
+
+`payment` là ý định thu tiền của **một đơn** (một bản ghi, nguồn của INV-004); `payment_attempt` là **một lần gọi provider** (`providerRef`, kịch bản, kết quả). Trạng thái payment chỉ đổi từ kết quả attempt; hai attempt cùng thành công → payment `SUCCEEDED` một lần, attempt thừa → refund `DUPLICATE_CHARGE` (data-model §2.7).
 
 Recovery: payment `PENDING` quá timeout → WF-PAY-008.
 
@@ -38,7 +40,7 @@ Recovery: payment `PENDING` quá timeout → WF-PAY-008.
 | Từ | Sang | Actor / Trigger | Guard | Side effects |
 |---|---|---|---|---|
 | `PENDING` (chưa xác nhận) | `SUCCEEDED` | Customer xác nhận (API-PAY-041) — ví | `expires_at > now`, ví không `LOCKED`, khoản giữ `ACTIVE` | TX-6: capture 2011 → 2020, `confirmed_at`, biên nhận, outbox |
-| `PENDING` (chưa xác nhận) | `CANCELLED` | Customer hủy (API-PAY-042) / job hết hạn | `cancel_reason` ∈ {`CUSTOMER_CANCELLED`, `EXPIRED`}; sandbox: provider xác nhận không thu | Nhả khoản giữ, `releasePaymentPending` (MOD-04), outbox `payment.payment.cancelled` |
+| `PENDING` (chưa xác nhận) | `CANCELLED` | Customer hủy (API-PAY-042) / job hết hạn | `cancel_reason` ∈ {`CUSTOMER_CANCELLED`, `EXPIRED`}; sandbox: provider xác nhận không thu | Nhả khoản giữ, outbox `payment.payment.cancelled` (BKG tiêu thụ để trả hold, OD-P3-PAY-01) |
 | (khởi tạo) | `SUCCEEDED` | ~~`VOUCHER_ONLY` (tổng 0 ₫)~~ — Deprecated (ADR-014) | — | Không dùng: đơn 0 ₫ do MOD-04 chuyển `PAID` không có payment (D7) |
 
 ## 2. Refund (`refunds`)
@@ -65,7 +67,7 @@ stateDiagram-v2
 | `REQUESTED` | `PENDING_APPROVAL` | Hệ thống | Thủ công hoặc > ngưỡng | Thông báo Accountant |
 | `PENDING_APPROVAL` | `APPROVED` | Accountant | `approved_by ≠ created_by` (SOD-01); kiểm tra lại INV-005 và vé chưa check-in trong TX | Entry Nợ 2020 (hoặc 2030+5010 nếu đã settlement) / Có 2040; outbox `payment.refund.approved` → MOD-09 thu hồi vé |
 | `PENDING_APPROVAL` | `REJECTED` | Accountant | Lý do bắt buộc | Outbox `payment.refund.rejected` |
-| `APPROVED` | `PROCESSING` | Worker | — | Gọi provider / ghi ví |
+| `APPROVED` | `PROCESSING` | Worker | Hoàn gắn vé phải có đủ xác nhận thu hồi hoặc chặn phát theo WF16. Hoàn muộn WF14 không có quyền vé, xác nhận đúng payment và thất bại chuyển đổi. | Gọi provider / ghi ví |
 | `PROCESSING` | `SUCCEEDED` | Worker | — | Entry Nợ 2040 / Có 2010 hoặc 1010; outbox `payment.refund.succeeded` |
 | `PROCESSING` | `FAILED` | Worker | Provider lỗi | `attempt_count+1`, `next_retry_at`; hết 5 lượt → outbox `payment.refund.failed` + alert |
 | `FAILED` | `PROCESSING` | Job / Operator | `attempt_count < 5` hoặc Operator retry | — |
@@ -223,7 +225,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `NONE` | `DETECTED` | Job orphan detector | Đơn `PAID` quá `payment.orphan_detect_minutes`, thiếu vé | Outbox `payment.payment.orphaned` |
 | `DETECTED` | `RESOLVED_TICKETED` | Đủ `ticket.ticket.issued` cho mọi item | Chưa có refund `TICKET_NOT_ISSUED` `APPROVED` | Outbox `payment.payment.orphan_resolved` |
-| `DETECTED` | `RESOLVED_COMPENSATED` | Quá `payment.orphan_resolution_minutes` hoặc Operator/Accountant chọn `REFUND` | — | Refund `TICKET_NOT_ISSUED` tự duyệt; outbox `payment.payment.orphan_resolved` |
+| `DETECTED` | `RESOLVED_COMPENSATED` | PAY đã hoàn thành công cho item thiếu | Mọi item đã có vé hoặc đã được hoàn, không chỉ dựa vào thời gian hay yêu cầu REFUND | Outbox `payment.payment.orphan_resolved` |
 
 Đơn chỉ có một phần item thiếu vé: refund chỉ cho item thiếu; item đã có vé giữ nguyên.
 
@@ -244,8 +246,36 @@ Theo [domain-model.md §3.4](../../08-system-design/domain-model.md) (8 trạng 
 
 | Sự kiện phía PAY | Chuyển trạng thái ghế (do MOD-04) |
 |---|---|
-| Tạo yêu cầu thanh toán (`markPaymentPending`) | `HELD → PAYMENT_PENDING` |
-| Thanh toán thất bại / khách hủy / yêu cầu hết hạn khi hold còn TTL (`releasePaymentPending`) | `PAYMENT_PENDING → HELD` |
-| Không có kết quả quá TTL + `payment.grace_seconds` | `PAYMENT_PENDING → AVAILABLE` |
+| Tạo yêu cầu thanh toán (API-BKG-022 `beginPayment`; tên cũ `markPaymentPending`) | `HELD → PAYMENT_PENDING` |
+| Thanh toán thất bại / khách hủy / yêu cầu hết hạn khi hold còn TTL (BKG tiêu thụ `payment.payment.failed` — H4/S4; tên cũ `releasePaymentPending` không có trong catalog BKG) | `PAYMENT_PENDING → HELD` |
+| Không có kết quả quá TTL + `payment.grace_seconds` | `PAYMENT_PENDING → AVAILABLE` (sweeper BKG H5) |
 | `payment.payment.succeeded` | `PAYMENT_PENDING → SOLD` |
 | Refund `SUCCEEDED` (`refund_returns_inventory`) | `SOLD → AVAILABLE` hoặc `SOLD → BLOCKED` (`WITHHELD_AFTER_REFUND`) |
+
+**Mâu thuẫn cần chốt (OD-P3-PAY-01, Phase 3):** WF-PAY-002 cho hold về `ACTIVE` sau **mỗi** attempt thất bại nhưng chỉ phát `payment.payment.failed` khi hết attempt; BKG (H4) chỉ trả hold khi nhận chính event đó và `beginPayment` đòi hold `ACTIVE`. Đề xuất: giữ hold `PAYMENT_PENDING` suốt các attempt của **một** payment (retry chỉ tạo attempt, không gọi lại `beginPayment`); `payment.payment.failed` / `payment.payment.cancelled` là tín hiệu duy nhất để BKG trả hold (BKG cần thêm consumer `cancelled`). Không cần port đồng bộ `releasePaymentPending`.
+
+## 12. Ma trận 15 tình huống thanh toán (Phase 3)
+
+Nguyên tắc chung (Approved trừ khi ghi khác): (1) không giữ TX DB khi gọi provider (technical-design §5); (2) chỉ tín hiệu **server-to-server đã xác thực** (callback HMAC, `getStatus`) đổi payment sang `SUCCEEDED` — trang quay về/redirect của trình duyệt **không bao giờ** ghi `PAID`; (3) mọi chuyển là `UPDATE … WHERE status='PENDING'`, trạng thái terminal không lùi; (4) dấu vết: `provider_webhook_events` (payload thô) + `payment_attempts` + `journal_entries` + outbox + `audit_logs`.
+
+| # | Tình huống | Xử lý | Nguồn |
+|---|---|---|---|
+| 1 | Thành công | Callback `SUCCEEDED` → TX-2: payment `SUCCEEDED`, entry Nợ 1010 / Có 2020, outbox → BKG H3 (`PAID`) → TKT phát vé | WF-PAY-002, [WF13](../../07-workflows/wf13-payment-ticket-issuance.md) |
+| 2 | Thất bại | Attempt `FAILED`; còn lượt → khách thử attempt mới; hết lượt → payment `FAILED` + `payment.payment.failed` → BKG H4/H5 | WF-PAY-002, BR-PAY-030, OD-P3-PAY-01 |
+| 3 | Treo `PENDING` | FE poll API-PAY-005 / WS `payment.status_changed`; quá 30 s + 5 phút → job `getStatus` | WF-PAY-008, BR-PAY-024 |
+| 4 | Đóng trình duyệt | Không ảnh hưởng: callback/job vẫn chốt; khách xem đơn (API-BKG-012), thông báo MOD-14 | WF-PAY-002, WF-PAY-008 |
+| 5 | Redirect trước webhook | Provider giả lập không redirect (202 + poll). Màn kết quả chỉ đọc API-PAY-005; `refresh=true` gọi `getStatus` server-to-server và đi đúng đường TX-2 | API-PAY-005 |
+| 6 | Webhook trước redirect | Payment đã `SUCCEEDED`; FE chỉ đọc, không gửi lệnh xác nhận | API-PAY-005 |
+| 7 | Webhook trùng | Unique `(provider, eventId)` → 204, không side effect; event khác cùng kết quả → `UPDATE` 0 dòng → no-op | BR-PAY-055, API-PAY-006 |
+| 8 | Sai thứ tự | Chỉ chuyển từ `PENDING`; `FAILED` tới sau `SUCCEEDED` bị bỏ qua (event `PROCESSED`, không hiệu ứng); `SUCCEEDED` cho payment đã `FAILED/CANCELLED` → item `PROVIDER_STATUS_MISMATCH`, hoàn tiền qua đối soát | §1 bảng chuyển không hợp lệ |
+| 9 | Thành công sau khi hold hết hạn | Trong grace 120 s → `PAID`; sau grace → payment vẫn `SUCCEEDED`, BKG từ chối, lệnh RefundLatePayment qua outbox → refund `LATE_PAYMENT` tự duyệt; **không** phát `payment.payment.orphaned` | [WF14](../../07-workflows/wf14-late-payment-after-hold-expiry.md), BR-PAY-010, WF-PAY-003 |
+| 10 | Đã trả, không có vé | Đơn `PAID` thiếu vé > 10 phút → `orphan_status=DETECTED` + `payment.payment.orphaned`; từ `paid_at` + 60 phút (Proposed, PO xác nhận) PAY quyết định refund `TICKET_NOT_ISSUED` cho item thiếu | [WF15](../../07-workflows/wf15-paid-without-ticket.md), BR-PAY-036, §9 |
+| 11 | Vé đã phát, thông báo lỗi | Không phải lỗi thanh toán: vé hợp lệ, không hoàn; MOD-14 retry (BR-OPS-035); khách xem API-TKT-001, gửi lại API-TKT-026 | MOD-14, MOD-09 |
+| 12 | Hoàn một phần | Theo `order_item`, số tiền = `order_items.final_amount` (DD-01); khóa payment, `refunded_amount + amount ≤ amount` (INV-005); chi tiền chỉ khi có bằng chứng TKT thu hồi (BR-PAY-014); ghế trả về chỉ sau thu hồi vé **và** refund `SUCCEEDED` (OD-REM-02 A) | BR-PAY-018, §2, WF16 |
+| 13 | Hoàn toàn phần | Như 12 cho mọi item; đơn `REFUNDED`; phí theo BR-PAY-020 | WF-PAY-004, WF16 |
+| 14 | Provider timeout | Attempt `TIMED_OUT` (chưa biết), payment `PENDING`, HTTP trả 202; không attempt mới tới khi `getStatus` chốt | BR-PAY-024, WF-PAY-008, §1 |
+| 15 | Đối soát lệch | Item `PROVIDER_STATUS_MISMATCH`, `MISSING_IN_SYSTEM`, `DUPLICATE_RECORDING`, `AMOUNT_MISMATCH`, `ORPHAN_PAYMENT`…; sửa bằng bút toán điều chỉnh, đề xuất/duyệt 2 người; không `UPDATE` sổ cái | WF-PAY-007, WF-PAY-013, BR-PAY-032, §5 |
+
+Callback sai số tiền (API-PAY-006 `PAY_AMOUNT_MISMATCH`): đề xuất lưu event `FAILED` + item `AMOUNT_MISMATCH` và trả 204 thay vì 422 để provider không gửi lại vô hạn — chờ chốt ở api-specification.
+
+**Phụ thuộc tài liệu provider thật** (hiện là `SimulatedProvider`, ADR-013 Proposed): lược đồ chữ ký và header, chính sách gửi lại webhook, tham số return URL và cách xác minh, bộ trạng thái (authorize/capture, chargeback), hỗ trợ hoàn một phần và webhook hoàn tiền bất đồng bộ, khóa idempotency phía provider, định dạng báo cáo đối soát, giới hạn timeout. Khi đổi provider, chỉ adapter và bảng ánh xạ trạng thái thay đổi; ma trận trên giữ nguyên.

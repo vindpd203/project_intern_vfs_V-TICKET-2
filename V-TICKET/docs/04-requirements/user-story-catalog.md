@@ -1,7 +1,7 @@
 # User Story Catalog — V-TICKET 2.0
 
 > Chỉ mục **toàn bộ** `US-<CODE>-NNN` của 20 module (đánh số module theo đặc tả v2). Câu chuyện đầy đủ (As a / I want / So that), diễn giải, epic, dependencies, AC Given/When/Then và DoD nằm trong `user-stories.md` của module sở hữu — file này **không** định nghĩa lại.
-> Trạng thái triển khai của mọi mục: **⬜ Not Started (Planned)** — chưa có source code, chưa có test nào được thực thi.
+> Đã có khung Express, PostgreSQL và 15 route Identity. Phạm vi còn lại theo [tiến độ](../../../PROGRESS.md).
 > Sinh bằng script từ `06-modules/*/user-stories.md` (20/12/2026). *Tiêu đề ngắn* lấy từ heading/cột tóm tắt hoặc vế "I want"/"Diễn giải"; *Actor* là vế "As a"; *Phase* giữ nguyên giá trị trong module. US bị thay thế theo [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md) vẫn được liệt kê, gắn nhãn **Deprecated (ADR-014)**.
 
 ## 1. Thống kê theo module

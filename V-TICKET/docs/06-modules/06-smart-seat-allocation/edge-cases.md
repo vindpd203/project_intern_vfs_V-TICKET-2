@@ -264,7 +264,7 @@
 |---|---|
 | Cause | MOD-17 lỗi, quá tải hoặc vượt `allocation.frg_timeout_ms` |
 | Trigger | Chấm điểm top-K' |
-| Expected behavior | Dùng `orphanDelta` cục bộ, `fragmentationSource=LOCAL`; không trả lỗi cho khách |
+| Expected behavior | Giữ `orphanDelta` và khóa hòa cục bộ cho toàn pool, `fragmentationSource=LOCAL`. Không trả lỗi cho khách. Chỉ trả PARTIAL khi lượt quét chưa hoàn thành do hết thời gian |
 | Data impact | `allocation_results.fragmentation_source=LOCAL`; metric `ssa_frg_fallback_total` |
 | Recovery | Cảnh báo Operator khi tỉ lệ fallback > 5% trong 5 phút |
 | User message | — |

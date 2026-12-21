@@ -14,13 +14,13 @@
 | G3 | Không vi phạm INV-001..INV-015 ([business-invariants.md](../03-business-analysis/business-invariants.md)); không role nào được bỏ qua invariant |
 | G4 | Không mở rộng phạm vi ngoài TASK; phát sinh → TASK mới trong [product-backlog.md](product-backlog.md) |
 | G5 | Số liệu hiệu năng luôn kèm cấu hình máy, dataset/seed, và ghi rõ "mục tiêu nghiên cứu" vs "kết quả đo" |
-| G6 | Cập nhật [Worklog.md](../../../Worklog.md) trong ngày và [PROGRESS.md](../../../PROGRESS.md) khi trạng thái thay đổi |
+| G6 | Ghi [Worklog.md](../../../Worklog.md) khi việc đáng ghi (task, quyết định, kết quả kiểm thử, rà soát; một dòng ngắn) và cập nhật [PROGRESS.md](../../../PROGRESS.md) khi trạng thái thay đổi; việc nhỏ không ghi ([AGENTS.md §6](../../../AGENTS.md#6-documentation-synchronization)) |
 
 ## 2. Definition of Ready (trước khi nhận task vào sprint)
 
 | Điều kiện | Task tài liệu | Feature | PoC |
 |---|---|---|---|
-| Phụ thuộc trong backlog đã ✅ | Có | Có | Có |
+| Phụ thuộc trong backlog đã ✅ — kiểm **khi kéo task** vào làm, không chỉ lúc lập sprint; tiền nhiệm cùng sprint chỉ được nếu xếp trước trong sprint và task giữ trạng thái blocked đến khi tiền nhiệm đạt DoD ([sprint-planning §5](sprint-planning.md#5-quy-tắc-lập-sprint)) | Có | Có | Có |
 | Có FEAT/FR, BR, AC liên quan | — | Có | — |
 | Có câu hỏi kỹ thuật và tiêu chí đúng/sai đo được | — | — | Có |
 | Ước lượng ≤ 8 SP | Có | Có | Có |
@@ -58,7 +58,7 @@
 | F2 | **Đúng phân quyền**: mỗi endpoint kiểm tra permission code + scope theo `roles-permissions.md`; có TC permission cho Allow và Deny |
 | F3 | **Đúng business rule & invariant**: BR liên quan có test; invariant được bảo vệ ở tầng ghi trong `business-invariants.md` (DB constraint/trigger hoặc domain) |
 | F4 | **Đạt acceptance criteria**: mọi AC Given/When/Then của feature có test tự động tương ứng và pass |
-| F5 | **Đã chạy test**: unit + integration (Testcontainers) pass trong CI; feature chạm hold/đơn/thanh toán có concurrency test; luồng chính có E2E khi thuộc luồng mua vé hoặc recovery |
+| F5 | **Đã chạy test**: unit + integration (PostgreSQL service container, D-VS-12) pass trong CI; feature chạm hold/đơn/thanh toán có concurrency test; luồng chính có E2E khi thuộc luồng mua vé hoặc recovery **và đã có giao diện**. Task backend chưa có UI thay E2E bằng integration test đi hết luồng chính qua HTTP (supertest, DB thật); E2E trình duyệt bổ sung khi có UI (lát cắt dọc: TASK-078a) |
 | F6 | API theo quy ước: `/api/v1`, camelCase, lỗi problem+json với `code` `<CODE>_<UPPER_SNAKE>`, `Idempotency-Key` cho tạo hold/đơn/thanh toán/hoàn tiền |
 | F7 | Domain event phát qua outbox với tên canonical; hành động nhạy cảm ghi `audit_logs` |
 | F8 | UI (nếu có) đủ trạng thái loading/empty/error/success/disabled/permission |
@@ -77,3 +77,23 @@
 | R5 | Môi trường demo dựng lại được theo tài liệu (từ MS-5) |
 | R6 | Risk register đánh giá lại; ADR mới cho mọi quyết định kiến trúc phát sinh |
 | R7 | README, PROGRESS, Worklog, AGENTS đồng bộ; số liệu trong báo cáo đếm từ thực tế, không ước lượng |
+
+## Sáu đường kiểm chứng trước khi ghép module
+
+Dùng [RTM](../04-requirements/requirements-traceability.md) để lấy UC, AC và TC theo feature. Các ca sau là tiêu chí chạy trong tương lai. Phải lưu dữ liệu đầu vào, bản ghi trước/sau, response đã che thông tin và số event theo correlationId. Chưa có bằng chứng chạy thì giữ Planned.
+
+| Lát cắt và người dùng | Đường đọc từ màn hình đến owner | Kết quả, nhánh lỗi cần chứng minh |
+|---|---|---|
+| Organizer tạo, Admin duyệt, mở bán | FEAT-EVT-001/005/010/011/012 · SCR-EVT-003 → API-EVT-001 (PERM-EVT-002) → events, performances, sales_phases | Đúng tổ chức, version sơ đồ đã công bố, mở theo lịch. Từ chối ghi chéo tổ chức. Mở đợt tiếp theo theo D20, thử TC-EVT-036 |
+| Customer giữ ghế | FEAT-BKG-002 · SCR-BKG-001 → API-BKG-003 (PERM-BKG-002) → seat_holds, seat_hold_items, price_locks | TC-BKG-001 và hai nhóm giao nhau. Một nhóm thắng, nhóm kia không giữ dở. Thử lại cùng key và chờ khóa qua expiresAt |
+| Gợi ý cho nhóm | FEAT-SSA-004 · SCR-SSA-002 → API-SSA-001 (PERM-SSA-001) → snapshot và allocation_results | TC-SSA-013. Không ghép qua lối đi, không đặt chỗ khi chỉ gợi ý. Ghế đổi trước hold phải kiểm lại ở BKG |
+| Customer mua và trả tiền | FEAT-BKG-007, FEAT-PAY-002 · SCR-BKG-002 → API-BKG-009 → xác nhận → API-PAY-004 (PERM-PAY-003) → orders, payments, ledger_postings | TC-BKG-022, TC-PAY-002. So từng item với DD-01. Thu muộn, lặp và khoản thu thừa theo WF14. Đơn miễn phí không tạo payment |
+| TKT phát, Staff soát | FEAT-TKT-001/005/006 · EV-021 → tickets → SCR-TKT-005 → API-TKT-011/012 (PERM-TKT-011/012) → checkins | TC-TKT-001/005. Một ghế và hai vé đứng cùng khu phải đủ ba mã. Hai scanId tranh một vé thì chỉ một ACCEPTED. Không cấp lại khi đã chốt bồi hoàn |
+| Customer yêu cầu hoàn | FEAT-PAY-005/006 · SCR-PAY-004 → API-PAY-008 (PERM-PAY-008) → refunds, refund_items, tickets | TC-PAY-004 và TC-TKT-043. Đảo thứ tự consumer, gián đoạn chi, lặp hoàn một phần. Không vừa có vé dùng được vừa được hoàn cho cùng quyền. DM-OPEN-02 đã chốt phương án A ngày 21/12/2026 |
+
+### Áp dụng cho lát cắt dọc
+
+- Mốc MS-VS ([milestones §0](milestones.md#0-ms-vs--lát-cắt-dọc)) dùng năm đường đầu. Đường "Customer yêu cầu hoàn" nằm sau lát cắt (D-VS-07). DM-OPEN-02 đã chốt phương án A nên đường này nghiệm thu được khi làm TASK-064.
+- E2E của F5 trong lát cắt: task backend (Sprint 2–16) đạt F5 bằng integration test HTTP của luồng chính; E2E Playwright cho luồng mua vé nghiệm thu một lần ở TASK-078a (MS-VS). FEAT của luồng mua vé chỉ đổi sang ✅ sau khi TASK-078a pass.
+- Mỗi task `TASK-NNNx` áp F1–F11 như một feature. FEAT chỉ làm một phần giữ `🔄 In Progress` trong `features.md`, ghi rõ phần đã làm. Không đổi sang ✅ khi phần hoãn chưa làm.
+- R2 áp cho MS-VS theo task trong [product-backlog §6.3](product-backlog.md#63-task), không theo toàn bộ task Must của Phase 1–2.

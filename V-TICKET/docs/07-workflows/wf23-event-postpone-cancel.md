@@ -199,7 +199,7 @@ INV-002, INV-005, INV-011, INV-013 · BR-EVT-012, BR-EVT-016, BR-EVT-017, BR-EVT
 
 ## 14. Quyết định mở
 
-- Thời điểm thu hồi vé so với thời điểm trả ghế (DM-OPEN-02, quyết định D8/D17 — còn mở) — với suất đã hủy, không ảnh hưởng vì không thể bán lại.
+- Thời điểm thu hồi vé so với thời điểm trả ghế (DM-OPEN-02, D8 — đã chốt phương án A: chỉ trả ghế sau `payment.refund.succeeded`) — với suất đã hủy, không ảnh hưởng vì không thể bán lại.
 
 ## Liên kết
 

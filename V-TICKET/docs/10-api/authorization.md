@@ -1,6 +1,6 @@
 # Authorization — V-TICKET 2.0 API
 
-> Cách API thực thi phân quyền có phạm vi (scoped RBAC) cho 10 role, 523 permission (20 module, đánh số theo đặc tả v2) và engine phê duyệt chung của MOD-01. Trạng thái: `⬜ Not Started (Planned)`.
+> Cách API thực thi phân quyền có phạm vi (scoped RBAC) cho 10 role, 473 mã permission (465 còn hiệu lực, 8 Deprecated) (20 module, đánh số theo đặc tả v2) và engine phê duyệt chung của MOD-01. Trạng thái: `⬜ Not Started (Planned)`.
 > Định nghĩa gốc: [role-overview](../05-roles-permissions/role-overview.md) (role, scope, SoD, quy ước permission), [permission-matrix](../05-roles-permissions/permission-matrix.md) (ma trận PERM × role), [authorization-security](../15-security/authorization-security.md) (cơ chế thực thi, break-glass, kiểm thử). Tài liệu này chỉ mô tả **phần nhìn thấy ở API**; khi mâu thuẫn, tài liệu gốc ở 05/15 thắng.
 
 ## 1. Mô hình
@@ -11,20 +11,20 @@
 | Assignment | `role_assignments(user_id, role, scope_type, scope_id, granted_by, granted_at, expires_at)`; `CUSTOMER` gán ngầm khi email đã xác minh; `GUEST` không có assignment |
 | Scope | `PLATFORM`, `ORGANIZATION`, `VENUE`, `EVENT`, `PERFORMANCE` |
 | Permission code | `<resource>.<action>[.<scope>]` (ví dụ `booking.read.own`, `refund.approve`); ID `PERM-<CODE>-NNN` định nghĩa ở `roles-permissions.md` của module sở hữu resource |
-| Nguồn quyền lúc runtime | Guard nạp assignment theo `sub` của JWT (cache ngắn, xóa khi `identity.role.assigned`/`identity.role.revoked`); token **không** chứa permission ([authentication §3](authentication.md#3-access-token-jwt)) |
+| Nguồn quyền lúc runtime | Middleware nạp assignment theo `sub` của JWT — **Current:** `requireUser` → `authenticate()` đọc user + role `ACTIVE` từ DB mỗi request, chưa cache (cache ngắn, xóa khi `identity.role.assigned`/`identity.role.revoked`); token **không** chứa permission ([authentication §3](authentication.md#3-access-token-jwt)) |
 | Hiển thị phía FE | `GET /me/permissions` (API-ACC-042) trả `[{code, scopeType, scopeId}]`, cache ≤ 60 s — chỉ để ẩn/hiện UI, server vẫn kiểm mọi request |
 
 Số permission theo module (đếm ID `PERM-<CODE>-NNN` phân biệt trong `roles-permissions.md` của từng module, thứ tự MOD-01..20; gồm 9 permission Deprecated: PERM-BKG-009, PERM-PRC-011..015, 017..019):
 
 | ACC | EVT | MAP | BKG | WRM | SSA | PRC | PAY | TKT | RSL | AIM | RCV | LAB | OPS | GSO | FAE | FRG | REC | TWN | TTM | Tổng |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 56 | 37 | 16 | 21 | 13 | 10 | 30 | 35 | 32 | 23 | 25 | 32 | 15 | 14 | 19 | 30 | 11 | 14 | 15 | 25 | 523 |
+| 56 | 37 | 16 | 21 | 13 | 10 | 30 | 35 | 32 | 23 | 25 | 32 | 15 | 14 | 19 | 30 | 11 | 14 | 15 | 25 | 473 |
 
 ## 2. Chuỗi kiểm tra cho mỗi request
 
 ```mermaid
 flowchart TD
-    A["Request /api/v1/..."] --> B{"Route @Public()?"}
+    A["Request /api/v1/..."] --> B{"Route công khai?"}
     B -- "Có" --> F["Business rule / state guard"]
     B -- "Không" --> C{"JWT hợp lệ, phiên còn hiệu lực?"}
     C -- "Không" --> E401["401 (ACC_* hoặc GEN)"]
@@ -41,8 +41,8 @@ flowchart TD
 
 | Bước | Thực thi | Lỗi API |
 |---|---|---|
-| 1. Authentication | Guard JWT toàn cục, deny-by-default | 401 |
-| 2. Permission | `@RequirePermission('<code>')` trên controller; endpoint thiếu cả `@RequirePermission` lẫn `@Public()` làm fail test khởi động (SEC-008) | 403 `GEN_FORBIDDEN` |
+| 1. Authentication | Middleware JWT. **Current:** `requireUser` gắn theo route (opt-in), **chưa** deny-by-default. Proposed: mỗi router khai báo route công khai tường minh; test liệt kê route Express so với `security` của OpenAPI, route Bearer thiếu `requireUser` làm test fail (SEC-008) | 401 |
+| 2. Permission | Proposed: middleware `requirePermission('<code>', scopeResolver)` (Express, `shared/presentation/http`) đặt sau `requireUser`; route nghiệp vụ thiếu cả permission lẫn khai báo công khai làm fail cùng test SEC-008. **Current:** chưa có (MOD-01 chỉ có `/me`, scope Own) | 403 `GEN_FORBIDDEN` |
 | 3. Scope | Use case truyền scope xuống repository; `WHERE` theo `user_id`/`organization_id`/assignment | 404 `GEN_NOT_FOUND` hoặc `<CODE>_<RESOURCE>_NOT_FOUND` của module (không phân biệt "không tồn tại" và "không thuộc phạm vi") |
 | 4. Business rule / state | Domain | 409 / 422 mã module |
 | 5. Invariant | Domain + constraint DB ([constraints](../09-database/constraints.md)) | 409 |
@@ -133,7 +133,7 @@ Thay thế: API-ACC-025 (duyệt tổ chức), API-ACC-034/035 (duyệt/từ ch�
 | `TWIN_CONFIG_PROMOTION` | MOD-19 | Theo module |
 | `TTM_COMPENSATION` | MOD-20 | Theo module (SOD-06) |
 
-Tên cũ `PRIVILEGED_ROLE_CHANGE`, `SEAT_MAP_CHANGE_AFTER_SALE`, `SEAT_MAP_CHANGE_REQUEST`, `PRICE_POLICY_CHANGE`, `FREE_UPGRADE`, `BULK_REFUND`, `PAY_REFUND`, `PAY_REFUND_BATCH`, `PAY_SETTLEMENT`, `ttm_compensation`, `ML_MODEL_PROMOTION` là **Deprecated** — API trả 422 `ACC_APPROVAL_POLICY_NOT_FOUND`. `PROMOTION_BUDGET` ⚠ được MOD-02 dùng nhưng chưa có trong registry (MT-12, §9 AUTHZ-05).
+Tên cũ `PRIVILEGED_ROLE_CHANGE`, `SEAT_MAP_CHANGE_AFTER_SALE`, `SEAT_MAP_CHANGE_REQUEST`, `PRICE_POLICY_CHANGE`, `FREE_UPGRADE`, `BULK_REFUND`, `PAY_REFUND`, `PAY_REFUND_BATCH`, `PAY_SETTLEMENT`, `ttm_compensation`, `ML_MODEL_PROMOTION` là **Deprecated** — API trả 422 `ACC_APPROVAL_POLICY_NOT_FOUND`. `PROMOTION_BUDGET` đã thuộc registry (AUTHZ-05). Tên có trong registry chưa đủ để mở duyệt. Bốn policy ở [MT-19](../05-roles-permissions/permission-matrix.md#4-xử-lý-mâu-thuẫn) chờ quyết định về người duyệt.
 
 ### 4.2. Separation of Duties ở API
 

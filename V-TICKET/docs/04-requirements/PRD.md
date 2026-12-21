@@ -5,7 +5,7 @@
 | Sản phẩm | V-TICKET — Hệ thống đặt vé và tối ưu chỗ ngồi (Ticket Booking and Seat Optimization System) |
 | Phiên bản định hướng | 2.0 |
 | Trạng thái tài liệu | Draft — đã đồng bộ theo đặc tả v2, chờ review của Mentor |
-| Trạng thái triển khai | ⬜ Not Started (Planned) — chưa có source code |
+| Trạng thái triển khai | Phase 0 và một phần Identity — xem [tiến độ](../../../PROGRESS.md) |
 | Nguồn yêu cầu | [product-specification-v2.md](product-specification-v2.md) (đặc tả v2 — nguồn yêu cầu gốc của vòng này), quyết định đồng bộ [spec-v2-mapping.md](spec-v2-mapping.md) + [ADR-014](../18-decisions/ADR-014-spec-v2-alignment.md); mindmap gốc [v-ticket.md](../mindmap/v-ticket.md) (đánh số cũ); [business-requirements.md](../03-business-analysis/business-requirements.md) (`BRQ-NNN`, chỉ tham chiếu) |
 
 ## 1. Vấn đề
@@ -123,7 +123,7 @@ flowchart LR
 | Trụ cột | Giải pháp | Kỹ thuật chính (đề xuất) |
 |---|---|---|
 | Nền tảng | Giữ ghế nguyên tử bằng cập nhật có điều kiện trong PostgreSQL, hold có TTL, 8 trạng thái ghế, outbox + event log từ Phase 1 | [ADR-002](../18-decisions/ADR-002-postgresql-seat-source-of-truth.md), [ADR-012](../18-decisions/ADR-012-seat-hold-concurrency-control.md), [ADR-007](../18-decisions/ADR-007-transactional-outbox-event-log.md) |
-| Optimization | Tìm k ghế liền nhau (sliding window + prefix sum), 8 chế độ lựa chọn ghế, chấm điểm đa tiêu chí (khoảng cách, góc nhìn, liền kề, giá, phân mảnh, tiếp cận); phân bổ lô nhiều nhóm bằng greedy/local search, đối chiếu ILP OR-Tools; timeout + fallback greedy; giải thích kết quả | Thư viện thuần TypeScript ([ADR-009](../18-decisions/ADR-009-allocation-pure-library.md)) |
+| Optimization | Tìm k ghế liền nhau (quét cửa sổ trượt B1′ làm baseline; prefix sum chỉ khi đo p95 > 50 ms, ADR-009 đang Proposed), 8 chế độ lựa chọn ghế, chấm điểm đa tiêu chí (khoảng cách, góc nhìn, liền kề, giá, phân mảnh, tiếp cận); phân bổ lô nhiều nhóm bằng greedy/local search, đối chiếu ILP OR-Tools; timeout + fallback greedy; giải thích kết quả | Thư viện thuần TypeScript ([ADR-009](../18-decisions/ADR-009-allocation-pure-library.md)) |
 | Simulation | Discrete-event simulation, PRNG có seed, dùng chung thư viện allocation, dữ liệu schema riêng | [ADR-010](../18-decisions/ADR-010-simulation-data-isolation.md) |
 | Recovery | Impact analysis → sinh ứng viên → matching (greedy theo nhóm, Hungarian, Min-Cost Max-Flow) → so sánh chiến lược → duyệt qua engine MOD-01 → offer → phát hành lại/hoàn tiền; truy vết và bù trừ ở MOD-20 | MOD-12, MOD-20 |
 
@@ -235,7 +235,7 @@ Mọi chỉ số dưới đây là **mục tiêu**, chưa có số đo. Đo tron
 | ID | Câu hỏi | Ảnh hưởng | Người quyết định |
 |---|---|---|---|
 | OQ-01 | Grace period thanh toán sát hạn hold là bao lâu (đề xuất 120 giây)? | BKG, PAY | Nhóm phát triển + Mentor |
-| OQ-02 | Thời điểm trả ghế về bán sau hoàn vé (`refund_returns_inventory`, DM-OPEN-02) | BKG, PAY, GSO | Organizer (theo sự kiện) + PO |
+| OQ-02 | Thời điểm trả ghế về bán sau hoàn vé (`refund_returns_inventory`, DM-OPEN-02) — thời điểm đã chốt phương án A (21/12/2026); còn mở giá trị mặc định của cờ | BKG, PAY, GSO | Organizer (theo sự kiện) + PO |
 | OQ-03 | Dùng Redis cho hold/queue hay chỉ PostgreSQL? | BKG, WRM | PoC-01 → ADR-008 |
 | OQ-04 | Vị trí thư viện allocation (`packages/allocation` hay trong `V-TICKET/Backend`)? | SSA, GSO, FRG, TWN | ADR-009 |
 | OQ-05 | Check-in offline thuộc Phase 2 hay phase sau? | TKT | Mentor |

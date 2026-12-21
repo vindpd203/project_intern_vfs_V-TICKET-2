@@ -128,7 +128,7 @@ Danh sách trích tự động từ các cạnh `erDiagram` có hai đầu ở h
 | REC | `performances` → `recommendation_settings` | catalog ↔ allocation | Giữ FK (R2) |
 | TTM | `kernel.domain_events` → `state_snapshots` | kernel | R5 — không FK |
 
-Điểm cần module sửa khi viết Prisma schema:
+Điểm cần module sửa khi viết schema PostgreSQL:
 - `price_locks` → `seat_hold_items`, `order_items` và `voucher_redemptions` → `orders`: Pricing → Booking là ngang hàng; FK sang bảng nóng làm mọi INSERT lấy khóa `FOR KEY SHARE` trên dòng đang tranh chấp → chuyển logic.
 - `allocation_requests.batch_id` → GSO **và** `allocation_batch_items.request_id`, `assigned_result_id` → SSA (cùng schema `allocation`): chu trình FK — đề xuất giữ `allocation_batch_items.request_id` (FK), bỏ FK `allocation_requests.batch_id` (logic). `allocation_batches.source_draw_id` → `lottery_draws` (FAE): chuyển logic.
 - `pricing_policies.approval_request_id` → `approval_requests`: luôn logic (D10), dù sơ đồ PRC vẽ cạnh.

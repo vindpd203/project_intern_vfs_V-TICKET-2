@@ -256,7 +256,7 @@ sequenceDiagram
     participant RPT as MOD-11 Reporting
     actor OP as Operator
     BKG-->>C: booking.hold.converted / expired / released
-    C->>DB: cập nhật item; nếu mọi item cuối
+    C->>DB: cập nhật item, nếu mọi item cuối
     C->>DB: tính uplift (run chọn - run GREEDY) và kết quả thực, ghi evaluation, batch FINALIZED
     C->>DB: outbox allocation.batch.finalized
     DB-->>RPT: allocation.batch.finalized (qua outbox)
@@ -292,7 +292,7 @@ sequenceDiagram
 
 | Mục | Nội dung |
 |---|---|
-| DB changes | Không (thư viện thuần); module gọi tự ghi log (`allocation_requests`/`allocation_results` theo MOD-06, hoặc bảng của RCV/TWN) |
+| DB changes | Không (thư viện thuần); ứng dụng gọi AllocationHistoryPort của SSA cho lịch sử vận hành hoặc bảng riêng của RCV/TWN |
 | Failure | Hết deadline → trả incumbent tốt nhất hoặc kết quả greedy; lỗi → `INFEASIBLE`, module gọi dùng fallback riêng |
 
 ## Liên kết luồng đầu–cuối

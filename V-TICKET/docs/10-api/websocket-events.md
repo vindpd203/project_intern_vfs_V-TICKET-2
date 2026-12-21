@@ -19,11 +19,11 @@
 
 | Chủ đề | Quy ước |
 |---|---|
-| Endpoint | Namespace duy nhất `/ws` (cùng origin với `/api/v1`); thư viện gateway (Socket.IO hay WebSocket native) là quyết định mở ([technology-stack](../13-engineering/technology-stack.md)) |
+| Endpoint | Namespace duy nhất `/ws` (cùng origin với `/api/v1`); WebSocket native, thư viện `ws` — Proposed ([ADR-019](../18-decisions/ADR-019-realtime-websocket-snapshot-delta.md); xem thêm [technology-stack](../13-engineering/technology-stack.md)) |
 | Xác thực | JWT trong payload handshake, không qua query string; Guest kết nối không token — [authentication §6](authentication.md#6-xác-thực-websocket) |
 | Phân quyền | Kiểm tại thời điểm subscribe room — [authorization §5](authorization.md#5-websocket) |
 | Đảm bảo giao | **Best-effort**; mất message không làm sai dữ liệu vì nguồn sự thật là REST + PostgreSQL |
-| Thứ tự / phát hiện hở | Kênh ghế dùng `seq` tăng dần theo performance; client thấy `fromSeq` ≠ `lastSeq + 1` → gọi delta `GET /performances/{id}/seats/changes?fromSeq=` hoặc snapshot API-BKG-001 |
+| Thứ tự / phát hiện hở | Kênh ghế dùng `seq` tăng dần theo performance trong một `epoch`; client thấy `fromSeq` > `lastSeq + 1` → gọi delta bù API-BKG-002 `GET /performances/{id}/seats/changes?afterSeq={lastSeq}&epoch={epoch}`; 410 → snapshot API-BKG-001 (thuật toán §2.1) |
 | Gom lô | `seat.status_changed` gom 100 ms, ≤ 64 KB/message; các stream tiến độ có trần tần suất riêng (bảng §3) |
 | Kết nối lại | Exponential backoff + jitter; gửi lại `seat.subscribe { performanceId, lastSeq }` để nhận delta bù hoặc `seat.snapshot_required` |
 | Phiên bị thu hồi | Server gửi `session.revoked { reason }` rồi đóng socket |
@@ -49,6 +49,40 @@ sequenceDiagram
     R->>G: booking.hold.created (sau commit)
     G-->>C: seat.status_changed (gom 100 ms)
 ```
+
+### 2.1. Thuật toán đồng bộ phía client
+
+Bổ sung Phase 3 (21/12/2026) — trạng thái **Proposed**, khớp [MOD-04 technical-design](../06-modules/04-booking-engine/technical-design.md) (snapshot đọc `currentSeq` trước khi query → `asOfSeq`; client áp theo `version` từng ghế nên idempotent). Client giữ `epoch`, `lastSeq`, `status[i]`, `version[i]`.
+
+| Bước / tình huống | Xử lý |
+|---|---|
+| Vào trang | Mở WS → `seat.subscribe {performanceId}` → **đệm** mọi delta → gọi API-BKG-001 → `lastSeq = asOfSeq` → áp các delta đệm có `toSeq > asOfSeq` |
+| Áp một thay đổi | Chỉ ghi khi `change.version > version[seatId]` → delta trùng, đến muộn hay chồng với snapshot đều vô hại |
+| Delta liền mạch (`fromSeq ≤ lastSeq + 1`) | Áp các `change.seq > lastSeq`; `lastSeq = toSeq` |
+| Đến sai thứ tự / hở (`fromSeq > lastSeq + 1`) | Đệm delta mới, gọi API-BKG-002 `afterSeq=lastSeq`; xong thì áp phần đệm. Một request bù tại một thời điểm |
+| Message cũ (`toSeq ≤ lastSeq`) | Bỏ |
+| `epoch` khác, `seat.snapshot_required`, 410 `BKG_SEQUENCE_TOO_OLD`/`BKG_EPOCH_CHANGED` | Snapshot lại (resync toàn bộ) |
+| Tab ẩn > 5 phút (quá buffer 10.000 delta / 5 phút — BR-BKG-018) | Khi hiện lại: thử delta bù, 410 → snapshot |
+| Đang resync | `ConnectionBanner`, khóa "Giữ ghế" (DP-02) |
+
+Kết nối lại: backoff mũ có jitter (1 s → 2 → 4 … trần 30 s, ±50 %); heartbeat ping 25 s, không nhận pong trong 10 s → coi là mất. Sau 5 lần thất bại liên tiếp mà REST vẫn tới được → chuyển chế độ polling dự phòng (WS-12).
+
+Đo độ trễ commit → client (NFR-003): ghép mẫu theo `(performanceId, epoch, seq)` từng thay đổi, đồng bộ đồng hồ, tính batch 100 ms, mẫu mất và `dropped_iterations` theo [performance-testing §7.1](../14-testing/performance-testing.md#71-giao-thức-đo-độ-trễ-commit--client-nfr-003).
+
+### 2.2. So sánh cơ chế realtime
+
+| Tiêu chí | Tải lại thủ công | Polling | Long polling | SSE | WebSocket |
+|---|---|---|---|---|---|
+| Độ trễ cập nhật | Tùy người dùng | ½ chu kỳ (ví dụ 2,5 s ở chu kỳ 5 s) | ~ độ trễ relay | ~ độ trễ relay | ~ độ trễ relay (100–500 ms gồm outbox + gom 100 ms — chưa đo) |
+| Chi phí khi 50.000 người xem | Snapshot mỗi lần tải | 10.000 req/s ở chu kỳ 5 s, kể cả khi không có thay đổi | Một request treo / client, tạo lại sau mỗi message | Một kết nối HTTP / client | Một kết nối / client |
+| Độ phức tạp | Không | Thấp | Trung bình | Thấp (chỉ server → client) | Trung bình (giao thức, heartbeat, room) |
+| Kết nối lại / bù hở | — | Tự nhiên (`afterSeq`) | Tự làm | Tự động + `Last-Event-ID` (= `seq`) | Tự làm (§2.1) |
+| Client → server | — | — | — | Không (đổi room = mở lại stream) | Có (`seat.subscribe`, room động) |
+| Ops | — | Tải đọc lớn | Giữ request treo qua proxy | Cần tắt buffer proxy; HTTP/1.1 giới hạn ~6 kết nối/origin | Proxy phải hỗ trợ Upgrade, sticky không bắt buộc |
+
+**Đề xuất MVP:** WebSocket native (`/ws`, thư viện `ws` phía server) cho mọi kênh, giao thức nhỏ (`seat.subscribe`, `room.subscribe` — WS-07) + API-BKG-002 làm đường bù và polling dự phòng. Không dùng Socket.IO: cơ chế ack/reconnect/room của nó trùng với `seq`/`epoch` tự quản và khóa client vào giao thức riêng. SSE là phương án thay thế hợp lý cho kênh ghế khách (một chiều, `Last-Event-ID` khớp `seq`) nhưng 6 portal cần room động hai chiều → một công nghệ cho tất cả đơn giản hơn. Quyết định cuối thuộc [ADR-019](../18-decisions/ADR-019-realtime-websocket-snapshot-delta.md) (Proposed; xem thêm [technology-stack](../13-engineering/technology-stack.md)).
+
+**Điều kiện nâng cấp:** > 1 instance API → adapter pub/sub (`LISTEN/NOTIFY`, hoặc Redis nếu ADR-008 chấp nhận); số kết nối/CPU fan-out vượt một node theo số đo k6 → tách tiến trình WS gateway riêng; tỷ lệ client phải polling dự phòng > ~5 % → xét SSE/long polling cho nhóm đó.
 
 ## 3. Danh mục event theo module
 
@@ -87,7 +121,7 @@ Nguồn: [api-specification](../06-modules/04-booking-engine/api-specification.m
 | Event | Hướng | Room / người nhận | Payload | Ghi chú |
 |---|---|---|---|---|
 | `seat.subscribe` | C → S | — | `{ performanceId, epoch?, lastSeq?, ops?: true }` | Server trả delta bù hoặc `seat.snapshot_required`; `ops: true` chỉ chấp nhận khi role có scope (Organizer/Venue Manager/Operator) → vào room `performance-ops:{id}` |
-| `seat.status_changed` | S → C | `performance:{id}` | `{ performanceId, epoch, fromSeq, toSeq, changes: [{ seq, seatId, status, version }] }` — `status` ∈ `AVAILABLE, HELD, PAYMENT_PENDING, SOLD, BLOCKED, MAINTENANCE, RESERVED, RECOVERY_HOLD` | Gom 100 ms; ≤ 64 KB/message. Client Customer hiển thị theo nhóm: trống / đang giữ (`HELD`, `PAYMENT_PENDING`, `RECOVERY_HOLD`) / đã bán / không mở bán (`BLOCKED`, `MAINTENANCE`, `RESERVED`) |
+| `seat.status_changed` | S → C | `performance:{id}` | `{ performanceId, epoch, fromSeq, toSeq, changes: [{ seq, seatId, status, version }] }` — `status` ∈ `AVAILABLE, HELD, PAYMENT_PENDING, SOLD, BLOCKED, MAINTENANCE, RESERVED, RECOVERY_HOLD` | Gom 100 ms; ≤ 64 KB/message. Ghép với tọa độ layout: WS-10; gộp ở server hay client: WS-11. Client Customer hiển thị theo nhóm: trống / đang giữ (`HELD`, `PAYMENT_PENDING`, `RECOVERY_HOLD`) / đã bán / không mở bán (`BLOCKED`, `MAINTENANCE`, `RESERVED`) |
 | `seat.status_changed` (ops) | S → C | `performance-ops:{id}` | Như trên + `changes[].reason`, `changes[].reservedFor`, `changes[].holdType` | Không có `userId`/PII |
 | `zone.availability_changed` | S → C | `performance:{id}` | `{ performanceId, epoch, seq, zones: [{ zoneInventoryId, available }] }` | Dùng chung chuỗi `seq` với ghế |
 | `seat.snapshot_required` | S → C | `performance:{id}` | `{ performanceId, reason }` — `reason` ∈ `SEQUENCE_TOO_OLD`, `EPOCH_CHANGED` (máy chủ khởi động lại), `INVENTORY_RESYNCED` | Client gọi API-BKG-001 |
@@ -305,7 +339,10 @@ Quy tắc: room công khai chỉ chứa dữ liệu công khai (trạng thái gh
 | WS-07 | Cơ chế subscribe chung | Chỉ MOD-04 định nghĩa `seat.subscribe`; room khác không có message subscribe | Đề xuất message điều khiển chung `room.subscribe { room }` / `room.unsubscribe { room }` có ack — chưa tính vào thống kê |
 | WS-08 | `promotion.status_changed` Deprecated | Khuyến mãi chuyển sang MOD-02 (ADR-014); MOD-02 chưa định nghĩa WS thay thế, PRC chỉ phát số suất Early Bird qua `price.changed` | MOD-02 quyết định có cần WS trạng thái khuyến mãi (flash sale) hay không |
 | WS-09 | Tên WS khác domain event tương ứng | `access.risk_flagged` ↔ `access.risk.flagged`; `fragmentation.alert_raised` ↔ `fragmentation.alert.raised`; `ml.anomaly_detected` ↔ `ml.anomaly.detected`; `report.run_completed` ↔ `report.run.completed` | Chấp nhận (quy ước WS 2 phần); gateway ánh xạ — xem [domain-events DEV-06](domain-events.md#65-đặt-tên-payload-và-khai-báo-chưa-thống-nhất) |
+| WS-10 | Ghép hình học với trạng thái ghế (Phase 3) | Layout API-MAP-016 khóa ghế theo `map_seats.id`/`seatKeys[]`; snapshot API-BKG-001 và delta trả `performance_seats.id` **không kèm** `mapSeatId` → viewer không ghép được trạng thái vào tọa độ. Snapshot dạng mảng object có UUID: 50.000 ghế ước lượng vài MB thô, ~1 MB+ nén (UUID nén kém) × số người vào lúc mở bán | MOD-04 + MOD-03 chốt: snapshot trả `layoutChecksum` + mảng cột **theo thứ tự `seats.ids[]` của layout** (`status[]` mã số nhỏ, `version[]`); ánh xạ `performanceSeatIds[]` theo cùng thứ tự là tài nguyên cache lâu (không đổi trong một lần bind); delta thêm `seatIdx`. Tối thiểu: thêm `mapSeatId` vào snapshot. Chặn implementation viewer |
+| WS-11 | Gộp 8 → 4 nhóm ở đâu (D15) | [design-system §2.2.2](../12-ui-ux/design-system.md#222-chế-độ-khách--4-nhóm-quyết-định-d15) và API-BKG-001: server gửi 8 giá trị (không lý do), **viewer** gộp; [data-flow](../08-system-design/data-flow.md) ghi snapshot khách "chỉ trả 4 nhóm". Gửi 8 giá trị ra room công khai vẫn lộ `RECOVERY_HOLD`/`RESERVED` qua DevTools — trái mục tiêu least privilege của UI-OD-30 | Server gộp cho snapshot khách và room `performance:{id}` (mã nhóm `AVAILABLE`/`ON_HOLD`/`SOLD`/`UNAVAILABLE`); 8 giá trị chỉ ở `?detail=ops` và `performance-ops:{id}`. Cần MOD-04 + PO xác nhận. Xung đột kèm theo: nhóm hiển thị của `RECOVERY_HOLD` đang khác nhau — "đang giữ" ở bảng sự kiện `seat.status_changed` (§ trên) nhưng "không mở bán" ở [design-system §2.2.2](../12-ui-ux/design-system.md#222-chế-độ-khách--4-nhóm-quyết-định-d15) (UI-OD-30, BR-MAP-039); PO cần quyết định cùng lúc với WS-11, chưa chốt ở đây |
+| WS-12 | Polling dự phòng khi WS không dùng được | Chưa định nghĩa | API-BKG-002 mỗi 5 s + jitter, tôn trọng `Retry-After`; chỉ khi WS thất bại 5 lần liên tiếp; thử WS lại mỗi 60 s. 50.000 client cùng polling = 10.000 req/s → chỉ là đường dự phòng, không phải chế độ chính |
 
 ## 6. Liên kết
 
-[api-overview](api-overview.md) · [api-conventions](api-conventions.md) · [authentication](authentication.md) · [authorization](authorization.md) · [domain-events](domain-events.md) · [integration-events](integration-events.md) · [caching-strategy](../08-system-design/caching-strategy.md)
+[frontend-architecture](../12-ui-ux/frontend-architecture.md) · [api-overview](api-overview.md) · [api-conventions](api-conventions.md) · [authentication](authentication.md) · [authorization](authorization.md) · [domain-events](domain-events.md) · [integration-events](integration-events.md) · [caching-strategy](../08-system-design/caching-strategy.md)

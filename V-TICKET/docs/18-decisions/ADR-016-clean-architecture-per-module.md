@@ -2,9 +2,9 @@
 
 | Trường | Giá trị |
 |---|---|
-| Status | Proposed |
+| Status | Accepted |
 | Date | 20/12/2026 |
-| Deciders | Chủ dự án (intern) |
+| Deciders | Chủ dự án (intern); PO duyệt 21/12/2026 cùng nhóm quyết định Sprint 1 ([D-VS-01](../_audit/IMPLEMENTATION-PLANNING-REPORT.md#9-quyết-định-cần-po)) |
 | Nguồn | Yêu cầu của chủ dự án khi dựng `V-TICKET/Backend/src` (20/12/2026) |
 | Modules ảnh hưởng | Toàn bộ backend; đã áp dụng cho MOD-01 (`modules/identity`) |
 | Invariants liên quan | — |
@@ -21,7 +21,7 @@
 | O2 | Chia theo lớp ở gốc `src/{domain,application,infrastructure,presentation}`, mỗi lớp chứa mọi module | Giống template Clean Architecture phổ biến | Một module rải ra 4 nơi; trái quy tắc "mỗi thư mục `modules/<context>/` là một bounded context" (AGENTS.md, ADR-001) |
 | O3 | Giữ `src/modules/<context>/`, bên trong chia 4 lớp `domain/`, `application/`, `infrastructure/`, `presentation/` | Vừa đúng ADR-001, vừa có quy tắc phụ thuộc rõ | Nhiều file hơn O1 |
 
-## Decision (proposed)
+## Decision
 
 Chọn **O3**. Cấu trúc:
 
@@ -61,4 +61,18 @@ Quy tắc phụ thuộc: `presentation → application → domain`; `infrastruct
 |---|---|---|---|
 | Không lớp trong nào import hạ tầng | grep import trong `domain/`, `application/` | 0 vi phạm | 20/12/2026: 0 vi phạm (MOD-01) |
 | Module identity chạy đúng sau tái cấu trúc | Jest + supertest trên PostgreSQL 18.4 | Toàn bộ test đạt | 20/12/2026: 32/32 test đạt, Windows 10, Node 24; sau khi tách repository/router/test theo aggregate: 7 suite, 32/32 đạt 2 lần |
-| Kiểm tra tự động quy tắc phụ thuộc | Lint rule (ví dụ `eslint-plugin-boundaries`) trong CI | CI chặn import sai | Chưa làm |
+| Kiểm tra tự động quy tắc phụ thuộc | Lint rule (ví dụ `eslint-plugin-boundaries`) trong CI | CI chặn import sai | 21/12/2026: ESLint `no-restricted-imports` cho `domain/`, `application/` (chặn express, pg, zod, jsonwebtoken, argon2, lớp ngoài); thử file vi phạm thì lint lỗi. Chưa chạy trên CI |
+
+## Đề xuất điều chỉnh Phase 3 (21/12/2026, chờ duyệt)
+
+> Lần duyệt 21/12/2026 chấp nhận phần Decision ở trên (4 lớp, port theo aggregate). Đề xuất nới quy tắc port dưới đây chưa được chọn; muốn áp dụng thì tạo ADR mới thay một phần ADR này.
+
+Bằng chứng: Identity có 27 file, 1.143 dòng cho 15 route. Mỗi repository port chỉ có một implementation. Test chạy trên PostgreSQL thật và chỉ giả lập Mailer ([solid-principles §4](../13-engineering/solid-principles.md)).
+
+Đề xuất: giữ 4 lớp, nhưng chỉ bắt buộc repository port khi aggregate có invariant cần test bằng fake (BKG, PAY) hoặc khi unit test thật sự cần. Port vẫn bắt buộc cho adapter ngoài: mail, payment provider, clock (nếu không dùng clock DB).
+
+Phương án thay thế:
+- giữ quy tắc chặt như hiện tại;
+- bỏ port, dùng lớp thuần.
+
+Kiểm chứng ranh giới bằng dependency-cruiser hoặc test quét import khi có module thứ hai (TC-GEN-023).
