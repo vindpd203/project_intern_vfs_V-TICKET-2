@@ -46,6 +46,8 @@ erDiagram
 
 ## 2. `ops.jobs`
 
+> Hiện thực (TASK-089d, 21/12/2026): bảng `jobs` ở schema `public` (DB-OPEN-01), migration `0004_jobs.sql`; chưa có `traceparent`, `schedule_id`, `updated_by`. `ops.job_schedules` chưa tạo: lịch khai báo trong code (`JobRunner` option `schedules`).
+
 | Cột | Kiểu | Ràng buộc | Ghi chú |
 |---|---|---|---|
 | `id` | `uuid` | PK | UUIDv7 (đề xuất) |
@@ -72,6 +74,7 @@ erDiagram
 | `(lease_expires_at) WHERE state = 'RUNNING'` | Reaper |
 | `(state, queue, updated_at DESC)` | API-OPS-005 lọc + cursor |
 | `UNIQUE (queue, dedupe_key) WHERE state IN ('QUEUED','RUNNING','FAILED')` | Chống enqueue trùng (BR-OPS-012) |
+| `(queue, dedupe_key) WHERE dedupe_key IS NOT NULL` | Tick cron kiểm slot đã sinh trên mọi trạng thái (migration `0019`) |
 
 **Lifecycle:** `SUCCEEDED`/`CANCELLED` giữ 7 ngày rồi xóa bởi job `ops.prune-jobs`; `DEAD` giữ 30 ngày (đề xuất). Đây là bảng kỹ thuật, không thuộc phạm vi append-only của INV-013.
 

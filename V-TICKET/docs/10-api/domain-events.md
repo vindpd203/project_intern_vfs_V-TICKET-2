@@ -222,13 +222,14 @@ Danh sách chốt ở [spec-v2-mapping](../04-requirements/spec-v2-mapping.md) v
 
 Event phát qua outbox nhưng chỉ phục vụ chính module (cache, audit, thông báo qua MOD-14, MOD-20 replay). Module khác **không** nên subscribe; trường hợp đang bị tiêu thụ liệt kê ở §6.3.
 
-### 5.1. MOD-01 ACC (16 event)
+### 5.1. MOD-01 ACC (18 event)
 
 | Event | Module khác đang tiêu thụ | Publisher ghi consumer |
 |---|---|---|
 | `identity.approval.cancelled` | — | — |
 | `identity.approval.expired` | MAP | — |
 | `identity.approval.step_approved` | — | — |
+| `identity.break_glass.activated` | — | — |
 | `identity.member.reactivated` | — | — |
 | `identity.member.suspended` | — | — |
 | `identity.notification_preferences.updated` | — | — |
@@ -239,6 +240,7 @@ Event phát qua outbox nhưng chỉ phục vụ chính module (cache, audit, th�
 | `identity.role.revoked` | — | — |
 | `identity.role_permission.changed` | — | — |
 | `identity.session.revoked` | — | — |
+| `identity.user.email_changed` | — | — |
 | `identity.user.email_verified` | — | — |
 | `identity.user.unlocked` | — | — |
 | `identity.violation.resolved` | — | — |

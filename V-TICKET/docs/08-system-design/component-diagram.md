@@ -14,9 +14,9 @@ flowchart LR
     subgraph COMPOSE["docker-compose.yml"]
         FE["frontend: nginx, SPA khung Vite, proxy /api/"]
         BE["backend: một process Express 5, chỉ MOD-01 identity"]
-        PG[("postgres 16: 7 bảng identity, schema public")]
+        PG[("postgres 16: 27 bảng (identity + kernel), schema public")]
     end
-    LOG["stdout: ConsoleMailer in email"]
+    LOG["MAIL_SINK_DIR: FileMailSink ghi thư ra file"]
     U -->|"HTTP :8080"| FE
     FE -->|"/api/ proxy_pass"| BE
     BE -->|"pg Pool"| PG
@@ -56,8 +56,8 @@ flowchart LR
 | API process | Express, MOD-01 | ADR-001 | Mọi module Phase 1–2 trong một process | — |
 | Scheduler, outbox relay | Không có | — | In-process, `pg_try_advisory_lock` mỗi job | Job nặng làm tăng p95 API đo được → worker process cùng codebase |
 | Provider thanh toán mô phỏng | Không có | — | Adapter in-process + endpoint callback ký HMAC (ADR-013 Proposed) | Không tách |
-| PostgreSQL | 7 bảng, schema `public` | ADR-002 | Thêm bảng theo module, cùng schema. Riêng `sim`/`lab` tách schema | — |
-| Mail | `ConsoleMailer` | — | Mailpit | — |
+| PostgreSQL | 27 bảng (migration `0001`–`0013`), schema `public` | ADR-002 | Thêm bảng theo module, cùng schema. Riêng `sim`/`lab` tách schema | — |
+| Mail | Outbox + `FileMailSink` (file, log chỉ ghi người nhận đã che) | — | Mailpit | — |
 | Redis, MinIO, OTel stack, Python | Không có | — | Chưa thêm | Theo [architecture-overview §2a](architecture-overview.md) |
 
 ### 0.3. C4 L3 — module Identity (Current Implementation)
@@ -80,7 +80,7 @@ flowchart TB
         PGR["persistence: Pg repositories + PgIdentityUnitOfWork"]
         SEC["security: Argon2PasswordHasher, JwtAccessTokenService ES256"]
     end
-    CM["shared: ConsoleMailer, problem-handler RFC 9457"]
+    CM["shared: mail outbox, FileMailSink, problem-handler RFC 9457"]
     R1 --> SC
     R2 --> SC
     R1 --> UC

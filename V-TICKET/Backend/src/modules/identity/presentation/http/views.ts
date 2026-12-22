@@ -6,6 +6,6 @@ export function loginView({ id, fullName, status, emailVerified }: User) {
 }
 
 /** Hồ sơ GET/PATCH /me. Không bao giờ có hash mật khẩu (BR-ACC-003). */
-export function profileView({ id, email, fullName, status, emailVerified, roles }: User) {
-  return { id, email, fullName, status, emailVerified, roles };
+export function profileView({ id, email, fullName, status, emailVerified, phone, phoneVerified, locale, roles }: User) {
+  return { id, email, fullName, status, emailVerified, phone, phoneVerified, locale, roles };
 }

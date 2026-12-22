@@ -54,7 +54,7 @@ flowchart LR
 | IdP Google (bên ngoài; Phase 1: IdP giả lập sandbox) | OIDC authorization code + PKCE, `email_verified` | Sync (HTTP, timeout) | IdP lỗi/timeout | 502 `ACC_OAUTH_PROVIDER_ERROR`; đăng nhập mật khẩu/SĐT vẫn hoạt động |
 | MOD-08 PAY, MOD-09 TKT, MOD-10 RSL (spec v2) | Điều kiện chặn xóa tài khoản: hoàn tiền/giao dịch đang xử lý, số dư ví, vé chưa diễn ra, listing đang mở | Sync (service interface) | Module không phản hồi | Fail-closed: không cho xóa (503), thử lại sau; ở Phase 1 các module này chưa có dữ liệu → kiểm tra trả rỗng |
 | MOD-16 FAE, MOD-11 AIM (spec v2) | `access.risk.flagged`, `ml.anomaly.detected` (nguồn hồ sơ vi phạm) | Async | Consumer trễ | Idempotent qua `processed_events`; báo cáo tay vẫn dùng được; nguồn tự động có khi MOD-16 (Phase 4), MOD-11 (Phase 5) hoạt động |
-| Module sở hữu đối tượng phê duyệt (spec v2) | `ApprovalSubjectPort` (kiểm tra trạng thái đối tượng, scope, tóm tắt) | Sync in-process | Port lỗi | Không tạo request (422/409), không quyết định (503) |
+| Module sở hữu đối tượng phê duyệt (spec v2) | `ApprovalSubjectPort`: `locate` (chỉ đọc tổ chức sở hữu để ACC kiểm quyền trước) rồi `submit` (kiểm tra trạng thái, khóa, tóm tắt) | Sync in-process | Port lỗi | Không tạo request (422/409), không quyết định (503) |
 
 ## 3. Downstream
 

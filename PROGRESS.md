@@ -1,224 +1,107 @@
 # PROGRESS — V-TICKET 2.0
 
-> Nguồn tổng hợp tiến độ hiện tại. Chỉ ghi nhận theo bằng chứng thực tế.
-> **Hoàn thành tài liệu ≠ hoàn thành chức năng.** Code mới có backend Node.js + Express theo Clean Architecture và phần xác thực của MOD-01.
+> Trạng thái **hiện tại**, chỉ ghi theo bằng chứng (code, test, CI, commit). Lịch sử ở [Worklog.md](Worklog.md).
+> Agent cập nhật: sửa đúng ô đổi trạng thái, ghi ngày; không thêm đoạn văn; việc xong thì bỏ khỏi §2 và ghi một dòng Worklog ([AGENTS.md §6](AGENTS.md#6-documentation-synchronization)).
 
-| Mục | Giá trị |
+## Tóm tắt (cập nhật 22/12/2026)
+
+| Mục | Trạng thái |
 |---|---|
-| Project Status | 🔄 Documentation phase — bộ tài liệu đầu tiên đã tạo, chờ review |
-| Current Phase | Phase 00–03 (Discovery, Product & Market Research, Business Analysis, Requirements Engineering) |
-| Current Focus | Review bộ tài liệu với mentor; chốt các quyết định mở chặn PoC |
-| Last Updated | 20/12/2026 |
-| Current Milestone | Discovery gate (trước M1 — Kiểm chứng) — [milestones.md](V-TICKET/docs/17-planning/milestones.md) |
+| Phase | Phase 5 quy trình — triển khai [lát cắt dọc](V-TICKET/docs/17-planning/sprint-planning.md#3-sprint-theo-lát-cắt-dọc), **Sprint 1–3** (VS-0). Khác "Phase 5 nghiên cứu" của [roadmap](V-TICKET/docs/17-planning/roadmap.md) |
+| Lát cắt dọc | ACC → EVT → MAP tối thiểu → BKG → PAY mô phỏng → TKT + lõi SSA; 70 task, 258 SP, 21 sprint ([backlog §6](V-TICKET/docs/17-planning/product-backlog.md#6-lát-cắt-dọc-phase-1)) |
+| Git | GitHub `main` = `0f494e7`, `docs` = `97bbb94`. Code Sprint 1–3 trên `feature/01-account-identity` tại `e10ad6c` |
+| Code | MOD-01 (75 route, mọi route khai `requirePermission`/`publicRoute`) + kernel Sprint 1–3. Kiểm 22/12/2026 sau review và sửa lỗi: Jest **196/196** (33 suite), ESLint, `tsc`, `npm run build` sạch, PostgreSQL 16 cục bộ; `check.mjs` 0 lỗi; DB dev `vticket` đã migrate tới 0020 |
+| CI | [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290) trên `e10ad6c` (22/12, chạy thủ công) ❌. Backend (193/193, PostgreSQL 16, migration hai lần), frontend và compose-smoke đạt. Gitleaks báo 16 cảnh báo, publish bỏ qua. [Run main 50763170857](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50763170857) đã publish thành công bản `0f494e7`. |
+| Tài liệu | `check.mjs`: 618 Markdown, 0 lỗi; 610 sơ đồ render 0 lỗi. Chờ mentor review |
+| Sẵn sàng | Rà soát 21/12/2026: **CONDITIONAL GO** cho Sprint 2 (≈ 80/100); phát hành **NO GO** ([kết luận audit](V-TICKET/docs/_audit/15-FINAL-READINESS-VERDICT.md)) |
+| Blocker chính | Đã đóng 10/14 task theo phạm vi Sprint 1–3. Còn 031a, 032a, 035a và 110a (§2). Bản sửa MOD-01 và Gitleaks chờ CI trên GitHub. |
 
-## Trạng thái
+## 1. Module
 
-⬜ Not Started · 🔄 In Progress · 🔍 In Review · ✅ Completed · 🚧 Blocked · ⏸️ On Hold
+| Module | Trạng thái | Bằng chứng / còn thiếu |
+|---|---|---|
+| MOD-01 ACC | 🔍 | 28/29 feature có code (MFA hoãn theo PO); chi tiết: bảng dưới. 75 route ([openapi](V-TICKET/docs/10-api/openapi.json)); `requirePermission`, event + audit + mail qua outbox, rate limit in-memory. BR-ACC-024/025 đã sửa cục bộ. |
+| MOD-14 OPS | 🔄 | Sprint 1: migration runner, config Zod, `/health/live|ready`, request id + log JSON, `withTransaction` retry. Sprint 2: event log + outbox + audit append-only, `AuditService` có `correlation_id`, `JobRunner` (advisory lock, `SKIP LOCKED`, lease + reaper). Sprint 3: outbox relay + `processed_events` + consumer registry, chạy trong `main.ts`. `JobRunner` chạy trong `main.ts` với queue `mail.send`/`sms.send` (`FileMailSink`). Chưa có consumer nghiệp vụ |
+| 18 module còn lại | ⬜ | Chỉ có đặc tả trong [06-modules](V-TICKET/docs/06-modules/README.md) |
 
-## 1. Completed Tasks
+⬜ Chưa làm · 🔄 Đang làm · 🔍 Chờ review · ✅ Xong (có bằng chứng) · 🚧 Bị chặn
 
-| Task | Bằng chứng |
-|---|---|
-| ✅ Repository audit (20/12/2026) | 4 file root rỗng; `V-TICKET/Backend`, `V-TICKET/Frontend` rỗng; chưa có commit; tài liệu có sẵn duy nhất: `V-TICKET/docs/mindmap/v-ticket.md` (+ `.xmind`) |
-| ✅ Khung dự án theo repo mẫu (20/12/2026) | `V-TICKET/Backend` (Express 5, `pg`, Zod), `docker-compose.yml`, `.github/workflows/ci.yml`; build thành công, 20 test Jest đạt trên máy. Chưa chạy Docker, chưa chạy CI. Lệch đề xuất NestJS/Prisma → [ADR-015](V-TICKET/docs/18-decisions/ADR-015-backend-express-pg.md) Proposed |
-| ✅ Docker + CI cho db, be, fe (20/12/2026) | `Frontend/Dockerfile` + `nginx.conf`, `Backend/Dockerfile` có healthcheck, `docker-compose.yml` 3 service, `ci.yml` (backend, frontend, compose-smoke, publish GHCR), `dependabot.yml`. Đã chạy `docker compose up --build --wait` trên máy: 3 service healthy, smoke register/login/`/me` qua nginx → PostgreSQL thật đạt. CI chưa chạy trên GitHub (chưa push) |
-| ✅ Backend chuyển sang Clean Architecture (20/12/2026) | `Backend/src/modules/<context>/{domain,application,infrastructure,presentation}` + `shared/` cùng 4 lớp, 12 thư mục bounded context (11 module chỉ có README). Sau đó tách tiếp: repository theo aggregate (user, verification-token, session) + unit of work, router thành `auth.routes`/`me.routes`/`middleware`/`schemas`, `requireUser` export qua `index.ts`, test thành 7 file; xóa 3 thư mục rỗng `controllers/`, `routes/`, `services/`. Grep import: 0 vi phạm quy tắc phụ thuộc; 32/32 test đạt. [ADR-016](V-TICKET/docs/18-decisions/ADR-016-clean-architecture-per-module.md) Proposed |
-| 🔄 MOD-01 xác thực (20/12/2026) | 15 API (API-ACC-001..004, 006..012, 016..018, 049): xác minh email, khóa tạm, refresh xoay vòng + phát hiện dùng lại, 10 phiên, quên/đặt lại/đổi mật khẩu, `If-Match`, JWT ES256 (`sub`, `sid`, `ver`). `tsc` sạch, build OK, 32/32 Jest đạt 2 lần trên PostgreSQL 18.4. Chưa commit, chưa chạy lại Docker/CI. Thiếu MFA, rate limit, outbox — [V-TICKET/README.md](V-TICKET/README.md) mục 8 |
-| ✅ Khởi tạo hệ thống tài liệu (bản nháp 1) | 543 file Markdown mới trong `V-TICKET/docs/`, 4 file root được cập nhật; kiểm tra script: 0 mã trùng, 0 tham chiếu chưa định nghĩa, 0 link nội bộ hỏng, 0 file rỗng |
+### MOD-01 ACC — đã làm / chưa làm (đối chiếu code 22/12/2026)
+
+Đã kiểm tra `e10ad6c` trên [backend CI](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290/job/157317106321). 72/81 API của [api-specification](V-TICKET/docs/06-modules/01-account-identity/api-specification.md) (còn lại: MFA 005/013/014/015 hoãn theo PO, avatar 050/051 chờ MOD-14, 025/034/035 Deprecated); TC-ACC-049 còn thiếu cặp khóa và thu hồi đồng thời. Rate limit in-memory sau port `RateLimiter` (người dùng chọn, chưa Redis); mail/SMS mô phỏng qua bảng `jobs`. ADR-011 Accepted 21/12/2026.
+
+| Feature | Trạng thái | Chưa làm / shortcut |
+|---|---|---|
+| 001–007 xác thực, mật khẩu, refresh | 🔍 | Lỗi validation vẫn 400 `GEN_VALIDATION_FAILED`; chưa event `identity.session.revoked` |
+| 008 MFA (TOTP) | ⬜ | PO quyết định chưa làm (21/12/2026); API-ACC-039 `mfa` chưa có tác dụng, chuyển quyền tổ chức chưa kiểm 2FA |
+| 009 Phiên (giới hạn theo role, DENY_NEW + SESSION_RESCUE), 010 Thiết bị | 🔍 | — |
+| 011 Hồ sơ (SĐT, locale, đổi email qua `pending_email`) | 🔍 | Avatar API-ACC-050/051 chờ lưu trữ MOD-14 |
+| 012 Tổ chức, 013 Thành viên, 024 Chuyển quyền sở hữu | 🔍 | — |
+| 014 Phân quyền (+ break-glass, API-ACC-031) | 🔍 | Kế thừa scope tổ chức → venue/sự kiện (cần bảng EVT/VEN); break-glass chưa gắn cờ vào từng audit |
+| 015 Khóa/mở khóa (+ buộc đặt lại mật khẩu, tìm user), 021 Tự khóa/xóa (+ gửi lại link) | 🔍 | Ràng buộc xóa từ MOD-08/09/10 còn stub |
+| 016, 022 Lịch sử; 018 OTP; 023 Cảnh báo | 🔍 | Chưa GeoIP |
+| 017 Google (+ `returnUrl`) | 🔍 | Chưa thử IdP thật |
+| 019 Sở thích, 020 Thông báo | 🔍 | Tỉnh/venue chưa đối chiếu danh mục MOD-02 |
+| 025 Role-permission, 026 Lịch sử quyền, 027 Vi phạm | 🔍 | Tín hiệu FAE/AIM gán loại OTHER; WARN mới gửi email |
+| 028 Engine phê duyệt (hai cấp, SOD, API-ACC-074 + `ApprovalSubjectPort`, policy 079/080), 029 Hộp phê duyệt (`pendingCount`) | 🔍 | Chưa module thật đăng ký `ApprovalSubjectPort`; chưa mã hóa đủ SOD-01..07; TC-ACC-102/104 (consumer phía module sở hữu) chưa làm |
+
+Job `identity.maintenance` mỗi phút: hết hạn phê duyệt, chuyển quyền sở hữu, kết thúc break-glass.
+
+### Task đã đóng theo phạm vi [backlog §6](V-TICKET/docs/17-planning/product-backlog.md#63-task)
+
+Bằng chứng ngày 22/12/2026 tại `e10ad6c`, [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290). Trạng thái dưới đây áp dụng cho từng task, các feature liên quan vẫn giữ phạm vi còn thiếu.
+
+| Sprint | Task ✅ | Bằng chứng |
+|---|---|---|
+| 1 | TASK-030a, 089a, 089b, 089c | Jest `config-and-logger`, `health`, `transaction` (deadlock thật), Compose kiểm tra mất DB và SIGTERM |
+| 2 | TASK-033a, 034, 089d, 036a | Jest `event-log`, `audit`, `jobs`, `authorization` kiểm tra append-only, correlation ID, khóa job, dừng êm, quyền và OpenAPI |
+| 3 | TASK-033b, 036b | Jest `outbox-relay` T2/T5 mô phỏng gián đoạn và giao trùng, `authorization` T3b chéo tổ chức và TC-ACC-055 |
 
 ## 2. In Progress Tasks
 
-| Task | Trạng thái | Ghi chú |
+| Việc | Trạng thái | Ghi chú |
 |---|---|---|
-| Review tài liệu Phase 00–03 | 🔍 In Review | Chưa có review của mentor. Tài liệu là **đề xuất**, chưa được phê duyệt |
+| Sprint 1 · TASK-031a | 🔄 | Migration chạy hai lần trên DB rỗng, lần hai không áp thêm. Compose vẫn dùng chủ DB, chưa tách role migrator riêng. |
+| Sprint 1 · TASK-032a | 🔍 | Gitleaks v8.30.1 quét lại bằng Docker cục bộ, 0 cảnh báo sau khi đối chiếu 16 fingerprint cụ thể. Chờ CI GitHub cho bản sửa, kiểm tra migration trên PR và publish trên main. |
+| Sprint 3 · TASK-035a | 🔍 | Auth, event và audit đã có test. TC-ACC-011 còn Planned, chờ API giữ ghế BKG để xác nhận 403 khi email chưa xác thực. |
+| Sprint 3 · TASK-110a | ⬜ | Kế hoạch có FeeQuote theo BR-PAY-019, chưa tìm thấy triển khai hoặc test. |
+| MOD-01 | 🔍 | Đã sửa BR-ACC-024/025 và chạy test hồi quy cục bộ ngày 22/12. MFA hoãn, kế thừa scope, avatar và ràng buộc xóa chờ module liên quan. |
+| Phase 3 thiết kế, Phase 4 kế hoạch | 🔍 | [Phase 3](V-TICKET/docs/_audit/TECHNICAL-READINESS-REPORT.md) 59 → 78,5; [Phase 4](V-TICKET/docs/_audit/IMPLEMENTATION-PLANNING-REPORT.md); velocity chưa đo |
+| Remediation các audit | 🔍 | Phần tài liệu đã áp dụng ([tracker audit 1](V-TICKET/docs/_audit/REMEDIATION-TRACKER.md)); còn nhóm REVIEW-P1 (§3) |
 
-## 3. Pending Tasks (ưu tiên)
+## 3. Blockers và quyết định chờ (trước đây §14 "Pending Decisions")
 
-| Task | Trạng thái | Liên kết |
+| ID | Cần quyết định | Chặn |
 |---|---|---|
-| Chốt quyết định mở chặn PoC (mục 9) | ⬜ | [17-planning/dependencies.md](V-TICKET/docs/17-planning/dependencies.md) |
-| PoC-01 concurrency giữ ghế, PoC-02 idempotency | ⬜ | TASK-010, TASK-011 trong [product-backlog.md](V-TICKET/docs/17-planning/product-backlog.md) |
-| PoC-03 render 50k ghế (Canvas 2D) | ⬜ | TASK-012 |
-| PoC-04/05 allocation, PoC-07 simulator tất định | ⬜ | TASK-013, 014, 016 |
-| Render thử toàn bộ Mermaid, import thử mindmap vào XMind | ⬜ | Chưa thực hiện |
+| PoC-01 | Số đo quyết định ADR-012 (cơ chế giữ ghế), ADR-008 (Redis), ADR-009 (vị trí thư viện allocation); gate B (outbox lag) | Sprint 4–5, BKG |
+| REVIEW-P1 | **Trước Sprint 4:** gate B chưa đo được, harness C01, bảng C→TC, điều kiện NFR-003. **Trước Sprint 11:** WF13 vs ADR-017, guard sweeper, mốc BR-PAY-009, QR vs ADR-021, giới hạn vé/đơn và TTL hold lệch BKG/EVT, BKG không nghe `payment.payment.cancelled`, SSA `scoringVersion`, TC-ACC-011 | Sprint 4, 11–16 |
+| ADR-013, 017, 018, D-VS-* | HMAC webhook; hold khi thanh toán lỗi; worker; quyết định lát cắt còn lại | [Phase 4 §7](V-TICKET/docs/_audit/IMPLEMENTATION-PLANNING-REPORT.md#7-mâu-thuẫn-phát-hiện) |
+| DM-OPEN-01, 03, 04 | Thu hồi/cấp lại vé khi đổi ghế; STAFF/ACCOUNTANT vào MVP; lát cắt PRC/FRG | BKG, MVP |
+| POL, OD-REM-01, 03..09 | Grace thanh toán, `refund_returns_inventory`, ngưỡng duyệt hoàn, vé đứng, RTO demo… | [OPEN-DECISIONS](V-TICKET/docs/_audit/OPEN-DECISIONS.md) |
+| DR-STORE, CI-DOCS-GATE, PRC-LOCK-ERR | Kho backup ngoài host; job `docs` có chặn `publish`; mã lỗi khóa giá | [backup §8](V-TICKET/docs/16-devops/backup-recovery.md#8-quyết-định-còn-mở), [ci-cd §0](V-TICKET/docs/16-devops/ci-cd.md#0-job-hiện-có-và-tác-động-khi-fail) |
+| WS-10/11, QR-OD-1, ROLE-OPEN, UI-OD, AUTHZ-02 | WebSocket, định dạng QR, phân quyền còn mở, route UI, gộp mã `*_FORBIDDEN` | [websocket-events](V-TICKET/docs/10-api/websocket-events.md), [permission-matrix](V-TICKET/docs/05-roles-permissions/permission-matrix.md) |
+| LEGAL, D-003..005 | Luật BVDLCN 2025 / NĐ 13/2023 cần chuyên gia; nội dung D-003..005 của mindmap gốc | — |
 
-## 4. Blocked Tasks
+Quyết định riêng từng module: README module (OD-…).
 
-| Task | Bị chặn bởi |
+## 4. Bước tiếp theo
+
+- [x] `APP_DB_PASSWORD` trong `V-TICKET/.env` (21/12/2026); DB dev `vticket` tạo lại và migrate, bản cũ giữ ở `vticket_prototype_20261221`
+- [x] Commit Sprint 1–3 tại `e10ad6c` và chạy CI thủ công ngày 22/12/2026.
+- [x] Sửa BR-ACC-024/025 và kiểm tra Gitleaks cục bộ.
+- [ ] Xác nhận lại trên GitHub Actions và hoàn tất các task còn mở ở §2.
+- [x] PO duyệt gate A + DB-OPEN-01 + CORR-ID-01 (21/12/2026) → Sprint 2 code xong cục bộ
+- [x] Sprint 3: phần ACC và outbox có code cục bộ (21/12/2026)
+- [ ] Sprint 4 theo [sprint-planning](V-TICKET/docs/17-planning/sprint-planning.md); trước Sprint 4 còn REVIEW-P1 (§3)
+- [ ] Trong lúc chờ: TASK-012 (PoC-03), 013a, 029, 061a — không phụ thuộc quyết định
+- [ ] Mentor review từ [docs/README.md](V-TICKET/docs/README.md), [domain-model](V-TICKET/docs/08-system-design/domain-model.md), [mvp-scope](V-TICKET/docs/17-planning/mvp-scope.md)
+- [ ] Đo velocity cuối Sprint 3, lập lại lịch (ước lượng hiện tại ≈ 43 tuần)
+
+## 5. Nợ kỹ thuật đã biết
+
+| Loại | Nợ |
 |---|---|
-| Phase 09 Project Initialization | ADR-009 (vị trí thư viện allocation), ADR-008 (Redis) — cần PoC-01 |
-| Chốt ADR-012 (cơ chế giữ ghế) | PoC-01 |
-
-## 5. Next Actions
-
-1. Review bộ tài liệu với mentor, bắt đầu từ [docs/README.md](V-TICKET/docs/README.md), [domain-model.md](V-TICKET/docs/08-system-design/domain-model.md), [mvp-scope.md](V-TICKET/docs/17-planning/mvp-scope.md).
-2. Quyết định phạm vi MVP vì RISK-001: ước lượng MVP ≈ 321 SP ≈ 54 tuần cho 1 intern ([risk-management.md](V-TICKET/docs/17-planning/risk-management.md)).
-3. Chốt DM-OPEN-03 (đưa role STAFF/ACCOUNTANT vào MVP).
-4. Bắt đầu Phase 04 với PoC-01 và PoC-02.
-
-## 6. Theo dõi tiến độ tài liệu
-
-"Completed" = số file đã viết có nội dung; **chưa có file nào được review/phê duyệt**, nên không nhóm nào ở trạng thái ✅.
-
-| Document Group | Status | Completed | Remaining | Notes |
-|---|---|---|---|---|
-| Root (README.MD, AGENTS.md, PROGRESS.md, Worklog.md) | 🔍 In Review | 4/4 | 0 | Giữ tên `README.MD` hiện có |
-| docs/README.md | 🔍 In Review | 1/1 | 0 | Mục lục + quy ước mã định danh |
-| 01-overview | 🔍 In Review | 6/6 | 0 | Glossary 97 thuật ngữ |
-| 02-product-research | 🔍 In Review | 6/6 | 0 | Nguồn thực tế, truy cập 20/12/2026; một số trang chặn truy cập tự động — đã ghi chú |
-| 03-business-analysis | 🔍 In Review | 7/7 | 0 | BRQ-001..032, BR-GEN-001..017, INV-001..015 |
-| 04-requirements | 🔍 In Review | 9/9 | 0 | 275 FR, 44 NFR, RTM 275 dòng |
-| 05-roles-permissions | 🔍 In Review | 16/16 | 0 | 330 PERM; mâu thuẫn MT-01..11 đã xử lý |
-| 06-modules | 🔍 In Review | 377/377 | 0 | 4 file tổng + 20 module (11 module × 20 file, 9 module × 17 file) |
-| 07-workflows | 🔍 In Review | 15/15 | 0 | 46 workflow WF-GEN |
-| 08-system-design | 🔍 In Review | 12/12 | 0 | Domain model có §7 bổ sung + DM-OPEN-01..04 |
-| 09-database | 🔍 In Review | 10/10 | 0 | 115 bảng, 14 ERD |
-| 10-api | 🔍 In Review | 8/8 | 0 | 557 mã lỗi, 48 WebSocket event, 172 domain event |
-| 11-algorithms | 🔍 In Review | 12/12 | 0 | Không có kết quả đo ("Chưa đo") |
-| 12-ui-ux | 🔍 In Review | 11/11 | 0 | 197 màn hình; còn soft route collision ghi là UI-OD |
-| 13-engineering | 🔍 In Review | 7/7 | 0 | |
-| 14-testing | 🔍 In Review | 8/8 | 0 | |
-| 15-security | 🔍 In Review | 6/6 | 0 | SEC-001..035; pháp lý cần chuyên gia xác nhận |
-| 16-devops | 🔍 In Review | 7/7 | 0 | |
-| 17-planning | 🔍 In Review | 8/8 | 0 | 24 phase, TASK-001..086, RISK-001..022 |
-| 18-decisions | 🔍 In Review | 12/12 | 0 | ADR-001, 002, 006 Accepted (từ mindmap); 007–013 Proposed; 003–005 để trống có chủ đích |
-| 19-mindmap (`mindmap/`) | 🔍 In Review | 5/5 mới + 1 gốc | 0 | Chưa thử import vào XMind |
-
-## 7. Theo dõi tiến độ module
-
-Docs = bộ tài liệu module đã viết (chờ review). Analysis/UI-UX/Database/API ở đây là **mức đặc tả**, không phải thiết kế chi tiết đã chốt. Development/Testing: chưa bắt đầu.
-
-| Module | Analysis | Docs | UI/UX | Database | API | Development | Testing |
-|---|---|---|---|---|---|---|---|
-| MOD-01 ACC | 🔍 | 🔍 17 file | 🔍 17 SCR | 🔍 | 🔍 43 API | ⬜ | ⬜ (63 TC dự kiến) |
-| MOD-02 EVT | 🔍 | 🔍 17 file | 🔍 15 SCR | 🔍 | 🔍 41 API | ⬜ | ⬜ (70 TC) |
-| MOD-03 MAP | 🔍 | 🔍 20 file | 🔍 11 SCR | 🔍 | 🔍 20 API | ⬜ | ⬜ (62 TC) |
-| MOD-04 BKG | 🔍 | 🔍 17 file | 🔍 8 SCR | 🔍 | 🔍 22 API | ⬜ | ⬜ (61 TC) |
-| MOD-05 WRM | 🔍 | 🔍 20 file | 🔍 6 SCR | 🔍 | 🔍 15 API | ⬜ | ⬜ (49 TC) |
-| MOD-06 SSA | 🔍 | 🔍 20 file | 🔍 7 SCR | 🔍 | 🔍 11 API | ⬜ | ⬜ (65 TC) |
-| MOD-15 GSO | 🔍 | 🔍 20 file | 🔍 8 SCR | 🔍 | 🔍 20 API | ⬜ | ⬜ (61 TC) |
-| MOD-16 FAE | 🔍 | 🔍 20 file | 🔍 9 SCR | 🔍 | 🔍 23 API | ⬜ | ⬜ (49 TC) |
-| MOD-07 PRC | 🔍 | 🔍 20 file | 🔍 11 SCR | 🔍 | 🔍 25 API | ⬜ | ⬜ (53 TC) |
-| MOD-08 PAY | 🔍 | 🔍 17 file | 🔍 15 SCR | 🔍 | 🔍 35 API | ⬜ | ⬜ (62 TC) |
-| MOD-09 TKT | 🔍 | 🔍 17 file | 🔍 12 SCR | 🔍 | 🔍 24 API | ⬜ | ⬜ (59 TC) |
-| MOD-10 RSL | 🔍 | 🔍 17 file | 🔍 12 SCR | 🔍 | 🔍 25 API | ⬜ | ⬜ (55 TC) |
-| MOD-11 AIM | 🔍 | 🔍 20 file | 🔍 12 SCR | 🔍 | 🔍 24 API | ⬜ | ⬜ (56 TC) |
-| MOD-17 FRG | 🔍 | 🔍 20 file | 🔍 7 SCR | 🔍 | 🔍 14 API | ⬜ | ⬜ (49 TC) |
-| MOD-18 REC | 🔍 | 🔍 20 file | 🔍 7 SCR | 🔍 | 🔍 18 API | ⬜ | ⬜ (52 TC) |
-| MOD-19 TWN | 🔍 | 🔍 20 file | 🔍 8 SCR | 🔍 | 🔍 22 API | ⬜ | ⬜ (60 TC) |
-| MOD-12 RCV | 🔍 | 🔍 20 file | 🔍 10 SCR | 🔍 | 🔍 25 API | ⬜ | ⬜ (60 TC) |
-| MOD-20 TTM | 🔍 | 🔍 17 file | 🔍 9 SCR | 🔍 | 🔍 23 API | ⬜ | ⬜ (53 TC) |
-| MOD-13 LAB | 🔍 | 🔍 17 file | 🔍 10 SCR | 🔍 | 🔍 21 API | ⬜ | ⬜ (49 TC) |
-| MOD-14 OPS | 🔍 | 🔍 17 file | 🔍 3 SCR | 🔍 | 🔍 8 API | ⬜ | ⬜ (37 TC) |
-
-## 8. Theo dõi tiến độ role
-
-| Role | Defined | Permissions | Use Cases | Screens | Reviewed |
-|---|---|---|---|---|---|
-| ROLE-01 Guest | ✅ file role | 19 không-Deny | 16 UC | 19 SCR | ⬜ |
-| ROLE-02 Customer | ✅ | 75 | 58 | 46 | ⬜ |
-| ROLE-03 Organizer | ✅ | 154 | 89 | 84 | ⬜ |
-| ROLE-04 Venue Manager | ✅ | 62 | 25 | 41 | ⬜ |
-| ROLE-05 Staff | ✅ | 33 | 9 | 15 | ⬜ |
-| ROLE-06 Accountant | ✅ | 85 | 32 | 48 | ⬜ |
-| ROLE-07 Operator | ✅ | 165 | 88 | 87 | ⬜ |
-| ROLE-08 Analyst | ✅ | 95 | 43 | 59 | ⬜ |
-| ROLE-09 Admin | ✅ | 108 | 32 | 64 | ⬜ |
-| ROLE-10 Super Admin | ✅ | 146 | 31 | 66 | ⬜ |
-
-"Defined ✅" = đã có file đặc tả 16 mục; "Reviewed ⬜" = chưa ai review.
-
-## 9. Development Roadmap
-
-| Phase | Tên | Trạng thái |
-|---|---|---|
-| 00 | Project Discovery | 🔄 (tài liệu xong, chờ review) |
-| 01 | Product & Market Research | 🔄 |
-| 02 | Business Analysis | 🔄 |
-| 03 | Requirements Engineering | 🔄 |
-| 04 | Algorithm Research & Proof of Concept | ⬜ |
-| 05 | System Design | ⬜ (đã có đặc tả sơ bộ trong 08-system-design) |
-| 06 | Database Design | ⬜ (đã có đặc tả sơ bộ trong 09-database) |
-| 07 | API Design | ⬜ (đã có đặc tả sơ bộ trong 10-api) |
-| 08 | UI/UX Design | ⬜ (đã có screen inventory; chưa wireframe) |
-| 09 | Project Initialization | 🚧 chờ ADR-008/009 |
-| 10 | Core Management | ⬜ |
-| 11 | Seat Map Engine | ⬜ |
-| 12 | Real-time Booking | ⬜ |
-| 13 | Waiting Room | ⬜ |
-| 14 | Smart Seat Allocation | ⬜ |
-| 15 | Global Seat Optimization | ⬜ |
-| 16 | Payment & Ticket | ⬜ |
-| 17 | Adaptive Recovery | ⬜ |
-| 18 | Event Simulation | ⬜ |
-| 19 | Advanced Features | ⬜ |
-| 20 | Testing & Performance | ⬜ |
-| 21 | Security & Reliability | ⬜ |
-| 22 | Deployment & Monitoring | ⬜ |
-| 23 | Final Evaluation & Documentation | ⬜ |
-
-Chi tiết: [roadmap.md](V-TICKET/docs/17-planning/roadmap.md).
-
-## 10. MVP Scope
-
-MVP theo nhãn của mindmap: MOD-01 (cơ bản), 02, 03 (rút gọn), 04, 05 (nhẹ), 06, 07, 10 (mô phỏng), 11 (cơ bản), 16 (lõi), 17 (1 kịch bản: `SECTION_CLOSURE` — đóng khu vực ghế trước giờ diễn). MOD-13/20 xuyên suốt. P1: MOD-16, 09, 15, 18. P2: MOD-10, 13, 14. Có 171 feature MVP, 64 P1, 40 P2 (theo [functional-requirements.md](V-TICKET/docs/04-requirements/functional-requirements.md)). Đề xuất lát cắt MVP tối thiểu cho PRC (bảng giá tĩnh + khóa giá) và FRG (hàm tính ghế lẻ) — DM-OPEN-04. Chi tiết: [mvp-scope.md](V-TICKET/docs/17-planning/mvp-scope.md).
-
-## 11. Product Backlog, Priority, Dependencies
-
-- Backlog: TASK-001..086 (MoSCoW: 71 Must, 9 Should, 4 Could, 2 Won't; 408 SP **ước lượng**) — [product-backlog.md](V-TICKET/docs/17-planning/product-backlog.md).
-- Critical path (kế hoạch): Phase 00–03 → PoC (01, 02, 03, 04, 05, 07) → Phase 05–09 → Phase 10–12 (Core, Seat Map, Booking) → Phase 14–15 → PoC-06 → Phase 17 (Recovery) → Phase 20–23 — [dependencies.md](V-TICKET/docs/17-planning/dependencies.md).
-
-## 12. Risks (cao nhất)
-
-| Risk | Mô tả | Mức |
-|---|---|---|
-| RISK-001 | Phạm vi quá lớn (MVP ≈ 321 SP ≈ 54 tuần cho 1 intern) | High |
-| RISK-002 | Bán trùng ghế khi tranh chấp cao | High |
-| RISK-003 | Thanh toán trùng / sát hạn hold | High |
-| RISK-005 | Thuật toán tối ưu quá thời gian | High |
-| RISK-007 | Benchmark chỉ trên một máy | High |
-
-Đầy đủ: [risk-management.md](V-TICKET/docs/17-planning/risk-management.md).
-
-## 13. Technical Debt
-
-Nợ trong code (MOD-01, 20/12/2026):
-
-- Chưa có rate limit theo IP/phiên (BR-ACC-029), chờ quyết định Redis (PoC-01).
-- Email gửi trực tiếp sau commit, chưa qua Transactional Outbox (ADR-007); mailer chỉ in ra console.
-- `db/schema.sql` chỉ `CREATE TABLE IF NOT EXISTS`, chưa có công cụ migration; database Docker tạo bằng schema cũ phải `docker compose down -v`.
-- Chưa có lint rule tự động chặn import sai lớp (ADR-016).
-
-Nợ tài liệu đã biết:
-
-- Mermaid chưa được render thử; anchor tiếng Việt chỉ kiểm bằng script.
-- Một số file module viết trước khi domain model được bổ sung (§7). Domain model ghi rõ phần cần đồng bộ khi triển khai: TWN/LAB `CREATED → CANCELLED`, các chuyển trạng thái Incident của RCV.
-- 11 mã lỗi có HTTP status suy luận vì nguồn không ghi ([error-codes.md](V-TICKET/docs/10-api/error-codes.md)).
-- Chưa test case nào trích trực tiếp NFR/SEC; RTM ánh xạ thủ công (20/44 NFR và 5/35 SEC có TC liên quan).
-- 18 domain event canonical chưa có consumer (dành cho audit/TTM/analytics).
-- Mindmap chưa thử import vào XMind.
-
-## 14. Pending Decisions
-
-| ID | Quyết định | Chặn |
-|---|---|---|
-| ADR-008 | Có dùng Redis không (hold cache, queue, fan-out WebSocket, job queue pg-boss vs BullMQ) | Phase 09, WRM |
-| ADR-009 | Vị trí thư viện allocation (`V-TICKET/packages/allocation` theo mindmap vs `Backend/libs/allocation`) | Phase 09 |
-| ADR-012 | Cơ chế giữ ghế: conditional UPDATE vs SELECT FOR UPDATE vs Redis lock | PoC-01 |
-| DM-OPEN-01 | INV-002: outbox + đối soát hay gọi port BKG trong cùng transaction | Booking/Ticket |
-| DM-OPEN-02 | Thứ tự thu hồi vé (refund APPROVED) và trả ghế (refund SUCCEEDED) | Refund |
-| DM-OPEN-03 | Đưa STAFF, ACCOUNTANT vào MVP; tạo 2 Super Admin bằng seed (SOD-04) | MVP scope |
-| DM-OPEN-04 | Lát cắt MVP của PRC/FRG | MVP scope |
-| POL | `payment.grace_seconds` = 120?; `refund_returns_inventory` mặc định; ngưỡng duyệt hoàn tiền; thời hạn phản hồi recovery offer | Booking, Payment, Recovery |
-| NOTIF | Chưa có module sở hữu Notification (đề xuất: capability của MOD-14) | Recovery, ACC |
-| AUTHZ-02 | Gộp các mã `*_FORBIDDEN` của module thành `GEN_FORBIDDEN`? | API |
-| ROLE-OPEN-01..06 | Các điểm phân quyền còn mở (đọc audit theo tổ chức, …) | [permission-matrix.md](V-TICKET/docs/05-roles-permissions/permission-matrix.md) |
-| UI-OD | Slug vs UUID trên route, org trong URL, Staff PWA riêng, thư viện UI | [screen-inventory.md](V-TICKET/docs/12-ui-ux/screen-inventory.md) |
-| LEGAL | Luật Bảo vệ dữ liệu cá nhân 2025 và Nghị định 13/2023 — cần chuyên gia xác nhận | Security |
-| D-003..005 | Nội dung các quyết định D-003..D-005 trong mindmap (ADR-003..005 để trống) | — |
-
-Mỗi module còn danh sách quyết định mở riêng trong README của module (OD-…).
-
-## 15. Definition of Done
-
-Theo [AGENTS.md §7](AGENTS.md) và [definition-of-done.md](V-TICKET/docs/17-planning/definition-of-done.md). Tài liệu chỉ chuyển ✅ khi đã được review; chức năng chỉ chuyển ✅ khi có code, test chạy đạt và bằng chứng.
+| Bảo mật | `ci.yml` in `docker compose logs` không lọc khi lỗi; `JWT_PRIVATE_KEY` optional ở mọi môi trường; chưa có Trivy, SAST; payload job `mail.send` giữ token tới khi dọn job; Google OIDC chưa thử với IdP thật; `OTP_SECRET` không đặt thì API dùng khóa tạm (OTP mất hiệu lực khi khởi động lại) |
+| Code | SOD-01..07 chưa mã hóa đủ (đã có: tự duyệt, trùng người duyệt, SOD-03, two-person SOD-04); API-ACC-074 lặp đồng thời cùng key có thể lỗi thay vì trả lại body; rate limit in-memory (một instance, mất khi khởi động lại; chuyển Redis khi chạy nhiều instance); migration `0001` baseline `IF NOT EXISTS`; chưa tách role migrator; access token phát trước khi thêm `iss`/`aud` bị từ chối (đăng nhập lại) |
+| Kiểm chứng | Chưa chạy C01, oracle, drill PITR, k6 — chưa có số liệu benchmark; 46 mã TC MOD-01 có trong tên test Jest |
+| Tài liệu | ≈ 118 chỗ còn nhắc Testcontainers (hiện hành: PostgreSQL service container, D-VS-12); 11 mã lỗi có HTTP status suy luận; ngưỡng NFR-003 là đề xuất |

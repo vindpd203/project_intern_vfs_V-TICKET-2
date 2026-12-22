@@ -1,6 +1,6 @@
 import type { UserStatus } from '../../domain/user';
 
-export type TokenPurpose = 'EMAIL_VERIFY' | 'PASSWORD_RESET';
+export type TokenPurpose = 'EMAIL_VERIFY' | 'PASSWORD_RESET' | 'EMAIL_CHANGE' | 'ACCOUNT_REACTIVATE';
 
 export interface OpenToken {
   id: string;

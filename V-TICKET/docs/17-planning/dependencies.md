@@ -196,7 +196,7 @@ Một bảng duy nhất cho ADR-007, ADR-018 và phần còn lại của ADR-020
 | A. Thiết kế: ADR-007 (outbox + event log), ADR-018 (job và relay trong process API), phần còn lại của ADR-020 | PO (chủ dự án), mentor review | Trước khi bắt đầu Sprint 2 | Chưa duyệt → không kéo TASK-033a, 089d, 036a vào Sprint 2; dev không tự chốt thiết kế relay. Sprint 1 không bị chặn (chỉ dùng phần transaction của ADR-020 đã duyệt) |
 | B. Lag: Evidence PoC-01 (TASK-010a, báo cáo TASK-018a) về outbox lag p50/p95 và p95 API khi sweeper chạy | PO chốt ngưỡng chấp nhận (ADR-007 §Validation; mức cảnh báo đề xuất ở TC-OPS-035), sau đó chuyển ADR-007 và ADR-018 sang Accepted hoặc Rejected | Sprint 5, sau báo cáo PoC-01, trước Sprint 11 | Lag hoặc p95 API vượt ngưỡng → ADR giữ Proposed; không kéo TASK-046a, 049a vào sprint cho đến khi đổi phương án (ADR-018 O2) hoặc PO chấp nhận ngưỡng mới. Hai gate chỉ ghi nhận **Accepted** khi có Evidence kèm cấu hình máy, không ghi theo ước đoán |
 
-**Trạng thái gate A (21/12/2026): chưa duyệt.** Khi duyệt, ghi ngày, người duyệt và các quyết định đi kèm (DB-OPEN-01 schema, CORR-ID-01, seed quyền, ADR-011) vào dòng này; [sprint-planning §5](sprint-planning.md#5-quy-tắc-lập-sprint) chỉ cho kéo TASK-033a, 089d, 036a sau khi dòng này có ngày duyệt.
+**Trạng thái gate A: đã duyệt 21/12/2026 (PO).** Duyệt thiết kế ADR-007, ADR-018 và phần còn lại của ADR-020 như tài liệu; các ADR vẫn Proposed chờ gate B. Quyết định kèm: DB-OPEN-01 = bảng nền tảng ở schema `public` ([database-overview](../09-database/database-overview.md)); CORR-ID-01 = `X-Request-Id` không phải UUID thì sinh UUID mới làm `correlation_id`. Sprint 2 được kéo TASK-033a, 034, 089d, 036a.
 
 PoC-02 đã gộp vào TASK-088a (idempotency, Sprint 4); outbox lag **không** đo ở PoC-02.
 

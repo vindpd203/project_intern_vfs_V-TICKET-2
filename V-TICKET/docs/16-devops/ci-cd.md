@@ -1,25 +1,24 @@
 # CI/CD — V-TICKET 2.0
 
 > Pipeline GitHub Actions (FEAT-OPS-003). §1 (bảng workflow), §2 (stage) và §3–§5 là **thiết kế đích**; trạng thái thật nằm ở §0 bên dưới.
-> **Trạng thái thật (đối chiếu `.github/workflows/ci.yml`, 21/12/2026):** trigger `push` (nhánh `main`), `pull_request`, `workflow_dispatch`; có 6 job `docs`, `backend`, `frontend`, `compose-smoke`, `secrets` (gitleaks), `publish`. Chưa có: e2e Playwright, k6, SAST, scan dependency và image (Trivy), CD, `alert-rules`. Run duy nhất đã ghi nhận: `50649856347` tại commit `a73d047` (backend, frontend, compose-smoke đạt; publish frontend bị GHCR từ chối). **Các thay đổi Sprint 1 (21/12/2026) chưa được kiểm chứng trên CI:** ESLint backend, migration trên DB rỗng hai lần, chặn sửa migration đã merge, smoke mới (không in token, kiểm health/mất DB/SIGTERM), job `secrets`, job `docs`, nhãn `org.opencontainers.image.source`. Dependabot đã bỏ.
+> **Trạng thái thật (đối chiếu `.github/workflows/ci.yml`, 22/12/2026):** trigger `push` (nhánh `main`), `pull_request`, `workflow_dispatch`; có 5 job `backend`, `frontend`, `compose-smoke`, `secrets` (gitleaks), `publish`. Chưa có: e2e Playwright, k6, SAST, scan dependency và image (Trivy), CD, `alert-rules`. [Run main 50763170857](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50763170857) publish thành công tại `0f494e7`. [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290) (workflow_dispatch, `e10ad6c`) đạt backend (193/193, migration hai lần), frontend và compose-smoke. Job `secrets` thất bại với 16 cảnh báo Gitleaks. Kiểm tra migration đã merge chỉ chạy trên PR, publish chỉ chạy khi push lên main. Dependabot đã bỏ. Job `docs` đã bỏ vì `scripts/` không được track (gitignore); kiểm tra tài liệu chỉ chạy trên máy.
 > Mindmap gốc đặt "khởi tạo repo + CI" vào giai đoạn Kiểm chứng (milestone M1 — [milestones](../17-planning/milestones.md)); theo lộ trình 5 phase, CI cơ bản thuộc Phase 1 (MOD-14). Môi trường CI có tên chuẩn `test` ([environments](environments.md)). Deploy: [deployment.md](deployment.md).
 
 ## 0. Job hiện có và tác động khi fail
 
-`needs` thật: `compose-smoke` ← `backend`, `frontend`; `publish` ← `compose-smoke`, `secrets` (và chỉ chạy khi `push` lên `main`). **`docs` không nằm trong `needs`: job `docs` đỏ KHÔNG chặn `publish`.** Branch protection chưa cấu hình trong repo nên "chặn merge" chưa có bằng chứng.
+`needs` thật: `compose-smoke` ← `backend`, `frontend`; `publish` ← `compose-smoke`, `secrets` (và chỉ chạy khi `push` lên `main`). Branch protection chưa cấu hình trong repo nên "chặn merge" chưa có bằng chứng.
 
 | Job | Kiểm gì | Fail thì chặn gì |
 |---|---|---|
-| `docs` | `npm test` (check.mjs), `diagrams.mjs`, `prototype.mjs` trong `scripts/docs` | Chỉ báo đỏ check; **không chặn `publish`** (chưa chọn chặn hay không — quyết định mở) |
 | `backend` | `npm ci`, ESLint (luật ranh giới ADR-016), typecheck, build, migration DB rỗng hai lần, chặn sửa migration đã merge (PR), Jest + PostgreSQL service | Chặn `compose-smoke` → chặn `publish` |
 | `frontend` | ESLint, build | Chặn `compose-smoke` → chặn `publish` |
 | `compose-smoke` | Dựng stack bằng Compose; register/login/`/me` qua nginx; `/ready` công khai 404; health nội bộ; dừng DB → ready 503 + live 200; SIGTERM → exit 0 | Chặn `publish` |
-| `secrets` | gitleaks v8.30.1 quét toàn lịch sử git | Chặn `publish` |
+| `secrets` | Gitleaks v8.30.1 quét lịch sử Git. [Danh sách ngoại lệ](../../../.gitleaksignore) giới hạn theo commit, tệp, mã quy tắc và dòng cho 4 dữ liệu thử cùng 12 ví dụ tài liệu. Đã kiểm tra bằng Docker cục bộ ngày 22/12, chờ CI | Chặn `publish` |
 | `publish` | Build và đẩy image `backend`, `frontend` lên GHCR (tag git SHA + `main`) | Không chặn gì phía sau; không có CD |
 
 Tag SHA chỉ xác định bản dựng, không chứng minh NFR-023/025.
 
-## 1. Workflows (thiết kế đích, trừ dòng `ci.yml` và job `docs`)
+## 1. Workflows (thiết kế đích, trừ dòng `ci.yml`)
 
 | File | Trigger | Mục đích |
 |---|---|---|
@@ -103,9 +102,9 @@ Benchmark đầy đủ theo mục tiêu nghiên cứu chạy thủ công bởi M
 
 Quy trình chi tiết và rollback: [deployment.md](deployment.md).
 
-## Kiểm tra tài liệu trên máy và CI
+## Kiểm tra tài liệu trên máy
 
-Từ gốc repo, dùng Node 24 và Chrome. Job `docs` trong [ci.yml](../../../.github/workflows/ci.yml) chạy độc lập.
+Từ gốc repo, dùng Node 24 và Chrome. CI không chạy bước này (`scripts/` không được track).
 
 ```sh
 cd scripts/docs
@@ -134,4 +133,4 @@ node prototype.mjs
 | Ca nghiệm thu bắt buộc | Ép smoke lỗi sau khi đăng ký bằng thư giả chứa địa chỉ và link nhận biết được. Đạt khi console, log lỗi và artifact **không chứa địa chỉ hoặc link** đó (quét bằng chuỗi nhận biết); sink thư vẫn ghi nhận đã gửi |
 | PR và ứng viên release | Lưu báo cáo quét ứng với đúng SHA và digest image. Kiểm nhánh lỗi bằng báo cáo giả lập chứa High, Critical hoặc secret. Chặn phát hành khi thiếu báo cáo, scan lỗi, phát hiện secret hoặc SAST/dependency còn High hay Critical. Ngoại lệ review PR theo SEC-029 không thay thế điều kiện release NFR-023. Chạy lại trên đúng bản đã sửa trước khi phát hành |
 
-**Hiện trạng và việc còn lại (VT-P567-002, VT-AUDIT-043; việc code/CI, chưa làm).** Smoke đã dùng `set -eu` và `::add-mask::` (không còn `set -eux`), nhưng: (1) [ConsoleMailer](../../Backend/src/shared/infrastructure/mail/console-mailer.ts) vẫn in toàn văn thư, gồm link có token, ra stdout container; (2) bước `if: failure()` trong `compose-smoke` vẫn chạy `docker compose logs --no-color` không lọc. Hai điểm này làm lộ link xác minh khi smoke lỗi sau bước đăng ký; `::add-mask::` chỉ che token đăng nhập, không che nội dung log container. Không chia sẻ log chưa lọc làm bằng chứng. Phần gitleaks đã có (job `secrets`, chặn `publish`); SAST, scan dependency, Trivy và báo cáo gắn digest **chưa có** trong workflow.
+**Hiện trạng và việc còn lại (VT-P567-002, VT-AUDIT-043; việc code/CI, chưa làm).** Smoke đã dùng `set -eu` và `::add-mask::` (không còn `set -eux`), nhưng: (1) đã xử lý ở code 21/12/2026 (chưa commit): [FileMailSink](../../Backend/src/shared/infrastructure/mail/file-mail-sink.ts) ghi thư ra file, log chỉ còn người nhận đã che và tiêu đề; (2) bước `if: failure()` trong `compose-smoke` vẫn chạy `docker compose logs --no-color` không lọc. Điểm (2) vẫn có thể làm lộ link xác minh khi smoke lỗi sau bước đăng ký; `::add-mask::` chỉ che token đăng nhập, không che nội dung log container. Không chia sẻ log chưa lọc làm bằng chứng. Phần gitleaks đã có (job `secrets`, chặn `publish`); SAST, scan dependency, Trivy và báo cáo gắn digest **chưa có** trong workflow.

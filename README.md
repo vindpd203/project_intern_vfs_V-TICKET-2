@@ -2,14 +2,14 @@
 
 Repository thực tập tại VSF. Gồm báo cáo học tập hằng ngày và dự án **V-TICKET 2.0**: hệ thống đặt vé và tối ưu chỗ ngồi (dự án nghiên cứu, thanh toán là mô phỏng).
 
-## Tình trạng nhanh (20/12/2026)
+## Tình trạng nhanh (21/12/2026)
 
 | Phần | Đã có | Chưa có |
 |---|---|---|
-| Tài liệu | Bộ đặc tả đầy đủ trong `V-TICKET/docs/` (đang chờ review) | Phê duyệt của mentor |
-| Backend | Node.js + Express + PostgreSQL, Clean Architecture; **15 API tài khoản / đăng nhập** (MOD-01), 32 test đạt | 11 module nghiệp vụ còn lại (sự kiện, ghế, đặt vé, thanh toán…) |
+| Tài liệu | [Đặc tả](V-TICKET/docs/README.md), [kết quả rà soát](V-TICKET/docs/_audit/FINAL-READINESS-REPORT.md), [thiết kế kỹ thuật Phase 3](V-TICKET/docs/_audit/TECHNICAL-READINESS-REPORT.md), [kế hoạch lát cắt dọc Phase 4](V-TICKET/docs/_audit/IMPLEMENTATION-PLANNING-REPORT.md), [audit Phase 5–7](V-TICKET/docs/_audit/00-PHASE-5-6-7-AUDIT-SUMMARY.md) (72/100, [kết luận](V-TICKET/docs/_audit/15-FINAL-READINESS-VERDICT.md): phát triển/kiểm thử CONDITIONAL GO, phát hành NO GO) | Phê duyệt của mentor; PoC-01/03/04 chưa đo; ADR-017..021 Proposed (ADR-015/016/022 Accepted 21/12/2026) |
+| Backend | Node.js + Express + PostgreSQL, Clean Architecture; **15 API tài khoản / đăng nhập** (MOD-01); nền tảng Sprint 1 của MOD-14 (migration, `/api/v1/health/live\|ready`, request id, transaction an toàn); 52/52 Jest đạt cục bộ (CI cho bản này chưa chạy) | 10 module nghiệp vụ còn lại (sự kiện, ghế, đặt vé, thanh toán…) |
 | Frontend | Khung React + Vite + TypeScript, chạy được trong Docker | Chưa có màn hình nào của V-TICKET |
-| Hạ tầng | Docker Compose (postgres, backend, frontend), GitHub Actions CI | CI chưa chạy lần nào (chưa push) |
+| Hạ tầng | Docker Compose (postgres, migrate, backend, frontend), GitHub Actions CI | CI chỉ có một run (20/12, `a73d047`): build, test, smoke đạt; job `publish` image frontend lên GHCR lỗi `denied`. Thay đổi Sprint 1 chưa chạy CI |
 
 ## Cấu trúc repository
 
@@ -19,11 +19,12 @@ Project_Intern_VSF/
 ├── AGENTS.md          hướng dẫn cho AI Coding Agent / người mới
 ├── PROGRESS.md        tiến độ hiện tại, quyết định còn mở
 ├── Worklog.md         nhật ký công việc theo ngày
-├── .github/           CI (workflows/ci.yml) và dependabot
+├── .github/           CI (workflows/ci.yml)
+├── scripts/docs/      kiểm tra tài liệu (check.mjs, diagrams.mjs, prototype.mjs)
 ├── report/            báo cáo học tập hằng ngày
 └── V-TICKET/          dự án chính
     ├── README.md          tổng quan dự án, cách chạy, danh sách API
-    ├── docker-compose.yml chạy postgres + backend + frontend
+    ├── docker-compose.yml chạy postgres + migrate + backend + frontend
     ├── .env.example       biến môi trường mẫu cho Docker Compose
     ├── Backend/           API server (xem bên dưới)
     ├── Frontend/          giao diện web (xem bên dưới)
@@ -40,16 +41,17 @@ Code chia theo **module nghiệp vụ** (mỗi module là một bounded context)
 ```
 Backend/
 ├── Dockerfile, package.json, tsconfig*.json
-├── db/schema.sql                   bảng PostgreSQL, tạo khi server khởi động
+├── db/migrations/                 file SQL đánh số 0001, 0002…; `npm run migrate` áp trước khi chạy server
 ├── src/
-│   ├── main.ts                     điểm khởi động: dựng kết nối DB, JWT, mailer rồi nối vào module
+│   ├── main.ts                     điểm khởi động: dựng kết nối DB, JWT, mailer rồi nối vào module; tắt êm khi SIGTERM
+│   ├── migrate.ts                  áp migration rồi thoát (service `migrate` của Compose)
 │   ├── app.ts                      Express app, gắn router các module dưới /api/v1
-│   ├── config.ts                   đọc biến môi trường
+│   ├── config.ts                   đọc và kiểm tra biến môi trường bằng Zod, sai thì dừng
 │   ├── shared/                     phần dùng chung cho mọi module
 │   │   ├── domain/                 DomainError (lỗi nghiệp vụ có mã)
 │   │   ├── application/            interface Mailer
-│   │   ├── infrastructure/         kết nối PostgreSQL + transaction, mailer in ra console
-│   │   └── presentation/http/      trả lỗi dạng application/problem+json
+│   │   ├── infrastructure/         PostgreSQL (pool, transaction có retry, migration), log JSON, mailer in ra console
+│   │   └── presentation/http/      request id, trả lỗi dạng application/problem+json
 │   └── modules/
 │       ├── identity/               MOD-01 Tài khoản & đăng nhập  ← đã có code
 │       │   ├── domain/             quy tắc thuần: User, chính sách mật khẩu, tham số khóa/phiên
@@ -61,13 +63,16 @@ Backend/
 │       │   │   └── security/       Argon2 (băm mật khẩu), JWT ES256
 │       │   ├── presentation/http/  route Express /auth/* và /me/*, middleware đăng nhập, schema Zod
 │       │   └── index.ts            cửa vào duy nhất của module
+│       ├── platform/               MOD-14: mới có /health/live và /health/ready
 │       └── catalog, venue-layout, booking, allocation, pricing, payment,
-│           ticketing, recovery, simulation, intelligence, platform
-│                                   ← 11 module chưa làm, mỗi thư mục chỉ có README
+│           ticketing, recovery, simulation, intelligence
+│                                   ← 10 module chưa làm, mỗi thư mục chỉ có README
 └── test/
     ├── helpers.ts                  dựng app trên PostgreSQL thật cho test
-    └── identity/                   7 file test: registration, login, refresh, logout,
-                                    passwords, account, password-and-token
+    ├── identity/                   7 file test: registration, login, refresh, logout,
+    │                               passwords, account, password-and-token
+    ├── platform/                   health, request id
+    └── shared/                     migration, transaction (deadlock thật), cấu hình, logger
 ```
 
 Đọc theo luồng một request: `presentation/http` (nhận và kiểm tra request) → `application/use-cases` (xử lý nghiệp vụ) → `application/ports` (interface) ← `infrastructure` (SQL, thư viện ngoài).
@@ -101,7 +106,7 @@ docker compose up --build
 ```
 
 - Giao diện: http://localhost:8080
-- Backend: http://localhost:8000/health
+- Backend: http://localhost:8000/api/v1/health/ready (sống: `/api/v1/health/live`)
 - Chạy test backend và các cách chạy khác: [V-TICKET/README.md](V-TICKET/README.md) mục 8.
 
 ## Tài liệu dự án
@@ -113,13 +118,16 @@ docker compose up --build
 ## Báo cáo và nhật ký
 
 - [Báo cáo ngày 1 — 18/12/2026](report/Day1_18_12_2026.md): Autonomy at work, Top-down approach với mind map (XMind), nghiên cứu một sản phẩm, Clean code & Code quality, SOLID và 10 Design patterns.
+- [Báo cáo ngày 2 — 20/12/2026](report/Day2_20_12_2026.md).
 - [Worklog.md](Worklog.md): công việc từng ngày.
 - [PROGRESS.md](PROGRESS.md): tiến độ hiện tại và các quyết định còn mở.
 - [AGENTS.md](AGENTS.md): hướng dẫn cho AI Coding Agent làm việc trên dự án.
 
 ## CI
 
-[.github/workflows/ci.yml](.github/workflows/ci.yml) chạy mỗi lần push:
-- Backend: typecheck, build, test với PostgreSQL.
-- Frontend: lint, build.
-- Dựng cả stack bằng Docker rồi smoke test.
+[.github/workflows/ci.yml](.github/workflows/ci.yml) chạy khi push `main`, pull request hoặc chạy tay:
+- `backend`: lint, typecheck, build, migration hai lần trên DB rỗng, test với PostgreSQL 16.
+- `frontend`: lint, build.
+- `compose-smoke`: dựng cả stack bằng Docker rồi smoke test.
+- `secrets`: quét secret bằng gitleaks.
+- `publish`: đẩy image lên GHCR, chỉ chạy sau `compose-smoke` và `secrets` (job `docs` không chặn publish). Chi tiết: [ci-cd.md](V-TICKET/docs/16-devops/ci-cd.md).

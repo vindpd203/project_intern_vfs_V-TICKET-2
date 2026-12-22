@@ -1,5 +1,5 @@
--- Chạy khi backend khởi động (idempotent).
--- [TODO] Chuyển sang công cụ migration khi có nhiều thay đổi cấu trúc bảng.
+-- Baseline từ db/schema.sql cũ (ADR-022). Giữ IF NOT EXISTS để DB đã tạo bảng lúc khởi động vẫn áp được.
+-- File đã merge là bất biến (BR-OPS-006): thay đổi tiếp theo viết thành file mới.
 -- Bảng MOD-01 theo docs/06-modules/01-account-identity/data-model.md; chỉ gồm cột mà các API đã làm cần dùng.
 
 CREATE TABLE IF NOT EXISTS users (

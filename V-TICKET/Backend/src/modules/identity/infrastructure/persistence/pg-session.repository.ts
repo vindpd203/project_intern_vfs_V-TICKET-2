@@ -1,17 +1,30 @@
 import { queryOne, seconds, type Queryable } from '../../../../shared/infrastructure/database/postgres';
-import type { ClientInfo, RefreshRecord, SessionRepository, SessionView } from '../../application/ports';
+import type { ClientInfo, RefreshRecord, SessionRepository, SessionView, LoginMethod } from '../../application/ports';
 import { ipPrefix } from './sql';
 
 /** sessions + refresh_tokens (BR-ACC-008, 009, 015). */
 export class PgSessionRepository implements SessionRepository {
   constructor(private readonly db: Queryable) {}
 
-  async create(userId: string, client: ClientInfo, absoluteSeconds: number): Promise<string> {
+  async create(
+    userId: string,
+    client: ClientInfo,
+    absoluteSeconds: number,
+    opts: { method?: LoginMethod; deviceId?: string | null; riskLevel?: string } = {},
+  ): Promise<string> {
     const row = await queryOne<{ id: string }>(
       this.db,
-      `INSERT INTO sessions (user_id, ip_prefix, user_agent, absolute_expires_at)
-       VALUES ($1, ${ipPrefix('$2')}, $3, now() + ${seconds('$4')}) RETURNING id`,
-      [userId, client.ip ?? null, client.userAgent ?? null, absoluteSeconds],
+      `INSERT INTO sessions (user_id, ip_prefix, user_agent, absolute_expires_at, auth_method, device_id, risk_level)
+       VALUES ($1, ${ipPrefix('$2')}, $3, now() + ${seconds('$4')}, $5, $6, $7) RETURNING id`,
+      [
+        userId,
+        client.ip ?? null,
+        client.userAgent ?? null,
+        absoluteSeconds,
+        opts.method ?? 'PASSWORD',
+        opts.deviceId ?? null,
+        opts.riskLevel ?? 'LOW',
+      ],
     );
     return row!.id;
   }
@@ -54,26 +67,55 @@ export class PgSessionRepository implements SessionRepository {
 
   async listActive(userId: string): Promise<SessionView[]> {
     const { rows } = await this.db.query<SessionView>(
-      `SELECT id, user_agent AS "deviceName", ip_prefix::text AS "ipPrefix",
-              created_at AS "createdAt", last_used_at AS "lastUsedAt"
-         FROM sessions
-        WHERE user_id = $1 AND status = 'ACTIVE' AND absolute_expires_at > now()
-        ORDER BY last_used_at DESC`,
+      `SELECT s.id, coalesce(d.name, s.user_agent) AS "deviceName", s.ip_prefix::text AS "ipPrefix",
+              s.created_at AS "createdAt", s.last_used_at AS "lastUsedAt"
+         FROM sessions s LEFT JOIN devices d ON d.id = s.device_id
+        WHERE s.user_id = $1 AND s.status = 'ACTIVE' AND s.absolute_expires_at > now()
+        ORDER BY s.last_used_at DESC`,
       [userId],
     );
     return rows;
+  }
+
+  async deviceOf(sessionId: string): Promise<string | null> {
+    const row = await queryOne<{ id: string | null }>(this.db, 'SELECT device_id AS id FROM sessions WHERE id = $1', [sessionId]);
+    return row?.id ?? null;
+  }
+
+  revokeByDevice(deviceId: string, reason: string): Promise<number> {
+    return this.revokeWhere('device_id = $2', [deviceId], reason);
   }
 
   revoke(sessionId: string, reason: string, userId?: string): Promise<number> {
     return this.revokeWhere('id = $2 AND ($3::uuid IS NULL OR user_id = $3)', [sessionId, userId ?? null], reason);
   }
 
-  revokeByRefreshHash(hash: Buffer, reason: string): Promise<number> {
-    return this.revokeWhere('id = (SELECT session_id FROM refresh_tokens WHERE token_hash = $2)', [hash], reason);
+  async revokeByRefreshHash(hash: Buffer, reason: string): Promise<string | null> {
+    const owner = await queryOne<{ user_id: string }>(
+      this.db,
+      'SELECT s.user_id FROM refresh_tokens r JOIN sessions s ON s.id = r.session_id WHERE r.token_hash = $1',
+      [hash],
+    );
+    if (!owner) return null;
+    const n = await this.revokeWhere('id = (SELECT session_id FROM refresh_tokens WHERE token_hash = $2)', [hash], reason);
+    return n ? owner.user_id : null;
   }
 
   revokeAllOfUser(userId: string, reason: string, exceptSessionId?: string): Promise<number> {
     return this.revokeWhere('user_id = $2 AND id IS DISTINCT FROM $3::uuid', [userId, exceptSessionId ?? null], reason);
+  }
+
+  async sessionLimit(userId: string, fallbackMax: number) {
+    await this.db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    const row = await queryOne<{ max: number; denyNew: boolean; active: number }>(
+      this.db,
+      `SELECT coalesce(min(r.max_active_sessions), $2)::int AS max, coalesce(bool_or(r.session_limit_action = 'DENY_NEW'), false) AS "denyNew",
+              (SELECT count(*)::int FROM sessions WHERE user_id = $1 AND status = 'ACTIVE' AND absolute_expires_at > now()) AS active
+         FROM role_assignments a JOIN roles r ON r.code = a.role_code
+        WHERE a.user_id = $1 AND a.status = 'ACTIVE' AND (a.expires_at IS NULL OR a.expires_at > now())`,
+      [userId, fallbackMax],
+    );
+    return row!;
   }
 
   /** Giữ `max` phiên dùng gần nhất, thu hồi phần còn lại. */

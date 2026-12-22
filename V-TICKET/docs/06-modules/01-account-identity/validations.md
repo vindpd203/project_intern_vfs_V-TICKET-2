@@ -2,6 +2,7 @@
 
 > Tầng: **FE** = Zod trên client (trải nghiệm, không tin cậy); **BE** = DTO validation (middleware Express, bắt buộc); **Business** = domain service; **DB** = constraint.
 > Lỗi định dạng trả `422 ACC_VALIDATION_FAILED` với `errors: [{field, code, message}]`.
+> **Cài đặt hiện tại** (21/12/2026): lỗi định dạng/schema trả 400 `GEN_VALIDATION_FAILED` kèm `errors[]` (quy ước chung của backend); `422 ACC_VALIDATION_FAILED` dành cho validation nghiệp vụ (error-codes §4.4).
 
 ## 1. Đăng ký & hồ sơ
 
@@ -109,7 +110,7 @@
 | `evidenceRefs[]` | string[] | Không | 0 | 20 | Tham chiếu dạng `<loại>:<id>` (ví dụ `order:<uuid>`, `hold:<uuid>`, `support_case:<id>`) | "Bằng chứng không hợp lệ" | BE |
 | `action` (xử lý vi phạm) | enum | Có | — | — | `DISMISS` \| `WARN` \| `LOCK` (BR-ACC-051) | "Hành động không hợp lệ" | BE |
 | `subjectType` | string | Có | 3 | 64 | `^[A-Z][A-Z_]+$`, có policy ACTIVE (BR-ACC-052) | 422 `ACC_APPROVAL_POLICY_NOT_FOUND` | BE, Business |
-| `subjectId` | uuid | Có | — | — | Đối tượng tồn tại và ở trạng thái gửi duyệt (qua `ApprovalSubjectPort`) | 409 `ACC_APPROVAL_SUBJECT_INVALID_STATE` | Business |
+| `subjectId` | uuid | Có | — | — | Đối tượng tồn tại và ở trạng thái gửi duyệt (qua `ApprovalSubjectPort`); ngoài scope người gọi → 404 `ACC_NOT_FOUND` trước khi xét trạng thái | 409 `ACC_APPROVAL_SUBJECT_INVALID_STATE` | Business |
 | `Idempotency-Key` (API-ACC-074) | header | Có | 8 | 128 | Trùng key + body khác → lỗi; lưu 24h trong `idempotency_records` (shared kernel) | 422 `GEN_IDEMPOTENCY_KEY_REUSED` | BE |
 | `reason` (gửi duyệt) | string | Có | 10 | 1000 | — | "Lý do 10–1000 ký tự" | FE, BE |
 | `level` | int | Có | 1 | 2 | = `current_level` của request | 409 `ACC_APPROVAL_NOT_PENDING` | BE, Business |

@@ -12,7 +12,7 @@ Bảng này quyết định **khi nào** áp dụng. §1–§12 mô tả **cách
 | Pattern | Phân loại | Nơi dùng | Lý do |
 |---|---|---|---|
 | State (dạng **bảng chuyển trạng thái**, không phải mỗi trạng thái một class) | **APPLY NOW** (Phase 2) | `performance_seats`, `seat_holds`, `orders`, `payments`, `refunds`, `tickets` | Chuyển sai trạng thái gây bán trùng, hoàn trùng. Bảng test được toàn bộ cặp trạng thái × hành động |
-| Adapter | **APPLY NOW** | `PaymentGateway` + `SimulatedPaymentAdapter` (Phase 2). Đã có mẫu: `PasswordHasher` → `Argon2PasswordHasher`, `Mailer` → `ConsoleMailer` | Cô lập provider mô phỏng; test thay được kịch bản lỗi/timeout |
+| Adapter | **APPLY NOW** | `PaymentGateway` + `SimulatedPaymentAdapter` (Phase 2). Đã có mẫu: `PasswordHasher` → `Argon2PasswordHasher`, `Mailer` → `FileMailSink` | Cô lập provider mô phỏng; test thay được kịch bản lỗi/timeout |
 | Strategy (dạng **kiểu hàm**) | **APPLY NOW** cho lõi allocation | `AllocationStrategy`: baseline brute force và greedy phải cùng hợp đồng ngay từ PoC-04 | Có hai hiện thực ngay từ đầu để benchmark. Recovery, giá động, phân phối công bằng: APPLY WHEN NEEDED (Phase 4–5) |
 | Observer qua outbox | **APPLY NOW** từ luồng `booking.order.paid` → TKT (Phase 2) | Kernel `outbox_messages` + relay in-process | Phát vé không được mất khi process chết sau commit. Email của MOD-01 tạm gửi trực tiếp sau commit (shortcut đã ghi trong code) |
 | Facade (checkout) | **NOT RECOMMENDED** dưới dạng lớp riêng | Use case `ConfirmCheckout` của BKG đã là điểm vào duy nhất | Thêm lớp `CheckoutFacade` không tạo giá trị. Xem §7 bản đã sửa |

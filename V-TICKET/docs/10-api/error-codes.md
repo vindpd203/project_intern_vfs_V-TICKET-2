@@ -52,7 +52,7 @@
 
 ## 3. Mã chung `GEN_*`
 
-Do middleware/error middleware dùng chung sinh ra; mọi module dùng lại thay vì tạo mã riêng cùng nghĩa. **Current (21/12/2026):** `Backend/src/shared/presentation/http/problem-handler.ts` sinh `GEN_NOT_FOUND`, `GEN_VALIDATION_FAILED`, `GEN_INTERNAL_ERROR`; `GEN_FORBIDDEN` dùng ở API-ACC-006 (thiếu `X-Requested-With`). Các mã `GEN_*` còn lại chưa có nơi sinh. Status của `GEN_*` là chuẩn — module ghi khác status là mâu thuẫn (§4.7).
+Do middleware/error middleware dùng chung sinh ra; mọi module dùng lại thay vì tạo mã riêng cùng nghĩa. **Current (21/12/2026):** `Backend/src/shared/presentation/http/problem-handler.ts` sinh `GEN_NOT_FOUND`, `GEN_VALIDATION_FAILED`, `GEN_INTERNAL_ERROR`; `GEN_FORBIDDEN` dùng ở API-ACC-006 (thiếu `X-Requested-With`); `requirePermission` (`shared/presentation/http/authorization.ts`) sinh `GEN_NOT_FOUND` khi ngoài scope và `GEN_FORBIDDEN` khi trong scope thiếu quyền. Các mã `GEN_*` còn lại chưa có nơi sinh. Status của `GEN_*` là chuẩn — module ghi khác status là mâu thuẫn (§4.7).
 
 | Mã | HTTP | Ý nghĩa | Thông điệp tiếng Việt | Module đang tham chiếu trong api-specification |
 |---|---|---|---|---|
@@ -339,7 +339,7 @@ Nguồn: [api-specification](../06-modules/01-account-identity/api-specification
 | `ACC_TRANSFER_PENDING_EXISTS` | 409 | Chuyển quyền sở hữu, thao tác lên owner (BR-ACC-046, BR-ACC-047) |  |
 | `ACC_TRANSFER_TARGET_INVALID` | 422 | Chuyển quyền sở hữu, thao tác lên owner (BR-ACC-046, BR-ACC-047) |  |
 | `ACC_UNAUTHENTICATED` | 401 | Thiếu / hết hạn access token (FE gọi refresh một lần). `ACC_TOKEN_EXPIRED` 410 chỉ dùng cho token một lần (email, reset, mfaToken) |  |
-| `ACC_VALIDATION_FAILED` | 422 | Sai định dạng input (kèm `errors[]` theo field) |  |
+| `ACC_VALIDATION_FAILED` | 422 | Validation nghiệp vụ (SĐT không chuẩn E.164, permission không tồn tại, từ chối thiếu lý do…); sai định dạng/schema trả 400 `GEN_VALIDATION_FAILED` kèm `errors[]` |  |
 | `ACC_VERSION_CONFLICT` | 409 | Optimistic lock |  |
 | `ACC_VIOLATION_ALREADY_RESOLVED` | 409 | Vi phạm đã xử lý |  |
 | `ACC_WEAK_PASSWORD` | 422 | Vi phạm BR-ACC-002 |  |

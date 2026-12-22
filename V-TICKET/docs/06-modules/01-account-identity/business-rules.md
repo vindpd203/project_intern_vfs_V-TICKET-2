@@ -115,7 +115,7 @@
 ### BR-ACC-006 — Khóa tạm khi đăng nhập sai
 | Mục | Nội dung |
 |---|---|
-| Description | `auth.max_failed_logins`=5 trong `auth.failed_login_window_minutes`=15 → `locked_until = now + auth.temp_lock_minutes (15)`; đăng nhập thành công reset bộ đếm |
+| Description | `auth.max_failed_logins`=5 trong `auth.failed_login_window_minutes`=15 → `locked_until = now + auth.temp_lock_minutes (15)`; đăng nhập thành công reset bộ đếm. Nhập lại mật khẩu khi đã có phiên (đổi mật khẩu, đổi email, đóng/mở lại tài khoản) và liên kết Google dùng chung bộ đếm, để access token bị lộ không dò được mật khẩu |
 | Reason | Chống brute-force; khác khóa thủ công (status LOCKED, BR-ACC-027) |
 | Expected Result | 423 `ACC_TEMPORARILY_LOCKED` + `retryAfter` |
 | Exception | Đặt lại mật khẩu thành công xóa `locked_until` |
@@ -208,7 +208,7 @@
 |---|---|
 | Description | Tài khoản đang giữ OPERATOR, ADMIN, SUPER_ADMIN hoặc ACCOUNTANT/ANALYST scope PLATFORM không được tạo tổ chức hay chấp nhận lời mời tổ chức |
 | Reason | Xung đột lợi ích (SOD-03); nhân sự nền tảng dùng tài khoản riêng khi mua vé cá nhân |
-| Expected Result | 403 `ACC_PLATFORM_ACCOUNT_NOT_ALLOWED` (cả khi tạo tổ chức và khi mời) |
+| Expected Result | 403 `ACC_PLATFORM_ACCOUNT_NOT_ALLOWED` khi tạo tổ chức và khi chấp nhận lời mời. Gửi lời mời tới tài khoản nền tảng không bị chặn (phản hồi như mọi lời mời) để người mời không dò được email nào là nhân sự nền tảng |
 
 ### BR-ACC-020 — Organizer cuối cùng
 | Mục | Nội dung |
