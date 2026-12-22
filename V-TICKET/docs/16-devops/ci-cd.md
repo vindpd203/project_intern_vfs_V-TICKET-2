@@ -1,7 +1,7 @@
 # CI/CD — V-TICKET 2.0
 
 > Pipeline GitHub Actions (FEAT-OPS-003). §1 (bảng workflow), §2 (stage) và §3–§5 là **thiết kế đích**; trạng thái thật nằm ở §0 bên dưới.
-> **Trạng thái thật (đối chiếu `.github/workflows/ci.yml`, 21/12/2026):** trigger `push` (nhánh `main`), `pull_request`, `workflow_dispatch`; có 5 job `backend`, `frontend`, `compose-smoke`, `secrets` (gitleaks), `publish`. Chưa có: e2e Playwright, k6, SAST, scan dependency và image (Trivy), CD, `alert-rules`. Run duy nhất đã ghi nhận: `50649856347` tại commit `a73d047` (backend, frontend, compose-smoke đạt; publish frontend bị GHCR từ chối). **Các thay đổi Sprint 1 (21/12/2026) chưa được kiểm chứng trên CI:** ESLint backend, migration trên DB rỗng hai lần, chặn sửa migration đã merge, smoke mới (không in token, kiểm health/mất DB/SIGTERM), job `secrets`, nhãn `org.opencontainers.image.source`. Dependabot đã bỏ. Job `docs` đã bỏ vì `scripts/` không được track (gitignore); kiểm tra tài liệu chỉ chạy trên máy.
+> **Trạng thái thật (đối chiếu `.github/workflows/ci.yml`, 22/12/2026):** trigger `push` (nhánh `main`), `pull_request`, `workflow_dispatch`; có 5 job `backend`, `frontend`, `compose-smoke`, `secrets` (gitleaks), `publish`. Chưa có: e2e Playwright, k6, SAST, scan dependency và image (Trivy), CD, `alert-rules`. [Run main 50763170857](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50763170857) publish thành công tại `0f494e7`. [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290) (workflow_dispatch, `e10ad6c`) đạt backend (193/193, migration hai lần), frontend và compose-smoke. Job `secrets` thất bại với 16 cảnh báo Gitleaks. Kiểm tra migration đã merge chỉ chạy trên PR, publish chỉ chạy khi push lên main. Dependabot đã bỏ. Job `docs` đã bỏ vì `scripts/` không được track (gitignore); kiểm tra tài liệu chỉ chạy trên máy.
 > Mindmap gốc đặt "khởi tạo repo + CI" vào giai đoạn Kiểm chứng (milestone M1 — [milestones](../17-planning/milestones.md)); theo lộ trình 5 phase, CI cơ bản thuộc Phase 1 (MOD-14). Môi trường CI có tên chuẩn `test` ([environments](environments.md)). Deploy: [deployment.md](deployment.md).
 
 ## 0. Job hiện có và tác động khi fail
@@ -13,7 +13,7 @@
 | `backend` | `npm ci`, ESLint (luật ranh giới ADR-016), typecheck, build, migration DB rỗng hai lần, chặn sửa migration đã merge (PR), Jest + PostgreSQL service | Chặn `compose-smoke` → chặn `publish` |
 | `frontend` | ESLint, build | Chặn `compose-smoke` → chặn `publish` |
 | `compose-smoke` | Dựng stack bằng Compose; register/login/`/me` qua nginx; `/ready` công khai 404; health nội bộ; dừng DB → ready 503 + live 200; SIGTERM → exit 0 | Chặn `publish` |
-| `secrets` | gitleaks v8.30.1 quét toàn lịch sử git | Chặn `publish` |
+| `secrets` | Gitleaks v8.30.1 quét lịch sử Git. [Danh sách ngoại lệ](../../../.gitleaksignore) giới hạn theo commit, tệp, mã quy tắc và dòng cho 4 dữ liệu thử cùng 12 ví dụ tài liệu. Đã kiểm tra bằng Docker cục bộ ngày 22/12, chờ CI | Chặn `publish` |
 | `publish` | Build và đẩy image `backend`, `frontend` lên GHCR (tag git SHA + `main`) | Không chặn gì phía sau; không có CD |
 
 Tag SHA chỉ xác định bản dựng, không chứng minh NFR-023/025.

@@ -34,9 +34,9 @@ Mỗi sprint ≤ 13 SP. Task, SP và phụ thuộc lấy từ [product-backlog �
 
 | Sprint | Sprint Goal | TASK | SP | Điều kiện kết thúc | Quyết định cần có trước |
 |---|---|---|---:|---|---|
-| 1 | Migration, cấu hình, CI, request id, transaction an toàn (🔄 code xong 21/12/2026, chờ CI chạy trên GitHub) | 031a, 030a, 032a, 089b, 089a, 089c | 13 | CI áp migration lên DB rỗng; `/health/ready` đúng; test deadlock retry xanh; token không lọt log CI | ADR-015, ADR-016, ADR-022, ADR-020 (phần transaction), D-VS-07, D-VS-12 |
-| 2 | Event log, audit, job, guard quyền (034 chờ 033a) | 033a, 034, 089d, 036a | 13 | Bảng append-only từ chối UPDATE; route chưa khai báo quyền bị chặn | Gate A ([dependencies §5.1](dependencies.md#51-gate-quyết-định-outbox-job-và-guard-quyền)): ADR-007, ADR-018, ADR-020 (phần còn lại) |
-| 3 | Outbox, quyền theo tổ chức, phí (035a chờ 033b) | 033b, 036b, 035a, 110a | 13 | Kill relay không mất event; truy cập chéo tổ chức trả 404 (không lộ tồn tại, MT-11) | ADR-011 |
+| 1 | Migration, cấu hình, CI, request id, transaction an toàn (🔄 còn 031a và 032a, xem [tiến độ](../../../PROGRESS.md)) | 031a, 030a, 032a, 089b, 089a, 089c | 13 | CI áp migration lên DB rỗng; `/health/ready` đúng; test deadlock retry xanh; token không lọt log CI | ADR-015, ADR-016, ADR-022, ADR-020 (phần transaction), D-VS-07, D-VS-12 |
+| 2 | Event log, audit, job, guard quyền (✅ 4 task, 22/12/2026, [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290)) | 033a, 034, 089d, 036a | 13 | Bảng append-only từ chối UPDATE; route chưa khai báo quyền bị chặn | Gate A ([dependencies §5.1](dependencies.md#51-gate-quyết-định-outbox-job-và-guard-quyền)): ADR-007, ADR-018, ADR-020 (phần còn lại) |
+| 3 | Outbox, quyền theo tổ chức, phí (còn 035a và 110a) | 033b, 036b, 035a, 110a | 13 | Kill relay không mất event; truy cập chéo tổ chức trả 404 (không lộ tồn tại, MT-11) | ADR-011 |
 | 4 | Idempotency và PoC-01 | 088a, 017a, 010a | 12 | Replay cùng key cùng kết quả; số đo A/A′/O1b trên DB thử | D-VS-09 |
 | 5 | Báo cáo PoC-01, PoC-03, đo SSA | 018a, 012, 013a | 13 | Evidence cho ADR-012; FPS 50.000 ghế; microbenchmark SSA | — |
 | 6 | Phê duyệt và tổ chức | 090a, 091a, 037a | 13 | Admin duyệt xác minh tổ chức; requester không tự duyệt | D-VS-02, D-VS-03, D-VS-06 |

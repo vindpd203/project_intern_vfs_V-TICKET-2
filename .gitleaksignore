@@ -1,0 +1,16 @@
+58301aaaf3a137be86a0b436817611868f613f29:V-TICKET/docs/06-modules/02-event-management/api-specification.md:generic-api-key:194
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/Backend/test/identity/http.ts:generic-api-key:8
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/Backend/test/identity/password-and-token.spec.ts:generic-api-key:9
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/01-account-identity/api-specification.md:generic-api-key:155
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/02-event-management/api-specification.md:generic-api-key:194
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/08-wallet-payment/api-specification.md:generic-api-key:115
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/08-wallet-payment/api-specification.md:generic-api-key:333
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/09-ticket-checkin/api-specification.md:generic-api-key:104
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/09-ticket-checkin/api-specification.md:generic-api-key:288
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/12-adaptive-recovery/api-specification.md:generic-api-key:115
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/13-performance-laboratory/api-specification.md:generic-api-key:80
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/19-event-digital-twin/api-specification.md:generic-api-key:98
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/06-modules/20-transaction-time-machine/api-specification.md:generic-api-key:97
+a73d0473d5d37d8c426881627fee5b3e617e0b30:V-TICKET/docs/10-api/api-conventions.md:generic-api-key:166
+e10ad6c66a3786894cc7420a50cd872219af569a:V-TICKET/Backend/test/identity/approvals-v2.spec.ts:generic-api-key:62
+e10ad6c66a3786894cc7420a50cd872219af569a:V-TICKET/Backend/test/shared/authorization.spec.ts:generic-api-key:14

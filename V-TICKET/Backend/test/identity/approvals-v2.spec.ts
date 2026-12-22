@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PgUserRepository } from '../../src/modules/identity/infrastructure/persistence/pg-user.repository';
 import request from 'supertest';
 import type { ApprovalSubjectPort } from '../../src/modules/identity';
 import { API, useIdentityApi } from './http';
@@ -260,7 +261,64 @@ describe('engine phê duyệt spec v2 (FEAT-ACC-028/029)', () => {
     await submit(ownerB, { subjectType: 'TEST_ORG', subjectId: draft }).expect(201);
   });
 
-  test('INV tối thiểu 2 Super Admin: hai lệnh thu hồi SUPER_ADMIN duyệt đồng thời chỉ một lệnh thành công', async () => {
+  test('BR-ACC-024: không được thay quyền duyệt ROLE_ASSIGNMENT', async () => {
+    const sa = await user('root@example.com', 'SUPER_ADMIN');
+    const res = await request(t.app).put(`${API}/admin/approval-policies/ROLE_ASSIGNMENT`)
+      .set(bearer(sa.token)).set('If-Match', '"1"')
+      .send({ levelCount: 1, level1ApproverPermission: 'organization.verify', ttlHours: 72, stepUpToken: await stepUp(sa) });
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('ACC_APPROVAL_POLICY_INVALID');
+  });
+
+  test('BR-ACC-024: policy cũ sai quyền không cho ADMIN duyệt kể cả khi có step-up', async () => {
+    const sa = await user('root@example.com', 'SUPER_ADMIN');
+    const admin = await user('admin@example.com', 'ADMIN');
+    const target = await user('target@example.com');
+    const res = await request(t.app).post(`${API}/role-assignments`).set(bearer(sa.token))
+      .send({ userId: target.id, role: 'ADMIN', scopeType: 'PLATFORM', reason: 'Bổ sung quản trị' }).expect(202);
+    const id = res.body.approvalRequestId;
+    await t.pool.query("UPDATE approval_steps SET approver_permission = 'organization.verify' WHERE request_id = $1", [id]);
+    const result = await level(admin, id, 1, { decision: 'APPROVE', stepUpToken: await stepUp(admin) });
+    expect(result.status).toBe(403);
+    expect(result.body.code).toBe('ACC_APPROVAL_LEVEL_NOT_AUTHORIZED');
+    expect((await t.pool.query('SELECT status FROM approval_requests WHERE id = $1', [id])).rows[0].status).toBe('PENDING');
+  });
+
+  test('BR-ACC-025: đếm lại assignment sau khi chờ giao dịch thu hồi commit', async () => {
+    const target = await user('target@example.com', 'SUPER_ADMIN');
+    const actor = await user('actor@example.com', 'SUPER_ADMIN');
+    await user('third@example.com', 'SUPER_ADMIN');
+    const writer = await t.pool.connect();
+    const reader = await t.pool.connect();
+    try {
+      await writer.query('BEGIN');
+      await reader.query('BEGIN');
+      expect(await new PgUserRepository(writer).lockSuperAdmins()).toBe(3);
+      await writer.query(
+        `UPDATE role_assignments SET status = 'REVOKED', revoked_by = $2, revoked_at = now()
+          WHERE user_id = $1 AND role_code = 'SUPER_ADMIN'`, [target.id, actor.id],
+      );
+      const count = new PgUserRepository(reader).lockSuperAdmins();
+      // Chỉ commit khi reader đã lấy snapshot và đang chờ khóa của writer.
+      const deadline = Date.now() + 1500;
+      let blocked = false;
+      do {
+        const result = await writer.query(
+          'SELECT EXISTS (SELECT FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS blocked',
+        );
+        blocked = result.rows[0].blocked;
+        if (!blocked) await writer.query('SELECT pg_stat_clear_snapshot(), pg_sleep(0.01)');
+      } while (!blocked && Date.now() < deadline);
+      await writer.query('COMMIT');
+      expect(await count).toBe(2);
+      expect(blocked).toBe(true);
+    } finally {
+      writer.release(true);
+      reader.release(true);
+    }
+  });
+
+  test('BR-ACC-025: hai lệnh thu hồi SUPER_ADMIN duyệt đồng thời chỉ một lệnh thành công', async () => {
     const a = await user('root-a@example.com', 'SUPER_ADMIN');
     const b = await user('root-b@example.com', 'SUPER_ADMIN');
     const c = await user('root-c@example.com', 'SUPER_ADMIN');

@@ -209,12 +209,19 @@ export class PgUserRepository implements UserRepository {
   }
 
   async lockSuperAdmins(): Promise<number> {
-    const { rows } = await this.db.query<{ status: UserStatus }>(
-      `SELECT u.status FROM users u
+    const { rows } = await this.db.query<{ id: string }>(
+      `SELECT u.id FROM users u
         WHERE EXISTS (SELECT 1 FROM role_assignments r WHERE r.user_id = u.id AND r.role_code = 'SUPER_ADMIN' AND r.status = 'ACTIVE')
-        ORDER BY u.id FOR UPDATE OF u`,
+        ORDER BY u.id FOR NO KEY UPDATE OF u`,
     );
-    return rows.filter((r) => r.status === 'ACTIVE').length;
+    // READ COMMITTED: câu lệnh mới thấy các lần thu hồi đã commit trong lúc chờ khóa.
+    const { rows: [result] } = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM users u
+        WHERE u.id = ANY($1::uuid[]) AND u.status = 'ACTIVE'
+          AND EXISTS (SELECT 1 FROM role_assignments r WHERE r.user_id = u.id AND r.role_code = 'SUPER_ADMIN' AND r.status = 'ACTIVE')`,
+      [rows.map((u) => u.id)],
+    );
+    return result.n;
   }
 
   async lock(userId: string, reason: string, code: LockReasonCode, lockedBy: string) {

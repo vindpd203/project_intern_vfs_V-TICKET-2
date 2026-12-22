@@ -24,6 +24,7 @@ const forbidden = (code: string, message: string) => new DomainError(code, 403, 
 
 /** Policy cần step-up khi quyết định (RO 174..176). */
 const STEP_UP_SUBJECTS = new Set(['ROLE_ASSIGNMENT', 'ROLE_PERMISSION_CHANGE']);
+const PRIVILEGED_APPROVAL = 'role_assignment.approve.privileged'; // PERM-ACC-024
 
 export interface DecisionInput {
   level: number;
@@ -196,6 +197,12 @@ export class ApprovalUseCases {
         ttlHours: input.ttlHours,
       };
       const invalid = (message: string) => new DomainError('ACC_APPROVAL_POLICY_INVALID', 422, message);
+      if (
+        subjectType === 'ROLE_ASSIGNMENT' &&
+        (change.levelCount !== 1 || change.level1Permission !== PRIVILEGED_APPROVAL || change.twoLevelThresholdVnd !== null)
+      ) {
+        throw invalid('ROLE_ASSIGNMENT cần đúng một cấp duyệt với quyền PERM-ACC-024');
+      }
       if (current.highRisk && change.levelCount !== 2) throw invalid('Loại rủi ro cao không được hạ xuống một cấp');
       if (change.levelCount === 2 && !change.level2Permission) throw invalid('Policy hai cấp cần quyền người duyệt cấp 2');
       if (change.twoLevelThresholdVnd !== null && (change.levelCount !== 1 || !change.level2Permission)) {
@@ -277,6 +284,14 @@ export class ApprovalUseCases {
         throw forbidden('ACC_CONFLICT_OF_INTEREST', 'Thành viên tổ chức không được duyệt yêu cầu của tổ chức đó');
       }
       if (request.subjectType === 'ROLE_ASSIGNMENT') {
+        // BR-ACC-024 áp dụng cả cho bước đã tạo từ phiên bản policy cũ.
+        if (
+          request.levelCount !== 1 ||
+          step.approverPermission !== PRIVILEGED_APPROVAL ||
+          !(await repos.roles.findPlatform(user.id, 'SUPER_ADMIN'))
+        ) {
+          throw forbidden('ACC_APPROVAL_LEVEL_NOT_AUTHORIZED', 'Chỉ Super Admin có quyền PERM-ACC-024 được duyệt');
+        }
         const r = await repos.roles.getAssignmentRequest(request.subjectId);
         if (r?.targetUserId === user.id) throw forbidden('ACC_APPROVAL_SELF_DECISION', 'Không được duyệt role cho chính mình');
       }

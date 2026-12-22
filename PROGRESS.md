@@ -3,32 +3,32 @@
 > Trạng thái **hiện tại**, chỉ ghi theo bằng chứng (code, test, CI, commit). Lịch sử ở [Worklog.md](Worklog.md).
 > Agent cập nhật: sửa đúng ô đổi trạng thái, ghi ngày; không thêm đoạn văn; việc xong thì bỏ khỏi §2 và ghi một dòng Worklog ([AGENTS.md §6](AGENTS.md#6-documentation-synchronization)).
 
-## Tóm tắt (cập nhật 21/12/2026)
+## Tóm tắt (cập nhật 22/12/2026)
 
 | Mục | Trạng thái |
 |---|---|
 | Phase | Phase 5 quy trình — triển khai [lát cắt dọc](V-TICKET/docs/17-planning/sprint-planning.md#3-sprint-theo-lát-cắt-dọc), **Sprint 1–3** (VS-0). Khác "Phase 5 nghiên cứu" của [roadmap](V-TICKET/docs/17-planning/roadmap.md) |
 | Lát cắt dọc | ACC → EVT → MAP tối thiểu → BKG → PAY mô phỏng → TKT + lõi SSA; 70 task, 258 SP, 21 sprint ([backlog §6](V-TICKET/docs/17-planning/product-backlog.md#6-lát-cắt-dọc-phase-1)) |
-| Git | `main` = `a73d047`; nhánh `docs` = `97bbb94`; làm việc trên `feature/01-account-identity` (tách từ `docs`). Code Sprint 1–3 và AGENTS/PROGRESS/Worklog **chưa commit** |
-| Code | MOD-01 (75 route, mọi route khai `requirePermission`/`publicRoute`) + kernel Sprint 1–3. Kiểm 22/12/2026 sau review và sửa lỗi: Jest **193/193** (33 suite), ESLint, `tsc`, `npm run build` sạch, PostgreSQL 16 cục bộ; `check.mjs` 0 lỗi; DB dev `vticket` đã migrate tới 0020 |
-| CI | Run CI cuối trên `main`: `50649856347` (`a73d047`) — backend, frontend, compose-smoke ✅, publish ❌ (`denied` image frontend). Chưa có run cho code Sprint 1–2 và nhánh `docs` |
+| Git | GitHub `main` = `0f494e7`, `docs` = `97bbb94`. Code Sprint 1–3 trên `feature/01-account-identity` tại `e10ad6c` |
+| Code | MOD-01 (75 route, mọi route khai `requirePermission`/`publicRoute`) + kernel Sprint 1–3. Kiểm 22/12/2026 sau review và sửa lỗi: Jest **196/196** (33 suite), ESLint, `tsc`, `npm run build` sạch, PostgreSQL 16 cục bộ; `check.mjs` 0 lỗi; DB dev `vticket` đã migrate tới 0020 |
+| CI | [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290) trên `e10ad6c` (22/12, chạy thủ công) ❌. Backend (193/193, PostgreSQL 16, migration hai lần), frontend và compose-smoke đạt. Gitleaks báo 16 cảnh báo, publish bỏ qua. [Run main 50763170857](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50763170857) đã publish thành công bản `0f494e7`. |
 | Tài liệu | `check.mjs`: 618 Markdown, 0 lỗi; 610 sơ đồ render 0 lỗi. Chờ mentor review |
 | Sẵn sàng | Rà soát 21/12/2026: **CONDITIONAL GO** cho Sprint 2 (≈ 80/100); phát hành **NO GO** ([kết luận audit](V-TICKET/docs/_audit/15-FINAL-READINESS-VERDICT.md)) |
-| Blocker chính | Code Sprint 1–3 chưa commit, chưa có CI xanh → chưa đóng sprint (DoD) |
+| Blocker chính | Đã đóng 10/14 task theo phạm vi Sprint 1–3. Còn 031a, 032a, 035a và 110a (§2). Bản sửa MOD-01 và Gitleaks chờ CI trên GitHub. |
 
 ## 1. Module
 
 | Module | Trạng thái | Bằng chứng / còn thiếu |
 |---|---|---|
-| MOD-01 ACC | 🔍 | 28/29 feature có code (MFA hoãn theo PO); chi tiết: bảng dưới. 75 route ([openapi](V-TICKET/docs/10-api/openapi.json)); `requirePermission`, event + audit + mail qua outbox, rate limit in-memory. Chưa commit/CI |
-| MOD-14 OPS | 🔄 | Sprint 1: migration runner, config Zod, `/health/live|ready`, request id + log JSON, `withTransaction` retry. Sprint 2: event log + outbox + audit append-only, `AuditService` có `correlation_id`, `JobRunner` (advisory lock, `SKIP LOCKED`, lease + reaper). Sprint 3: outbox relay + `processed_events` + consumer registry, chạy trong `main.ts`. `JobRunner` chạy trong `main.ts` với queue `mail.send`/`sms.send` (`FileMailSink`). Chưa commit; chưa có consumer nghiệp vụ |
+| MOD-01 ACC | 🔍 | 28/29 feature có code (MFA hoãn theo PO); chi tiết: bảng dưới. 75 route ([openapi](V-TICKET/docs/10-api/openapi.json)); `requirePermission`, event + audit + mail qua outbox, rate limit in-memory. BR-ACC-024/025 đã sửa cục bộ. |
+| MOD-14 OPS | 🔄 | Sprint 1: migration runner, config Zod, `/health/live|ready`, request id + log JSON, `withTransaction` retry. Sprint 2: event log + outbox + audit append-only, `AuditService` có `correlation_id`, `JobRunner` (advisory lock, `SKIP LOCKED`, lease + reaper). Sprint 3: outbox relay + `processed_events` + consumer registry, chạy trong `main.ts`. `JobRunner` chạy trong `main.ts` với queue `mail.send`/`sms.send` (`FileMailSink`). Chưa có consumer nghiệp vụ |
 | 18 module còn lại | ⬜ | Chỉ có đặc tả trong [06-modules](V-TICKET/docs/06-modules/README.md) |
 
 ⬜ Chưa làm · 🔄 Đang làm · 🔍 Chờ review · ✅ Xong (có bằng chứng) · 🚧 Bị chặn
 
-### MOD-01 ACC — đã làm / chưa làm (đối chiếu code 21/12/2026)
+### MOD-01 ACC — đã làm / chưa làm (đối chiếu code 22/12/2026)
 
-Đã có code + test cục bộ, chưa commit/CI. 72/81 API của [api-specification](V-TICKET/docs/06-modules/01-account-identity/api-specification.md) (còn lại: MFA 005/013/014/015 hoãn theo PO, avatar 050/051 chờ MOD-14, 025/034/035 Deprecated); 52 TC đánh dấu đạt cục bộ trong test-cases. Rate limit in-memory sau port `RateLimiter` (người dùng chọn, chưa Redis); mail/SMS mô phỏng qua bảng `jobs`. ADR-011 Accepted 21/12/2026.
+Đã kiểm tra `e10ad6c` trên [backend CI](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290/job/157317106321). 72/81 API của [api-specification](V-TICKET/docs/06-modules/01-account-identity/api-specification.md) (còn lại: MFA 005/013/014/015 hoãn theo PO, avatar 050/051 chờ MOD-14, 025/034/035 Deprecated); TC-ACC-049 còn thiếu cặp khóa và thu hồi đồng thời. Rate limit in-memory sau port `RateLimiter` (người dùng chọn, chưa Redis); mail/SMS mô phỏng qua bảng `jobs`. ADR-011 Accepted 21/12/2026.
 
 | Feature | Trạng thái | Chưa làm / shortcut |
 |---|---|---|
@@ -47,14 +47,25 @@
 
 Job `identity.maintenance` mỗi phút: hết hạn phê duyệt, chuyển quyền sở hữu, kết thúc break-glass.
 
+### Task đã đóng theo phạm vi [backlog §6](V-TICKET/docs/17-planning/product-backlog.md#63-task)
+
+Bằng chứng ngày 22/12/2026 tại `e10ad6c`, [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290). Trạng thái dưới đây áp dụng cho từng task, các feature liên quan vẫn giữ phạm vi còn thiếu.
+
+| Sprint | Task ✅ | Bằng chứng |
+|---|---|---|
+| 1 | TASK-030a, 089a, 089b, 089c | Jest `config-and-logger`, `health`, `transaction` (deadlock thật), Compose kiểm tra mất DB và SIGTERM |
+| 2 | TASK-033a, 034, 089d, 036a | Jest `event-log`, `audit`, `jobs`, `authorization` kiểm tra append-only, correlation ID, khóa job, dừng êm, quyền và OpenAPI |
+| 3 | TASK-033b, 036b | Jest `outbox-relay` T2/T5 mô phỏng gián đoạn và giao trùng, `authorization` T3b chéo tổ chức và TC-ACC-055 |
+
 ## 2. In Progress Tasks
 
 | Việc | Trạng thái | Ghi chú |
 |---|---|---|
-| Sprint 1: TASK-031a, 030a, 032a, 089a, 089b, 089c | 🔄 | Code + test cục bộ xong; cần commit và CI xanh |
-| Sprint 2: TASK-033a, 034, 089d, 036a | 🔄 | Code + test cục bộ xong (TDD theo [mẫu §6.3.1](V-TICKET/docs/17-planning/product-backlog.md)); đã review độc lập (8 điểm: sửa 6, 2 ghi chú shortcut); cần commit và CI xanh |
-| Sprint 3: TASK-033b, 036b, 035a | 🔄 | Code + test cục bộ xong (TDD); review độc lập 4 phát hiện, 3 đã sửa, 1 không tái hiện được (giữ bản sửa gọn hơn); cần commit và CI xanh |
-| MOD-01 làm hết trừ MFA (người dùng yêu cầu 21/12) | 🔍 | Code + test cục bộ xong (migration 0008–0020, Jest 193/193); docs đã đồng bộ. Bị chặn: kế thừa scope (EVT/VEN), avatar (MOD-14), ràng buộc xóa (MOD-08/09/10). Cần commit và CI xanh |
+| Sprint 1 · TASK-031a | 🔄 | Migration chạy hai lần trên DB rỗng, lần hai không áp thêm. Compose vẫn dùng chủ DB, chưa tách role migrator riêng. |
+| Sprint 1 · TASK-032a | 🔍 | Gitleaks v8.30.1 quét lại bằng Docker cục bộ, 0 cảnh báo sau khi đối chiếu 16 fingerprint cụ thể. Chờ CI GitHub cho bản sửa, kiểm tra migration trên PR và publish trên main. |
+| Sprint 3 · TASK-035a | 🔍 | Auth, event và audit đã có test. TC-ACC-011 còn Planned, chờ API giữ ghế BKG để xác nhận 403 khi email chưa xác thực. |
+| Sprint 3 · TASK-110a | ⬜ | Kế hoạch có FeeQuote theo BR-PAY-019, chưa tìm thấy triển khai hoặc test. |
+| MOD-01 | 🔍 | Đã sửa BR-ACC-024/025 và chạy test hồi quy cục bộ ngày 22/12. MFA hoãn, kế thừa scope, avatar và ràng buộc xóa chờ module liên quan. |
 | Phase 3 thiết kế, Phase 4 kế hoạch | 🔍 | [Phase 3](V-TICKET/docs/_audit/TECHNICAL-READINESS-REPORT.md) 59 → 78,5; [Phase 4](V-TICKET/docs/_audit/IMPLEMENTATION-PLANNING-REPORT.md); velocity chưa đo |
 | Remediation các audit | 🔍 | Phần tài liệu đã áp dụng ([tracker audit 1](V-TICKET/docs/_audit/REMEDIATION-TRACKER.md)); còn nhóm REVIEW-P1 (§3) |
 
@@ -76,9 +87,11 @@ Quyết định riêng từng module: README module (OD-…).
 ## 4. Bước tiếp theo
 
 - [x] `APP_DB_PASSWORD` trong `V-TICKET/.env` (21/12/2026); DB dev `vticket` tạo lại và migrate, bản cũ giữ ở `vticket_prototype_20261221`
-- [ ] Commit code Sprint 1–3, chạy CI; sửa `publish` (frontend `denied`)
+- [x] Commit Sprint 1–3 tại `e10ad6c` và chạy CI thủ công ngày 22/12/2026.
+- [x] Sửa BR-ACC-024/025 và kiểm tra Gitleaks cục bộ.
+- [ ] Xác nhận lại trên GitHub Actions và hoàn tất các task còn mở ở §2.
 - [x] PO duyệt gate A + DB-OPEN-01 + CORR-ID-01 (21/12/2026) → Sprint 2 code xong cục bộ
-- [x] Sprint 3: TASK-033b, 036b, 035a code xong cục bộ (21/12/2026)
+- [x] Sprint 3: phần ACC và outbox có code cục bộ (21/12/2026)
 - [ ] Sprint 4 theo [sprint-planning](V-TICKET/docs/17-planning/sprint-planning.md); trước Sprint 4 còn REVIEW-P1 (§3)
 - [ ] Trong lúc chờ: TASK-012 (PoC-03), 013a, 029, 061a — không phụ thuộc quyết định
 - [ ] Mentor review từ [docs/README.md](V-TICKET/docs/README.md), [domain-model](V-TICKET/docs/08-system-design/domain-model.md), [mvp-scope](V-TICKET/docs/17-planning/mvp-scope.md)

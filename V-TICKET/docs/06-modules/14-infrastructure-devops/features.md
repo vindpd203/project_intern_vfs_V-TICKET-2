@@ -85,7 +85,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 | FEAT-OPS-003 | CI/CD | Phase 1 (CI) → Phase 2 (E2E, deploy staging) → Phase 5 (deploy demo, rollback) | 🔄 In Progress |
 | FEAT-OPS-004 | Database Migration Strategy (+ indexing) | Phase 1 → Phase 2 (rà soát index bảng nóng) | 🔄 In Progress (TASK-031a: runner + `0001`, `0002`; test/shared) |
 | FEAT-OPS-005 | Cache Strategy | Phase 2 (in-process + ETag) → Phase 5 (Redis nếu ADR-008) | ⬜ Not Started (Planned) |
-| FEAT-OPS-006 | Message Queue | Phase 1 | 🔄 In Progress — outbox relay + `processed_events` + consumer registry (TASK-033b, Jest cục bộ); chưa có consumer nghiệp vụ |
+| FEAT-OPS-006 | Message Queue | Phase 1 | 🔄 In Progress — outbox relay + `processed_events` + consumer registry (TASK-033b, Jest CI đạt); chưa có consumer nghiệp vụ |
 | FEAT-OPS-007 | Background Jobs | Phase 1 | ⬜ Not Started (Planned) |
 | FEAT-OPS-008 | Logging | Phase 1 | 🔄 In Progress (TASK-089b: `X-Request-Id`, log JSON che PII; chưa pino, chưa Loki) |
 | FEAT-OPS-009 | Metrics | Phase 2 | ⬜ Not Started (Planned) |
@@ -200,7 +200,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Phase:** Phase 1 (migration, quy tắc index) → Phase 2 (rà soát index bảng nóng trước khi bán vé).
 - **Acceptance Criteria:** AC-OPS-004, AC-OPS-034.
 - **Mở rộng theo đặc tả v2 §14.1 (Database Indexing):** Index theo [indexing-strategy.md](../../09-database/indexing-strategy.md); index trên bảng lớn/nóng (`performance_seats`, `seat_holds`, `orders`, `outbox_messages`, `jobs`, `notifications`) tạo bằng `CREATE INDEX CONCURRENTLY` trong migration riêng không bọc transaction; PR thêm truy vấn mới trên bảng nóng phải kèm `EXPLAIN (ANALYZE)` trên dữ liệu seed `perf-50k` (50.000 ghế — quy mô mục tiêu nghiên cứu); rà soát định kỳ index thừa/thiếu qua `pg_stat_user_indexes` và `pg_stat_statements` trước mỗi đợt mở bán lớn. BR-OPS-026; US-OPS-028; AC-OPS-034.
-- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-031a, chưa commit): runner [migrations.ts](../../../Backend/src/shared/infrastructure/database/migrations.ts) (advisory lock, mỗi file một transaction, checksum), `0001_identity.sql`, `0002_app_role.sql`, service Compose `migrate`. Chưa có expand/contract, chưa tách role migrator. Chi tiết: [deployment.md §4](../../16-devops/deployment.md#4-chính-sách-migration).
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-031a, `e10ad6c`): runner [migrations.ts](../../../Backend/src/shared/infrastructure/database/migrations.ts) (advisory lock, mỗi file một transaction, checksum), `0001_identity.sql`, `0002_app_role.sql`, service Compose `migrate`. Chưa có expand/contract, chưa tách role migrator. Chi tiết: [deployment.md §4](../../16-devops/deployment.md#4-chính-sách-migration).
 
 ## FEAT-OPS-005 — Cache Strategy (Hạ tầng cache)
 
@@ -288,7 +288,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** Không.
 - **Phase:** Phase 1 (log tập trung là giám sát cơ bản của Phase 1).
 - **Acceptance Criteria:** AC-OPS-008.
-- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089b, chưa commit): middleware `X-Request-Id` + AsyncLocalStorage, `traceId` trong problem+json, logger JSON tự viết che field nhạy cảm ([logger.ts](../../../Backend/src/shared/infrastructure/observability/logger.ts)). Chưa pino, chưa `traceId`/`spanId` OpenTelemetry, chưa Loki.
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089b, `e10ad6c`): middleware `X-Request-Id` + AsyncLocalStorage, `traceId` trong problem+json, logger JSON tự viết che field nhạy cảm ([logger.ts](../../../Backend/src/shared/infrastructure/observability/logger.ts)). Chưa pino, chưa `traceId`/`spanId` OpenTelemetry, chưa Loki.
 
 ## FEAT-OPS-009 — Metrics (Chỉ số)
 
@@ -354,7 +354,7 @@ Nguồn: [product-specification-v2.md](../../04-requirements/product-specificati
 - **Dependencies:** FEAT-OPS-004.
 - **Phase:** Phase 1.
 - **Acceptance Criteria:** AC-OPS-011.
-- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089a, chưa commit): API-OPS-001/002 Implemented ([health.routes.ts](../../../Backend/src/modules/platform/presentation/http/health.routes.ts), test/platform/health.spec.ts), SIGTERM tắt êm, healthcheck Dockerfile gọi `/ready`, nginx trả 404. API-OPS-003 Planned.
+- **Implementation Status:** 🔄 In Progress (Sprint 1, TASK-089a, `e10ad6c`): API-OPS-001/002 Implemented ([health.routes.ts](../../../Backend/src/modules/platform/presentation/http/health.routes.ts), test/platform/health.spec.ts), SIGTERM tắt êm, healthcheck Dockerfile gọi `/ready`, nginx trả 404. API-OPS-003 Planned.
 
 ## FEAT-OPS-012 — Alerting (Cảnh báo)
 

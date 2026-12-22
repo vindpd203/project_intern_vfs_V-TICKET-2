@@ -10,7 +10,7 @@
 | Role (đặc tả v2) | Operator, Admin, Super Admin và đội ngũ kỹ thuật được phân quyền; mọi người dùng đã đăng nhập dùng hộp thư thông báo của chính mình |
 | Nguồn đặc tả | [product-specification-v2.md](../../04-requirements/product-specification-v2.md) mục M14 (14.1–14.5) và §V.1 Notification Center; quyết định ràng buộc: [spec-v2-mapping.md](../../04-requirements/spec-v2-mapping.md). Mindmap gốc (đánh số cũ) M20 |
 | Phase | Phase 1 (cơ bản: Compose, CI, migration, kernel tables, job, log, health, thông báo in-app/email) → Phase 5 (hoàn thiện: tracing, PITR, DR/RTO, scale ngang) — chi tiết từng FEAT tại [features.md](features.md) |
-| Trạng thái thực tế | In Progress — Docker Compose và CI ở a73d047. Sprint 1 lát cắt dọc (21/12/2026, chưa commit, CI GitHub chưa chạy): migration runner + service `migrate`, config Zod, API-OPS-001/002, `X-Request-Id` + log JSON, `withTransaction`. [CI/CD](../../16-devops/ci-cd.md) ghi kết quả từng job. Outbox, job, metrics chưa có. |
+| Trạng thái thực tế | In Progress — Sprint 1–3 (`e10ad6c`, 22/12/2026): migration runner + service `migrate`, config Zod, API-OPS-001/002, `X-Request-Id` + log JSON, `withTransaction`. [CI/CD](../../16-devops/ci-cd.md) ghi kết quả từng job. Đã có outbox relay và JobRunner, chưa có metrics. |
 
 ## 1. Mô tả
 

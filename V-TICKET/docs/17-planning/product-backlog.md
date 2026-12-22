@@ -86,14 +86,14 @@ Tổng: 30 task (16 task mới từ TASK-087), 165 SP ước lượng.
 
 | ID | Task | Module | FEAT liên quan | MoSCoW | SP (ước lượng) | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| TASK-031 | Schema PostgreSQL + migration đầu (công cụ chờ ADR-015) (users, organizations, role_assignments, events, performances) | OPS | FEAT-OPS-004 | Must | 3 | TASK-022, TASK-028 | ⬜ Not Started |
+| TASK-031 | Schema PostgreSQL + migration đầu (công cụ chờ ADR-015) (users, organizations, role_assignments, events, performances) | OPS | FEAT-OPS-004 | Must | 3 | TASK-022, TASK-028 | 🔄 In Progress |
 | TASK-032 | GitHub Actions CI: lint, typecheck, Jest trên PostgreSQL service container (khung kiểm thử dùng chung; D-VS-12) | OPS | FEAT-OPS-003 | Must | 3 | TASK-028, TASK-029 | 🔄 In Progress |
-| TASK-033 | Shared kernel: `domain_events` append-only + `outbox_messages` + dispatcher (ADR-007) | OPS | FEAT-OPS-006, 021 | Must | 5 | TASK-031 | ⬜ Not Started |
-| TASK-034 | `audit_logs` append-only (INV-013) có `correlation_id` (D12) + `AuditService` ghi hành động nhạy cảm; nhật ký hoạt động MOD-01 là bộ lọc trên cùng dữ liệu | OPS, ACC | FEAT-OPS-021; FEAT-ACC-016 | Must | 2 | TASK-033 | ⬜ Not Started |
+| TASK-033 | Shared kernel: `domain_events` append-only + `outbox_messages` + dispatcher (ADR-007) | OPS | FEAT-OPS-006, 021 | Must | 5 | TASK-031 | 🔄 In Progress |
+| TASK-034 | `audit_logs` append-only (INV-013) có `correlation_id` (D12) + `AuditService` ghi hành động nhạy cảm; nhật ký hoạt động MOD-01 là bộ lọc trên cùng dữ liệu | OPS, ACC | FEAT-OPS-021; FEAT-ACC-016 | Must | 2 | TASK-033 | ✅ Done |
 | TASK-088 | `idempotency_records` dùng chung từ kết quả PoC-02: middleware `Idempotency-Key` cho mọi lệnh tạo hold/đơn/thanh toán/hoàn tiền | OPS | FEAT-OPS-021 | Must | 3 | TASK-011, TASK-031 | ⬜ Not Started |
-| TASK-089 | Hạ tầng và giám sát cơ bản: health check, log tập trung có `correlationId`, job nền, reverse proxy (nginx frontend, DM-OPEN-08 đóng theo ADR-022), object storage cho media | OPS | FEAT-OPS-007, 008, 011, 016, 017 | Must | 5 | TASK-030, TASK-033 | ⬜ Not Started |
+| TASK-089 | Hạ tầng và giám sát cơ bản: health check, log tập trung có `correlationId`, job nền, reverse proxy (nginx frontend, DM-OPEN-08 đóng theo ADR-022), object storage cho media | OPS | FEAT-OPS-007, 008, 011, 016, 017 | Must | 5 | TASK-030, TASK-033 | 🔄 In Progress |
 | TASK-035 | Đăng ký, đăng nhập, đăng xuất, JWT access ~15 phút + refresh token xoay vòng httpOnly cookie (ADR-011), khóa tài khoản | ACC | FEAT-ACC-001, 002, 003, 007, 015 | Must | 5 | TASK-031 | 🔄 In Progress |
-| TASK-036 | Scoped RBAC guard: permission code `<resource>.<action>[.<scope>]` + kiểm tra scope own/organization/assigned | ACC | FEAT-ACC-014 | Must | 5 | TASK-035 | ⬜ Not Started |
+| TASK-036 | Scoped RBAC guard: permission code `<resource>.<action>[.<scope>]` + kiểm tra scope own/organization/assigned | ACC | FEAT-ACC-014 | Must | 5 | TASK-035 | 🔄 In Progress |
 | TASK-090 | Engine phê duyệt chung: `approval_policies`, `approval_requests`, `approval_steps`; registry 21 subject type (D9); SoD người tạo ≠ người duyệt; phát `identity.approval.requested/approved/rejected` | ACC | FEAT-ACC-028 | Must | 8 | TASK-036, TASK-034 | ⬜ Not Started |
 | TASK-091 | Hộp phê duyệt theo portal và lịch sử phê duyệt | ACC | FEAT-ACC-029 | Should | 3 | TASK-090 | ⬜ Not Started |
 | TASK-037 | Organization, thành viên, mời và gán role tổ chức; xác minh tổ chức qua `ORGANIZATION_VERIFICATION`; seed Admin/Super Admin đầu tiên | ACC | FEAT-ACC-012, 013 | Must | 3 | TASK-036, TASK-090 | ⬜ Not Started |
@@ -270,7 +270,7 @@ Lộ trình 24 phase của vòng 1 (Phase 00–23, MVP/P1/P2 theo mindmap gốc)
 | SP theo phase | Phase 0: 119 (trong đó 53 SP tài liệu) · Phase 1: 165 · Phase 2: 168 · Phase 3: 89 · Phase 4: 113 · Phase 5: 147 |
 | SP chỉ tính Must | 477 (Phase 0: 116 · 1: 112 · 2: 89 · 3: 47 · 4: 58 · 5: 55) |
 | FEAT được gắn task | 465/466 FEAT; FEAT duy nhất không gắn là FEAT-PRC-010 (Deprecated (ADR-014) → MOD-02) |
-| Trạng thái | 19 🔄 In Progress · 119 ⬜ Not Started (21/12/2026) |
+| Trạng thái | 1 ✅ Done · 23 🔄 In Progress · 114 ⬜ Not Started (22/12/2026) |
 
 So với vòng 1 (408 SP, trong đó 321 SP cho Phase 04–23 không gồm Phase 19), tổng ước lượng gần gấp đôi — phản ánh số chức năng tăng từ 275 lên 466 FEAT. Đây là tín hiệu của RISK-001 và RISK-023 ([risk-management.md](risk-management.md)).
 
@@ -404,7 +404,7 @@ Bảng §6.3 dừng ở mức kế hoạch. Trước khi kéo một task vào sp
 
 Áp dụng cho các task sắp nhận (Sprint 2) và TASK-088a (Sprint 4, nơi audit nêu thiếu). Các task còn lại điền mẫu khi được kéo vào sprint.
 
-**TASK-033a** — Kernel `domain_events`, `outbox_messages`, `audit_logs`, `EventPublisher` (Sprint 2; gate A duyệt 21/12/2026. Code + test cục bộ: migration `0003_event_log.sql`, [event-log.spec](../../Backend/test/shared/event-log.spec.ts); chưa commit/CI)
+**TASK-033a** — Kernel `domain_events`, `outbox_messages`, `audit_logs`, `EventPublisher` (Sprint 2; gate A duyệt 21/12/2026. Code + test cục bộ: migration `0003_event_log.sql`, [event-log.spec](../../Backend/test/shared/event-log.spec.ts); [CI 50959158290](https://github.com/vindpd203/project_intern_vfs_V-TICKET-2/actions/runs/50959158290) đạt job backend)
 
 | Mục | Nội dung |
 |---|---|
